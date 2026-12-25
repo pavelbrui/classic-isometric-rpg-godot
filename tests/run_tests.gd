@@ -1,0 +1,465 @@
+extends SceneTree
+
+const GridMathScript = preload("res://simulation/grid_math.gd")
+const GridStateScript = preload("res://simulation/grid_state.gd")
+const MissionLoaderScript = preload("res://content/mission_loader.gd")
+const MissionStateScript = preload("res://content/mission_state.gd")
+const TacticalSimulationScript = preload("res://simulation/tactical_simulation.gd")
+const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
+const EnemyAIScript = preload("res://simulation/enemy_ai.gd")
+const GestureRecognizerScript = preload("res://input/gesture_recognizer.gd")
+const InputRouterScript = preload("res://input/input_router.gd")
+const InventorySystemScript = preload("res://simulation/inventory_system.gd")
+const CampaignStateScript = preload("res://simulation/campaign_state.gd")
+const SaveServiceScript = preload("res://persistence/save_service.gd")
+const SyntheticImporterScript = preload("res://content/synthetic_importer.gd")
+const ContentValidatorScript = preload("res://editor/content_validator.gd")
+const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
+
+var failures: int = 0
+var checks: int = 0
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	_test_coordinate_round_trips()
+	_test_tilemap_projection()
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	_check(bool(loaded.get("ok", false)), "synthetic mission fixture validates")	
+	if bool(loaded.get("ok", false)):
+		_test_fixture_validation(loaded.data)
+		_test_mission_state_and_paths(loaded.data)
+		_test_simulation_commands(loaded.data)
+		_test_input_router_and_gestures()
+		_test_ability_resolver(loaded.data)
+		_test_enemy_ai_budget_and_cache(loaded.data)
+		_test_dialogue_quests_and_inventory(loaded.data)
+		_test_campaign_terminal_states(loaded.data)
+		_test_save_service()
+		_test_synthetic_importer()
+		_test_content_validators(loaded.data)
+	if failures == 0:
+		print("P1_TESTS_OK: %d checks" % checks)
+	else:
+		push_error("P1_TESTS_FAILED: %d of %d checks" % [failures, checks])
+	quit(0 if failures == 0 else 1)
+
+func _test_coordinate_round_trips() -> void:
+	for y in range(24):
+		for x in range(24):
+			var cell := Vector2i(x, y)
+			var restored := GridMathScript.local_to_cell(GridMathScript.cell_to_local(cell))
+			if restored != cell:
+				_check(false, "coordinate round-trip at %s" % cell)
+				return
+	_check(true, "all 576 isometric grid coordinate round-trips")
+	_check(GridMathScript.is_cell_in_bounds(Vector2i(23, 23), 24, 24), "last fixture cell is in bounds")
+	_check(not GridMathScript.is_cell_in_bounds(Vector2i(24, 23), 24, 24), "out-of-bounds cell is rejected")
+
+func _test_tilemap_projection() -> void:
+	var tilemap := TileMapLayer.new()
+	tilemap.tile_set = SyntheticAtlasScript.build_tile_set()
+	root.add_child(tilemap)
+	var cells := [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(7, 13), Vector2i(23, 23)]
+	var matches := true
+	for cell in cells:
+		if GridMathScript.cell_to_local(cell).distance_to(tilemap.map_to_local(cell)) > 0.01:
+			matches = false
+	_check(matches, "GridMath projection matches the isometric TileMapLayer")
+	tilemap.queue_free()
+
+func _test_fixture_validation(data: Dictionary) -> void:
+	var unit_count: int = data.units.size()
+	var hero_count := 0
+	var npc_count := 0
+	var enemy_count := 0
+	for unit in data.units:
+		match str(unit.get("kind", "")):
+			"hero": hero_count += 1
+			"npc": npc_count += 1
+			"enemy": enemy_count += 1
+	_check(int(data.map.width) == 24 and int(data.map.height) == 24, "fixture map is 24 by 24")
+	_check(unit_count == 9 and hero_count == 3 and npc_count == 2 and enemy_count == 4, "fixture has three heroes, two NPCs, and four enemies")
+
+	var duplicate_data: Dictionary = data.duplicate(true)
+	var duplicate_hero: Dictionary = duplicate_data.units[0].duplicate(true)
+	duplicate_hero.name = "Duplicate Lyra"
+	duplicate_data.units.append(duplicate_hero)
+	var duplicate_result := MissionLoaderScript.validate(duplicate_data)
+	_check(not bool(duplicate_result.get("ok", true)), "duplicate IDs/spawn cells are rejected")
+
+	var outside_data: Dictionary = data.duplicate(true)
+	outside_data.units[0].cell = [24, 5]
+	var outside_result := MissionLoaderScript.validate(outside_data)
+	_check(not bool(outside_result.get("ok", true)), "out-of-bounds spawn cells are rejected")
+
+func _test_mission_state_and_paths(data: Dictionary) -> void:
+	var mission = MissionStateScript.new()
+	var state_errors: Array[String] = mission.configure(data)
+	_check(state_errors.is_empty(), "mission state loads without Node references or spawn conflicts")
+	_check(mission.grid.occupied_cells.size() == 9, "all living mission units occupy unique grid cells")
+	_check(not mission.grid.is_walkable(Vector2i(10, 10)), "blocked water cell cannot be walked")
+	_check(is_equal_approx(float(mission.grid.terrain_weights.get(Vector2i(5, 5), 0.0)), 0.8), "terrain weight is transferred to GridState")
+	_check(mission.dialogues_by_id.has("dialogue_tamsin") and mission.quest_states_by_id.has("quest_green_march"), "MissionState loads dialogue and quest definitions by stable ID")
+
+	var path: Array[Vector2i] = mission.grid.find_path(Vector2i(4, 5), Vector2i(7, 7), "hero_lyra")
+	var path_valid := path.size() > 1 and path[0] == Vector2i(4, 5) and path[path.size() - 1] == Vector2i(7, 7)
+	for cell in path:
+		if mission.grid.blocked_cells.has(cell):
+			path_valid = false
+		if mission.grid.occupied_cells.has(cell) and str(mission.grid.occupied_cells[cell]) != "hero_lyra":
+			path_valid = false
+	_check(path_valid, "AStarGrid2D returns a collision-safe path through the fixture")
+
+	var open_grid = GridStateScript.new()
+	open_grid.configure(5, 5, [])
+	open_grid.place_unit("mover", Vector2i.ZERO)
+	var diagonal_path: Array[Vector2i] = open_grid.find_path(Vector2i.ZERO, Vector2i(2, 1), "mover")
+	_check(diagonal_path.size() >= 2 and diagonal_path.size() <= 3, "AStarGrid2D supports short diagonal movement")
+
+	var sealed_grid = GridStateScript.new()
+	sealed_grid.configure(4, 4, [[1, 0], [0, 1], [1, 1]])
+	sealed_grid.place_unit("mover", Vector2i.ZERO)
+	var unreachable: Array[Vector2i] = sealed_grid.find_path(Vector2i.ZERO, Vector2i(3, 3), "mover")
+	_check(unreachable.is_empty(), "solid cells can make a target unreachable")
+
+func _test_simulation_commands(data: Dictionary) -> void:
+	var mission = MissionStateScript.new()
+	mission.configure(data)
+	var sim = TacticalSimulationScript.new(mission)
+	var observed: Array[Dictionary] = []
+	sim.event_emitted.connect(func(event: Dictionary): observed.append(event))
+
+	sim.queue_command({"type": "move", "unit_id": "hero_lyra", "target": Vector2i(7, 7)})
+	sim.advance(0.01)
+	_check(sim.tick_count == 0, "simulation does not advance before one fixed tick")
+	sim.advance(0.041)
+	_check(sim.tick_count == 1, "simulation advances on its fixed 20 Hz tick")
+	var hero = mission.units_by_id["hero_lyra"]
+	_check(hero.cell != Vector2i(4, 5), "Move command advances the hero along its path")
+	_check(_events_contain(observed, "move_started"), "Move command emits a start event")
+
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	var old_enemy_hp: int = enemy.hp
+	var old_hero_cell: Vector2i = hero.cell
+	mission.grid.move_unit(hero.id, old_hero_cell, Vector2i(16, 10))
+	hero.cell = Vector2i(16, 10)
+	sim.queue_command({"type": "use_ability", "unit_id": hero.id, "target_unit_id": enemy.id})
+	sim.step()
+	_check(enemy.hp == old_enemy_hp - hero.damage, "UseAbility command applies bounded deterministic damage")
+	_check(_events_contain(observed, "ability_hit"), "ability use emits a combat event")
+	_check(_events_contain(observed, "ai_profile"), "simulation emits per-tick AI profiling evidence")
+
+	var npc = mission.units_by_id["npc_tamsin"]
+	var current_hero_cell: Vector2i = hero.cell
+	mission.grid.move_unit(hero.id, current_hero_cell, Vector2i(8, 5))
+	hero.cell = Vector2i(8, 5)
+	sim.queue_command({"type": "interact", "unit_id": hero.id, "target_unit_id": npc.id})
+	sim.step()
+	_check(_events_contain(observed, "interaction"), "Interact command works when a hero is adjacent to an NPC")
+
+func _test_input_router_and_gestures() -> void:
+	var recognizer = GestureRecognizerScript.new()
+	var events := recognizer.feed({"kind": "down", "id": 0, "position": Vector2(10, 10), "time": 0.0})
+	events = recognizer.feed({"kind": "up", "id": 0, "position": Vector2(10, 10), "time": 0.1})
+	_check(events.size() == 1 and str(events[0].type) == "tap", "touch tap is recognized independently")
+	recognizer.feed({"kind": "down", "id": 0, "position": Vector2.ZERO, "time": 1.0})
+	events = recognizer.feed({"kind": "move", "id": 0, "position": Vector2(25, 0), "time": 1.1})
+	_check(_events_contain(events, "pan"), "single-finger drag becomes a pan")
+	events = recognizer.feed({"kind": "up", "id": 0, "position": Vector2(25, 0), "time": 1.2})
+	_check(not _events_contain(events, "tap"), "drag does not also become a tap")
+	recognizer.feed({"kind": "down", "id": 0, "position": Vector2.ZERO, "time": 2.0})
+	recognizer.feed({"kind": "down", "id": 1, "position": Vector2(20, 0), "time": 2.0})
+	events = recognizer.feed({"kind": "move", "id": 1, "position": Vector2(30, 0), "time": 2.1})
+	_check(_events_contain(events, "pinch"), "two-pointer distance change becomes a pinch")
+	_check(not recognizer.pointers.is_empty(), "gesture state remains bounded to active pointers")
+	recognizer.cancel_all()
+	_check(recognizer.pointers.is_empty(), "focus cancellation clears active gestures")
+
+	var router = InputRouterScript.new()
+	root.add_child(router)
+	var pan_events: Array[Vector2] = []
+	var zoom_events: Array[Dictionary] = []
+	var ability_events: Array[bool] = []
+	router.camera_pan_requested.connect(func(delta: Vector2): pan_events.append(delta))
+	router.camera_zoom_requested.connect(func(scale: float, anchor: Vector2): zoom_events.append({"scale": scale, "anchor": anchor}))
+	router.ability_requested.connect(func(): ability_events.append(true))
+	var key := InputEventKey.new()
+	key.keycode = KEY_W
+	key.pressed = true
+	router.call("_unhandled_input", key)
+	key = InputEventKey.new()
+	key.keycode = KEY_F
+	key.pressed = true
+	router.call("_unhandled_input", key)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = Vector2(100, 80)
+	router.call("_unhandled_input", wheel)
+	_check(pan_events.size() == 1 and ability_events.size() == 1 and zoom_events.size() == 1, "InputRouter sends keyboard and wheel input through shared pan/ability/zoom signals")
+	router.queue_free()
+
+func _test_ability_resolver(data: Dictionary) -> void:
+	var mission = MissionStateScript.new()
+	mission.configure(data)
+	var actor = mission.units_by_id["hero_lyra"]
+	var target = mission.units_by_id["enemy_ashfang"]
+	_check(mission.grid.move_unit(actor.id, actor.cell, Vector2i(14, 10)), "ability test positions the hero on an open cell")
+	actor.cell = Vector2i(14, 10)
+	var spark_preview: Dictionary = AbilityResolverScript.preview(mission, actor.id, "spark", target.cell)
+	_check(bool(spark_preview.get("ok", false)) and spark_preview.affected_unit_ids == ["enemy_ashfang"], "Spark preview validates range and identifies its single target")
+	var resource_before: int = actor.resource_points
+	var spark_result: Dictionary = AbilityResolverScript.resolve(mission, actor.id, "spark", target.cell, 10)
+	_check(bool(spark_result.get("ok", false)) and actor.resource_points == resource_before - 5, "Spark consumes its declared resource cost")
+	_check(int(actor.cooldowns_by_ability.get("spark", 0)) == 20, "Spark applies its declared cooldown")
+	_check(not bool(AbilityResolverScript.preview(mission, actor.id, "spark", target.cell).get("ok", true)), "Spark preview rejects an ability on cooldown")
+
+	var aoe_data: Dictionary = data.duplicate(true)
+	aoe_data.units[6].cell = [18, 10]
+	var aoe_mission = MissionStateScript.new()
+	var aoe_errors: Array[String] = aoe_mission.configure(aoe_data)
+	_check(aoe_errors.is_empty(), "AoE fixture places two hostiles within the synthetic blast")
+	var aoe_actor = aoe_mission.units_by_id["hero_lyra"]
+	var aoe_target = aoe_mission.units_by_id["enemy_ashfang"]
+	aoe_mission.grid.move_unit(aoe_actor.id, aoe_actor.cell, Vector2i(14, 10))
+	aoe_actor.cell = Vector2i(14, 10)
+	var nova_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "frost_nova", aoe_target.cell)
+	_check(bool(nova_preview.get("ok", false)) and nova_preview.affected_unit_ids.has("enemy_ashfang") and nova_preview.affected_unit_ids.has("enemy_mossling"), "Frost Nova preview includes all hostile units in its AoE")
+	var nova_result: Dictionary = AbilityResolverScript.resolve(aoe_mission, aoe_actor.id, "frost_nova", aoe_target.cell, 11)
+	var nova_target = aoe_mission.units_by_id["enemy_ashfang"]
+	_check(bool(nova_result.get("ok", false)) and int(nova_target.statuses_by_id.get("chilled", {}).get("remaining_ticks", 0)) == 40, "Frost Nova applies its timed status effect")
+	_check(aoe_actor.resource_points == 88 and int(aoe_actor.cooldowns_by_ability.get("frost_nova", 0)) == 60, "Frost Nova consumes resource and starts its longer cooldown")
+
+	var los_mission = MissionStateScript.new()
+	los_mission.configure(data)
+	var los_actor = los_mission.units_by_id["hero_lyra"]
+	los_mission.grid.move_unit(los_actor.id, los_actor.cell, Vector2i(13, 10))
+	los_actor.cell = Vector2i(13, 10)
+	los_mission.grid.set_blocked(Vector2i(15, 10), true)
+	_check(not bool(AbilityResolverScript.preview(los_mission, los_actor.id, "spark", Vector2i(17, 10)).get("ok", true)), "ability preview rejects a hostile behind blocked line of sight")
+
+func _test_enemy_ai_budget_and_cache(data: Dictionary) -> void:
+	var full_mission = MissionStateScript.new()
+	full_mission.configure(data)
+	var full_sim = TacticalSimulationScript.new(full_mission)
+	var events: Array[Dictionary] = []
+	full_sim.event_emitted.connect(func(event: Dictionary): events.append(event))
+	full_sim.step()
+	var profile: Dictionary = _event_by_type(events, "ai_profile")
+	_check(int(profile.get("actions", 99)) <= 4 and int(profile.get("path_queries", 99)) <= 4, "four-enemy AI stays within its per-tick action and path-query budget")
+
+	var minimal_data: Dictionary = data.duplicate(true)
+	minimal_data.units = []
+	for unit_value in data.units:
+		if str(unit_value.id) in ["hero_lyra", "enemy_ashfang"]:
+			minimal_data.units.append(unit_value.duplicate(true))
+	minimal_data.party = ["hero_lyra"]
+	minimal_data.starting_inventory = []
+	var mission = MissionStateScript.new()
+	mission.configure(minimal_data)
+	var sim = TacticalSimulationScript.new(mission)
+	var ai = EnemyAIScript.new()
+	ai.advance(sim)
+	_check(ai.last_actions == 1 and ai.last_path_queries == 1, "AI computes one initial path for the single hostile")
+	ai.advance(sim)
+	_check(ai.last_path_queries == 0, "AI reuses a valid cached path")
+	var hero = mission.units_by_id["hero_lyra"]
+	var old_cell: Vector2i = hero.cell
+	mission.grid.move_unit(hero.id, old_cell, Vector2i(4, 6))
+	hero.cell = Vector2i(4, 6)
+	ai.advance(sim)
+	_check(ai.last_path_queries == 1, "AI invalidates its cached route when the target cell changes")
+	mission.grid.set_blocked(Vector2i(22, 22), true)
+	ai.advance(sim)
+	_check(ai.last_path_queries == 1, "AI invalidates its cached route when GridState blocker revision changes")
+
+func _test_dialogue_quests_and_inventory(data: Dictionary) -> void:
+	var mission = MissionStateScript.new()
+	mission.configure(data)
+	var sim = TacticalSimulationScript.new(mission)
+	var events: Array[Dictionary] = []
+	sim.event_emitted.connect(func(event: Dictionary): events.append(event))
+	var hero = mission.units_by_id["hero_lyra"]
+	mission.grid.move_unit(hero.id, hero.cell, Vector2i(8, 5))
+	hero.cell = Vector2i(8, 5)
+	sim.queue_command({"type": "interact", "unit_id": hero.id, "target_unit_id": "npc_tamsin"})
+	sim.step()
+	var interaction: Dictionary = _event_by_type(events, "interaction")
+	_check(str(interaction.get("dialogue_id", "")) == "dialogue_tamsin" and str(interaction.get("text_key", "")) == "dialogue.tamsin.greeting", "NPC interaction selects its data-backed DialogueDef")
+	_check(str(mission.quest_states_by_id["quest_green_march"].stage_id) == "clear_ashfang" and _events_contain(events, "quest_stage_changed"), "talking to the guide advances the first quest stage")
+	var quest_events: Array[Dictionary] = mission.apply_triggers({"type": "enemy_defeated", "target_id": "enemy_ashfang"})
+	_check(quest_events.size() == 1 and mission.quest_states_by_id["quest_green_march"].complete, "defeating Ashfang completes the second quest stage")
+	_check(mission.campaign_snapshot().quest_progress["quest_green_march"].complete, "campaign snapshot preserves quest progress by stable ID")
+
+	var inventory = mission.inventory
+	var initial_snapshot: Dictionary = inventory.snapshot("hero_bram")
+	_check(initial_snapshot.items.size() == 1 and initial_snapshot.equipped.get("charm", "") == "item_start_moss_charm", "starting inventory contains and equips the synthetic charm")
+	var inventory_events: Array[Dictionary] = []
+	inventory.inventory_changed.connect(func(owner_id: String, snapshot: Dictionary, event: Dictionary): inventory_events.append(event))
+	_check(inventory.remove_item("hero_bram", "item_start_moss_charm"), "InventorySystem removes an item instance through its public operation")
+	_check(inventory.snapshot("hero_bram").equipped.is_empty(), "removing an equipped item clears its slot")
+	_check(bool(inventory.add_item("hero_bram", "item_moss_charm", "item_moss_charm_copy").get("ok", false)), "InventorySystem adds a valid instance by definition ID")
+	_check(inventory.equip("hero_bram", "item_moss_charm_copy"), "InventorySystem equips an item into its declared slot")
+	_check(inventory_events.size() == 3, "inventory changes publish UI-facing events and snapshots")
+	var restored = InventorySystemScript.new()
+	restored.configure(mission.item_defs_by_id)
+	var restore_errors: Array[String] = restored.restore(inventory.to_dictionary())
+	_check(restore_errors.is_empty() and restored.snapshot("hero_bram").equipped.get("charm", "") == "item_moss_charm_copy", "inventory item and equipment survive dictionary save/load")
+	hero.cooldowns_by_ability["spark"] = 3
+	hero.apply_status("guarded", 4, 2)
+	var mission_save: Dictionary = mission.to_save_dictionary()
+	_check(mission_save.party_state.has("hero_lyra") and mission_save.inventory.owners.has("hero_bram"), "CampaignState owns party runtime and inventory snapshots")
+	var loaded_mission = MissionStateScript.new()
+	loaded_mission.configure(data)
+	var mission_restore_errors: Array[String] = loaded_mission.restore_save_dictionary(mission_save)
+	_check(mission_restore_errors.is_empty(), "MissionState validates and restores a complete stable-ID save snapshot")
+	_check(loaded_mission.quest_states_by_id["quest_green_march"].complete and loaded_mission.inventory.snapshot("hero_bram").equipped.get("charm", "") == "item_moss_charm_copy", "mission restore preserves completed quest and equipped item")
+	_check(int(loaded_mission.units_by_id["hero_lyra"].cooldowns_by_ability.get("spark", 0)) == 3 and loaded_mission.units_by_id["hero_lyra"].statuses_by_id.has("guarded"), "mission restore preserves timed status and ability cooldown")
+
+func _test_campaign_terminal_states(data: Dictionary) -> void:
+	var victory_mission = MissionStateScript.new()
+	victory_mission.configure(data)
+	var victory_sim = TacticalSimulationScript.new(victory_mission)
+	var victory_events: Array[Dictionary] = []
+	victory_sim.event_emitted.connect(func(event: Dictionary): victory_events.append(event))
+	for enemy_id in ["enemy_ashfang", "enemy_mossling", "enemy_wisp", "enemy_briar"]:
+		var enemy = victory_mission.units_by_id[enemy_id]
+		enemy.hp = 0
+		victory_mission.grid.remove_unit(enemy.id, enemy.cell)
+	victory_sim.step()
+	_check(victory_mission.terminal_state == "victory" and _events_contain(victory_events, "mission_victory"), "eliminating all enemies produces an explicit victory state")
+	_check(victory_mission.campaign.claimed_reward_ids.has("reward_green_march"), "mission victory grants its campaign reward once")
+	victory_sim.step()
+	_check(_event_count(victory_events, "mission_victory") == 1, "repeated simulation ticks do not duplicate mission completion or rewards")
+	var duplicate_completion: Dictionary = victory_mission.campaign.complete_mission(victory_mission.id, victory_mission.reward_id)
+	_check(not bool(duplicate_completion.get("completed_now", true)) and not bool(duplicate_completion.get("reward_granted", true)), "CampaignState rejects duplicate mission/reward claims")
+
+	var defeat_mission = MissionStateScript.new()
+	defeat_mission.configure(data)
+	var defeat_sim = TacticalSimulationScript.new(defeat_mission)
+	for hero_id in ["hero_lyra", "hero_bram", "hero_nyx"]:
+		var hero = defeat_mission.units_by_id[hero_id]
+		hero.hp = 0
+		defeat_mission.grid.remove_unit(hero.id, hero.cell)
+	defeat_sim.step()
+	_check(defeat_mission.terminal_state == "defeat", "having no living heroes produces an explicit defeat state")
+
+func _test_save_service() -> void:
+	var service = SaveServiceScript.new()
+	var path := "user://p1_test_save.json"
+	var payload := {"campaign_id": "campaign_green_march", "party_member_ids": ["hero_lyra"], "completed_mission_ids": [], "quest_progress": {}, "inventory": {"owners": {}}}
+	var saved: Dictionary = service.save_state(payload, path)
+	_check(bool(saved.get("ok", false)) and FileAccess.file_exists(path), "SaveService writes a versioned user:// save")
+	var next_payload: Dictionary = payload.duplicate(true)
+	next_payload.completed_mission_ids = ["green_march_01"]
+	var next_saved: Dictionary = service.save_state(next_payload, path)
+	_check(bool(next_saved.get("ok", false)) and FileAccess.file_exists(path + ".bak"), "SaveService preserves the previous save as a backup")
+	var corrupted := FileAccess.open(path, FileAccess.WRITE)
+	corrupted.store_string("{corrupt")
+	corrupted.close()
+	var known_items: Array[String] = ["item_moss_charm"]
+	var recovered: Dictionary = service.load_state(path, known_items)
+	_check(bool(recovered.get("ok", false)) and bool(recovered.get("recovered_from_backup", false)), "SaveService recovers a valid backup when the primary save is corrupted")
+	_check(recovered.data.completed_mission_ids.is_empty(), "backup recovery returns the last known good campaign state")
+
+	var migration_path := "user://p1_test_migration.json"
+	var v1_payload := {"campaign_id": "campaign_migration", "party_member_ids": ["hero_lyra"], "completed_mission_ids": []}
+	var v1_envelope := {"schema_version": 1, "payload": v1_payload}
+	v1_envelope.checksum = _checksum(JSON.stringify(v1_envelope).to_utf8_buffer())
+	var migration_file := FileAccess.open(migration_path, FileAccess.WRITE)
+	migration_file.store_string(JSON.stringify(v1_envelope, "\t"))
+	migration_file.close()
+	var migrated: Dictionary = service.load_state(migration_path)
+	_check(bool(migrated.get("ok", false)) and int(migrated.get("loaded_schema_version", 0)) == 1 and migrated.data.has("quest_progress") and migrated.data.has("inventory"), "SaveService migrates schema 1 payloads to schema 2")
+	_remove_user_file(path)
+	_remove_user_file(path + ".bak")
+	_remove_user_file(path + ".tmp")
+	_remove_user_file(migration_path)
+
+func _test_synthetic_importer() -> void:
+	var json_bytes := JSON.stringify({"fixture": "synthetic", "value": 7}).to_utf8_buffer()
+	var opaque_bytes := "Q7zRawBlob".to_ascii_buffer()
+	var container := _make_synthetic_container([
+		{"id": SyntheticImporterScript.KNOWN_JSON_SECTION_ID, "bytes": json_bytes},
+		{"id": 900, "bytes": opaque_bytes}
+	])
+	var parsed: Dictionary = SyntheticImporterScript.parse_bytes(container)
+	_check(bool(parsed.get("ok", false)) and parsed.sections.size() == 2, "synthetic importer accepts a valid bounded section container")
+	_check(parsed.sections[0].data.fixture == "synthetic", "known synthetic JSON section decodes into neutral data")
+	_check(parsed.sections[1].kind == "unknown_raw" and parsed.sections[1].raw == opaque_bytes, "unknown section bytes are preserved raw and opaque")
+	var diagnostic := SyntheticImporterScript.safe_diagnostic_dump(parsed)
+	_check(not diagnostic.contains("Q7zRawBlob") and diagnostic.contains("unknown_raw bytes=10"), "synthetic diagnostic reports unknown byte count/hash without exposing payload")
+	var truncated := container.duplicate()
+	truncated.resize(truncated.size() - 1)
+	_check(not bool(SyntheticImporterScript.parse_bytes(truncated).get("ok", true)), "synthetic importer rejects a truncated section")
+	var wrong_magic := container.duplicate()
+	wrong_magic[0] = 65
+	_check(not bool(SyntheticImporterScript.parse_bytes(wrong_magic).get("ok", true)), "synthetic importer rejects non-SYN1 input")
+
+func _test_content_validators(data: Dictionary) -> void:
+	var invalid_tiles: Dictionary = data.duplicate(true)
+	invalid_tiles.map.tile_palette.grass = 99
+	_check(not bool(ContentValidatorScript.validate_mission(invalid_tiles).get("ok", true)), "validator rejects tile IDs outside the declared palette range")
+	var missing_effect: Dictionary = data.duplicate(true)
+	missing_effect.abilities[0].effect_id = "effect_missing"
+	_check(not bool(ContentValidatorScript.validate_mission(missing_effect).get("ok", true)), "validator rejects missing ability effect references")
+	var missing_localization: Dictionary = data.duplicate(true)
+	missing_localization.localization_keys.erase("dialogue.tamsin.greeting")
+	_check(not bool(ContentValidatorScript.validate_mission(missing_localization).get("ok", true)), "validator rejects absent localization keys")
+	var broken_trigger: Dictionary = data.duplicate(true)
+	broken_trigger.triggers[0].to_stage = "stage_does_not_exist"
+	_check(not bool(ContentValidatorScript.validate_mission(broken_trigger).get("ok", true)), "validator rejects trigger references to missing quest stages")
+	var dump_a := ContentValidatorScript.diagnostic_dump(data)
+	var dump_b := ContentValidatorScript.diagnostic_dump(data)
+	_check(dump_a == dump_b and dump_a.begins_with("mission_diagnostic: synthetic-safe"), "diagnostic dump is deterministic and explicitly synthetic-safe")
+
+func _make_synthetic_container(specs: Array[Dictionary]) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.append_array("SYN1".to_ascii_buffer())
+	bytes.resize(8)
+	bytes.encode_u16(4, 1)
+	bytes.encode_u16(6, specs.size())
+	for spec in specs:
+		var payload: PackedByteArray = spec.bytes
+		var start := bytes.size()
+		bytes.resize(start + 6)
+		bytes.encode_u16(start, int(spec.id))
+		bytes.encode_u32(start + 2, payload.size())
+		bytes.append_array(payload)
+	return bytes
+
+func _checksum(bytes: PackedByteArray) -> String:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(bytes)
+	return context.finish().hex_encode()
+
+func _remove_user_file(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _event_by_type(events: Array[Dictionary], event_type: String) -> Dictionary:
+	for event in events:
+		if str(event.get("type", "")) == event_type:
+			return event
+	return {}
+
+func _event_count(events: Array[Dictionary], event_type: String) -> int:
+	var count := 0
+	for event in events:
+		if str(event.get("type", "")) == event_type:
+			count += 1
+	return count
+
+func _events_contain(events: Array[Dictionary], event_type: String) -> bool:
+	return not _event_by_type(events, event_type).is_empty()
+
+func _check(condition: bool, label: String) -> void:
+	checks += 1
+	if condition:
+		print("PASS: %s" % label)
+	else:
+		failures += 1
+		push_error("FAIL: %s" % label)

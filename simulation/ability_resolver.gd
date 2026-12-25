@@ -1,0 +1,81 @@
+class_name AbilityResolver
+extends RefCounted
+
+static func preview(mission_state: Variant, actor_id: String, ability_id: String, target_cell: Vector2i) -> Dictionary:
+	var checked := _validate(mission_state, actor_id, ability_id, target_cell)
+	if not bool(checked.get("ok", false)):
+		return {"ok": false, "reason": str(checked.get("reason", "Invalid ability target.")), "ability_id": ability_id, "target_cell": target_cell}
+	return {
+		"ok": true,
+		"ability_id": ability_id,
+		"target_cell": target_cell,
+		"affected_cells": checked.affected_cells,
+		"affected_unit_ids": checked.affected_unit_ids
+	}
+
+static func resolve(mission_state: Variant, actor_id: String, ability_id: String, target_cell: Vector2i, tick: int) -> Dictionary:
+	var checked := _validate(mission_state, actor_id, ability_id, target_cell)
+	if not bool(checked.get("ok", false)):
+		return {"ok": false, "reason": str(checked.get("reason", "Invalid ability target.")), "events": []}
+
+	var actor = mission_state.units_by_id[actor_id]
+	var ability: AbilityDef = mission_state.abilities_by_id[ability_id]
+	var effect: EffectDef = mission_state.effects_by_id[ability.effect_id]
+	actor.resource_points -= ability.resource_cost
+	actor.cooldowns_by_ability[ability_id] = ability.cooldown_ticks
+	var events: Array[Dictionary] = []
+	for target_id in checked.affected_unit_ids:
+		var target = mission_state.units_by_id.get(str(target_id))
+		if target == null or not target.is_alive():
+			continue
+		var before_hp: int = target.hp
+		target.hp = maxi(0, target.hp - effect.damage)
+		events.append({"type": "ability_hit", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "damage": before_hp - target.hp, "hp": target.hp, "max_hp": target.max_hp, "tick": tick})
+		if not effect.status_id.is_empty() and effect.status_duration_ticks > 0:
+			target.apply_status(effect.status_id, effect.status_duration_ticks, effect.status_magnitude)
+			events.append({"type": "status_applied", "target_id": target.id, "status_id": effect.status_id, "duration_ticks": effect.status_duration_ticks, "magnitude": effect.status_magnitude, "tick": tick})
+		if not target.is_alive():
+			mission_state.grid.remove_unit(target.id, target.cell)
+			events.append({"type": "enemy_defeated", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "tick": tick})
+	return {"ok": true, "events": events, "affected_unit_ids": checked.affected_unit_ids, "resource_remaining": actor.resource_points, "cooldown_ticks": ability.cooldown_ticks}
+
+static func _validate(mission_state: Variant, actor_id: String, ability_id: String, target_cell: Vector2i) -> Dictionary:
+	var actor = mission_state.units_by_id.get(actor_id)
+	if actor == null or actor.kind != "hero" or not actor.is_alive():
+		return _failure("A living hero is required.")
+	if not mission_state.abilities_by_id.has(ability_id) or not actor.ability_ids.has(ability_id):
+		return _failure("The hero does not know this ability.")
+	var ability: AbilityDef = mission_state.abilities_by_id[ability_id]
+	if ability.target_mode != "enemy_unit":
+		return _failure("Unsupported target mode.")
+	if not mission_state.grid.is_in_bounds(target_cell):
+		return _failure("Target is outside the map.")
+	var primary_target = mission_state.unit_at(target_cell)
+	if primary_target == null or primary_target.kind != "enemy" or not primary_target.is_alive():
+		return _failure("Choose a living hostile target.")
+	if GridMath.manhattan_distance(actor.cell, target_cell) > ability.range_cells:
+		return _failure("Target is out of range.")
+	if ability.requires_line_of_sight and not GridMath.has_line_of_sight(actor.cell, target_cell, mission_state.grid.blocked_cells):
+		return _failure("Line of sight is blocked.")
+	if actor.resource_points < ability.resource_cost:
+		return _failure("Not enough resource points.")
+	if int(actor.cooldowns_by_ability.get(ability_id, 0)) > 0:
+		return _failure("Ability is on cooldown.")
+	var affected_cells: Array[Vector2i] = []
+	for y_offset in range(-ability.aoe_radius, ability.aoe_radius + 1):
+		for x_offset in range(-ability.aoe_radius, ability.aoe_radius + 1):
+			if absi(x_offset) + absi(y_offset) > ability.aoe_radius:
+				continue
+			var cell := target_cell + Vector2i(x_offset, y_offset)
+			if mission_state.grid.is_in_bounds(cell):
+				affected_cells.append(cell)
+	var affected_unit_ids: Array[String] = []
+	for unit in mission_state.all_units_sorted():
+		if unit.kind == "enemy" and unit.is_alive() and affected_cells.has(unit.cell):
+			affected_unit_ids.append(unit.id)
+	if affected_unit_ids.is_empty():
+		return _failure("No living hostile units are affected.")
+	return {"ok": true, "affected_cells": affected_cells, "affected_unit_ids": affected_unit_ids}
+
+static func _failure(reason: String) -> Dictionary:
+	return {"ok": false, "reason": reason}

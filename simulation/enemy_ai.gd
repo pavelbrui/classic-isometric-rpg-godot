@@ -1,0 +1,115 @@
+class_name EnemyAI
+extends RefCounted
+
+var action_budget_per_tick: int = 4
+var path_cache: Dictionary = {}
+var last_path_queries: int = 0
+var last_actions: int = 0
+
+func advance(simulation: Variant) -> Array[Dictionary]:
+	var mission_state = simulation.mission_state
+	var events: Array[Dictionary] = []
+	last_path_queries = 0
+	last_actions = 0
+	var budget := maxi(action_budget_per_tick, 0)
+	for enemy in mission_state.all_units_sorted():
+		if budget <= 0:
+			break
+		if enemy.kind != "enemy" or not enemy.is_alive():
+			continue
+		var target = _nearest_living_hero(mission_state, enemy)
+		if target == null:
+			break
+		var action_event: Dictionary
+		if GridMath.manhattan_distance(enemy.cell, target.cell) <= enemy.range_cells and GridMath.has_line_of_sight(enemy.cell, target.cell, mission_state.grid.blocked_cells):
+			action_event = _attack(enemy, target, mission_state, simulation.tick_count)
+		else:
+			action_event = _move_toward(enemy, target, mission_state, simulation.tick_count)
+		if not action_event.is_empty():
+			events.append(action_event)
+			last_actions += 1
+		budget -= 1
+	return events
+
+func _nearest_living_hero(mission_state: Variant, enemy: Variant) -> Variant:
+	var best: Variant = null
+	var best_distance := 2147483647
+	for unit in mission_state.all_units_sorted():
+		if unit.kind != "hero" or not unit.is_alive():
+			continue
+		var distance := GridMath.manhattan_distance(enemy.cell, unit.cell)
+		if distance < best_distance or (distance == best_distance and (best == null or unit.id < best.id)):
+			best = unit
+			best_distance = distance
+	return best
+
+func _attack(enemy: Variant, target: Variant, mission_state: Variant, tick: int) -> Dictionary:
+	var cooldown_key := "basic_attack"
+	if int(enemy.cooldowns_by_ability.get(cooldown_key, 0)) > 0:
+		return {"type": "ai_action", "action": "wait", "actor_id": enemy.id, "target_id": target.id, "tick": tick}
+	var damage := mini(maxi(enemy.damage, 1), target.hp)
+	target.hp = maxi(0, target.hp - damage)
+	enemy.cooldowns_by_ability[cooldown_key] = 20
+	var event := {"type": "ai_action", "action": "attack", "actor_id": enemy.id, "target_id": target.id, "damage": damage, "tick": tick}
+	if not target.is_alive():
+		mission_state.grid.remove_unit(target.id, target.cell)
+		event["target_defeated"] = true
+	return event
+
+func _move_toward(enemy: Variant, target: Variant, mission_state: Variant, tick: int) -> Dictionary:
+	var grid = mission_state.grid
+	var cached: Dictionary = path_cache.get(enemy.id, {})
+	var valid_cache: bool = not cached.is_empty() \
+		and str(cached.get("target_id", "")) == target.id \
+		and Vector2i(cached.get("target_cell", Vector2i(-1, -1))) == target.cell \
+		and int(cached.get("blocking_revision", -1)) == grid.blocking_revision
+	var path: Array = cached.get("path", [])
+	if valid_cache and path.is_empty():
+		valid_cache = false
+	if valid_cache and not grid.is_walkable(path[0], enemy.id):
+		valid_cache = false
+	if not valid_cache:
+		var goal := _nearest_open_attack_cell(enemy, target, grid)
+		if goal == Vector2i(-1, -1):
+			path_cache.erase(enemy.id)
+			return {"type": "ai_action", "action": "wait", "actor_id": enemy.id, "target_id": target.id, "tick": tick}
+		last_path_queries += 1
+		var complete_path: Array[Vector2i] = grid.find_path(enemy.cell, goal, enemy.id)
+		if complete_path.size() <= 1:
+			path_cache.erase(enemy.id)
+			return {"type": "ai_action", "action": "wait", "actor_id": enemy.id, "target_id": target.id, "tick": tick}
+		path = complete_path.slice(1)
+	var next_cell: Vector2i = path[0]
+	if not grid.move_unit(enemy.id, enemy.cell, next_cell):
+		path_cache.erase(enemy.id)
+		return {"type": "ai_action", "action": "wait", "actor_id": enemy.id, "target_id": target.id, "tick": tick}
+	enemy.cell = next_cell
+	path.remove_at(0)
+	if path.is_empty():
+		path_cache.erase(enemy.id)
+	else:
+		path_cache[enemy.id] = {"target_id": target.id, "target_cell": target.cell, "blocking_revision": grid.blocking_revision, "path": path}
+	return {"type": "ai_action", "action": "move", "actor_id": enemy.id, "target_id": target.id, "cell": next_cell, "tick": tick}
+
+func _nearest_open_attack_cell(enemy: Variant, target: Variant, grid: Variant) -> Vector2i:
+	var candidates: Array[Vector2i] = []
+	var max_range := maxi(enemy.range_cells, 1)
+	for y_offset in range(-max_range, max_range + 1):
+		for x_offset in range(-max_range, max_range + 1):
+			if absi(x_offset) + absi(y_offset) > max_range:
+				continue
+			if x_offset == 0 and y_offset == 0:
+				continue
+			var cell: Vector2i = target.cell + Vector2i(x_offset, y_offset)
+			if grid.is_walkable(cell, enemy.id):
+				candidates.append(cell)
+	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var distance_a := GridMath.manhattan_distance(enemy.cell, a)
+		var distance_b := GridMath.manhattan_distance(enemy.cell, b)
+		if distance_a == distance_b:
+			if a.y == b.y:
+				return a.x < b.x
+			return a.y < b.y
+		return distance_a < distance_b
+	)
+	return candidates[0] if not candidates.is_empty() else Vector2i(-1, -1)

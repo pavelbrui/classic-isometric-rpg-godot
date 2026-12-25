@@ -1,0 +1,28 @@
+keys,en,ru
+ability.spark.name,Spark,Искра
+ability.frost_nova.name,Frost Nova,Ледяная волна
+dialogue.tamsin.greeting,The moss trail is safe again. Ashfang still prowls the old stones.,Мшистая тропа снова безопасна. Пепельный клык всё ещё бродит у старых камней.
+dialogue.milo.greeting,Keep your gear ready for the road ahead.,Держи снаряжение наготове для дальней дороги.
+quest.green_march.title,The Green March,Зелёный поход
+item.moss_charm.name,Moss Charm,Моховой амулет
+ui.mission.title,Mission,Миссия
+ui.quest.title,Quest,Задание
+ui.inventory.title,Inventory,Инвентарь
+ui.interact,Interact,Взаимодействовать
+ui.save,Save,Сохранить
+ui.cancel,Cancel,Отмена
+ui.menu,Menu,Меню
+ui.start,Start,Начать
+ui.pause,Pause,Пауза
+ui.resume,Resume,Продолжить
+ui.talk,Talk,Говорить
+ui.load,Load,Загрузить
+ui.prototype,Mission 01 · Synthetic prototype,Миссия 01 · Тестовый прототип
+ui.help,"Tap a hero then a cell to move.\nTap a foe or NPC. Drag to pan; pinch to zoom.","Выберите героя и клетку для движения.\nКоснитесь врага или NPC. Перетащите карту; сведите пальцы для масштаба."
+ui.selected,Selected: %s · %d/%d HP,Выбран: %s · %d/%d здоровья
+ui.mission_ready,Mission ready. Press Start when ready.,Миссия готова. Нажмите «Начать».
+ui.mission_loaded,Loaded saved mission state.,Сохранение загружено.
+ui.simulation_running,Simulation running.,Игра запущена.
+ui.simulation_paused,Simulation paused.,Игра на паузе.
+ui.saved,Game saved on this device.,Игра сохранена на этом устройстве.
+ui.no_save,No saved game exists yet.,Сохранений пока нет.

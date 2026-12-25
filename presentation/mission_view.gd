@@ -1,0 +1,240 @@
+class_name MissionView
+extends Node2D
+
+signal selection_changed(unit_id: String)
+signal feedback_changed(message: String)
+signal simulation_event(event: Dictionary)
+
+const GridMathScript = preload("res://simulation/grid_math.gd")
+const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
+
+var mission_state: Variant
+var simulation: Variant
+var selected_unit_id: String = ""
+var ground_layer: TileMapLayer
+var decor_layer: TileMapLayer
+var collision_layer: TileMapLayer
+var actors_root: Node2D
+var markers_by_id: Dictionary = {}
+
+func setup(state: Variant, sim: Variant) -> void:
+	mission_state = state
+	simulation = sim
+	_build_layers()
+	_build_actor_markers()
+	simulation.event_emitted.connect(_on_simulation_event)
+	set_process(true)
+
+func _build_layers() -> void:
+	var tile_set := SyntheticAtlasScript.build_tile_set()
+	ground_layer = TileMapLayer.new()
+	ground_layer.name = "GroundLayer"
+	ground_layer.tile_set = tile_set
+	ground_layer.z_index = 0
+	ground_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(ground_layer)
+
+	collision_layer = TileMapLayer.new()
+	collision_layer.name = "CollisionLayer"
+	collision_layer.tile_set = tile_set
+	collision_layer.z_index = 1
+	collision_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(collision_layer)
+
+	decor_layer = TileMapLayer.new()
+	decor_layer.name = "DecorLayer"
+	decor_layer.tile_set = tile_set
+	decor_layer.z_index = 2
+	decor_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(decor_layer)
+
+	for y in range(mission_state.height):
+		for x in range(mission_state.width):
+			var cell := Vector2i(x, y)
+			ground_layer.set_cell(cell, 0, Vector2i(_tile_for_terrain(mission_state.terrain_kind_at(cell)), 0))
+	for blocked_cell in mission_state.grid.blocked_cells.keys():
+		collision_layer.set_cell(blocked_cell, 0, Vector2i(4, 0))
+	for decor_cell in mission_state.decor_cells:
+		decor_layer.set_cell(decor_cell, 0, Vector2i(5, 0))
+
+	actors_root = Node2D.new()
+	actors_root.name = "Actors"
+	actors_root.z_index = 3
+	actors_root.y_sort_enabled = true
+	add_child(actors_root)
+
+func _build_actor_markers() -> void:
+	for unit in mission_state.all_units_sorted():
+		var marker := _make_marker(unit)
+		actors_root.add_child(marker)
+		markers_by_id[unit.id] = marker
+	_sync_markers()
+
+func _make_marker(unit: Variant) -> Node2D:
+	var marker := Node2D.new()
+	marker.name = "Actor_%s" % unit.id
+	marker.set_meta("unit_id", unit.id)
+	marker.position = GridMathScript.cell_to_local(unit.cell)
+
+	var selection := Polygon2D.new()
+	selection.name = "SelectionRing"
+	selection.polygon = PackedVector2Array([Vector2(0, -10), Vector2(18, 0), Vector2(0, 10), Vector2(-18, 0)])
+	selection.position = Vector2(0, 7)
+	selection.color = Color(0.98, 0.78, 0.24, 0.28)
+	marker.add_child(selection)
+
+	var shadow := Polygon2D.new()
+	shadow.name = "Shadow"
+	shadow.polygon = PackedVector2Array([Vector2(-9, 1), Vector2(-4, -2), Vector2(4, -2), Vector2(9, 1), Vector2(4, 4), Vector2(-4, 4)])
+	shadow.position = Vector2(0, 3)
+	shadow.color = Color(0.04, 0.07, 0.06, 0.65)
+	marker.add_child(shadow)
+
+	var body := Polygon2D.new()
+	body.name = "Body"
+	body.polygon = PackedVector2Array([Vector2(-7, -17), Vector2(0, -21), Vector2(7, -17), Vector2(8, -7), Vector2(0, -3), Vector2(-8, -7)])
+	body.color = _color_for_kind(unit.kind)
+	marker.add_child(body)
+
+	var head := Polygon2D.new()
+	head.name = "Head"
+	head.polygon = PackedVector2Array([Vector2(0, -28), Vector2(4, -26), Vector2(5, -22), Vector2(3, -19), Vector2(-3, -19), Vector2(-5, -22), Vector2(-4, -26)])
+	head.color = Color(0.91, 0.77, 0.59) if unit.kind != "enemy" else Color(0.72, 0.82, 0.60)
+	marker.add_child(head)
+
+	var name_label := Label.new()
+	name_label.name = "NameLabel"
+	name_label.text = unit.display_name
+	name_label.position = Vector2(-46, -47)
+	name_label.custom_minimum_size = Vector2(92, 16)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 10)
+	name_label.add_theme_color_override("font_color", Color(0.94, 0.93, 0.82))
+	name_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.07, 0.06, 0.9))
+	name_label.add_theme_constant_override("shadow_offset_x", 1)
+	name_label.add_theme_constant_override("shadow_offset_y", 1)
+	marker.add_child(name_label)
+	return marker
+
+func _color_for_kind(kind: String) -> Color:
+	match kind:
+		"hero":
+			return Color(0.27, 0.66, 0.83)
+		"npc":
+			return Color(0.84, 0.68, 0.32)
+		_:
+			return Color(0.75, 0.30, 0.28)
+
+func _tile_for_terrain(kind: String) -> int:
+	match kind:
+		"path":
+			return 1
+		"water":
+			return 2
+		"moss":
+			return 3
+		_:
+			return 0
+
+func _process(_delta: float) -> void:
+	_sync_markers()
+
+func sync_view() -> void:
+	_sync_markers()
+
+func _sync_markers() -> void:
+	for unit_id in markers_by_id.keys():
+		var marker: Node2D = markers_by_id[unit_id]
+		var unit = mission_state.units_by_id.get(str(unit_id))
+		if unit == null:
+			continue
+		marker.position = GridMathScript.cell_to_local(unit.cell)
+		marker.visible = unit.is_alive()
+		var name_label: Label = marker.get_node("NameLabel")
+		name_label.text = "%s  %d/%d" % [unit.display_name, unit.hp, unit.max_hp]
+		var ring: Polygon2D = marker.get_node("SelectionRing")
+		ring.visible = str(unit_id) == selected_unit_id
+
+func select_unit(unit_id: String) -> void:
+	var unit = mission_state.units_by_id.get(unit_id)
+	if unit == null or unit.kind != "hero" or not unit.is_alive():
+		return
+	selected_unit_id = unit_id
+	_sync_markers()
+	selection_changed.emit(unit_id)
+	feedback_changed.emit("Selected %s." % unit.display_name)
+
+func handle_world_tap(world_position: Vector2) -> void:
+	_handle_world_click(to_local(world_position))
+
+func _handle_world_click(local_position: Vector2) -> void:
+	var cell := GridMathScript.local_to_cell(local_position)
+	if not mission_state.grid.is_in_bounds(cell):
+		return
+	var target = mission_state.unit_at(cell)
+	if target != null:
+		if target.kind == "hero":
+			select_unit(target.id)
+		elif target.kind == "npc":
+			_queue_interaction(target.id)
+		elif target.kind == "enemy":
+			_queue_ability(target.id)
+		return
+	if selected_unit_id.is_empty():
+		feedback_changed.emit("Select one of the three heroes first.")
+		return
+	simulation.queue_command({"type": "move", "unit_id": selected_unit_id, "target": cell})
+
+func try_cast_nearest_enemy() -> void:
+	var actor = mission_state.units_by_id.get(selected_unit_id)
+	if actor == null:
+		feedback_changed.emit("Select a hero before using Spark.")
+		return
+	var target = _nearest_unit(actor, "enemy", actor.range_cells)
+	if target == null:
+		feedback_changed.emit("No hostile target is in Spark range. Move closer.")
+		return
+	_queue_ability(target.id)
+
+func try_interact_nearest_npc() -> void:
+	var actor = mission_state.units_by_id.get(selected_unit_id)
+	if actor == null:
+		feedback_changed.emit("Select a hero before interacting.")
+		return
+	var target = _nearest_unit(actor, "npc", 1)
+	if target == null:
+		feedback_changed.emit("Move next to an NPC, then press E.")
+		return
+	_queue_interaction(target.id)
+
+func _nearest_unit(actor: Variant, target_kind: String, max_distance: int) -> Variant:
+	var candidates: Array = []
+	for unit in mission_state.all_units_sorted():
+		if unit.kind != target_kind or not unit.is_alive():
+			continue
+		var distance := GridMathScript.manhattan_distance(actor.cell, unit.cell)
+		if distance <= max_distance:
+			candidates.append({"unit": unit, "distance": distance})
+	candidates.sort_custom(func(a, b):
+		if int(a.distance) == int(b.distance):
+			return a.unit.id < b.unit.id
+		return int(a.distance) < int(b.distance)
+	)
+	return candidates[0].unit if not candidates.is_empty() else null
+
+func _queue_ability(target_id: String) -> void:
+	if selected_unit_id.is_empty():
+		feedback_changed.emit("Select a hero before using Spark.")
+		return
+	simulation.queue_command({"type": "use_ability", "unit_id": selected_unit_id, "target_unit_id": target_id})
+
+func _queue_interaction(target_id: String) -> void:
+	if selected_unit_id.is_empty():
+		feedback_changed.emit("Select a hero before speaking to an NPC.")
+		return
+	simulation.queue_command({"type": "interact", "unit_id": selected_unit_id, "target_unit_id": target_id})
+
+func _on_simulation_event(event: Dictionary) -> void:
+	if str(event.get("type", "")) == "ai_profile":
+		return
+	simulation_event.emit(event)

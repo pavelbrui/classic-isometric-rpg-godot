@@ -1,0 +1,98 @@
+class_name GestureRecognizer
+extends RefCounted
+
+const TAP_MAX_DISTANCE := 10.0
+const TAP_MAX_DURATION := 0.35
+
+var pointers: Dictionary = {}
+var previous_pinch_distance: float = 0.0
+var previous_pinch_center: Vector2 = Vector2.ZERO
+
+func feed(sample: Dictionary) -> Array[Dictionary]:
+	var kind := str(sample.get("kind", ""))
+	var pointer_id := int(sample.get("id", -1))
+	var position: Vector2 = sample.get("position", Vector2.ZERO)
+	var time_seconds := float(sample.get("time", 0.0))
+	var gestures: Array[Dictionary] = []
+
+	match kind:
+		"down":
+			if pointers.has(pointer_id):
+				return gestures
+			pointers[pointer_id] = {"start": position, "position": position, "down_time": time_seconds, "tap_allowed": pointers.is_empty(), "moved": false}
+			if pointers.size() >= 2:
+				for active_id in pointers.keys():
+					pointers[active_id].tap_allowed = false
+				_update_pinch_baseline()
+		"move":
+			if not pointers.has(pointer_id):
+				return gestures
+			var old_center := _pointer_center()
+			var pointer: Dictionary = pointers[pointer_id]
+			var old_position: Vector2 = pointer.position
+			pointer.position = position
+			if Vector2(pointer.start).distance_to(position) > TAP_MAX_DISTANCE:
+				pointer.moved = true
+			if pointers.size() == 1:
+				var delta := position - old_position
+				if bool(pointer.moved) and delta.length_squared() > 0.0:
+					gestures.append({"type": "pan", "delta": delta, "position": position})
+			else:
+				var ids := pointers.keys()
+				var center := _pointer_center()
+				var distance := _pointer_distance()
+				if previous_pinch_distance > 0.001 and distance > 0.001:
+					var scale := distance / previous_pinch_distance
+					if absf(scale - 1.0) > 0.002:
+						gestures.append({"type": "pinch", "scale": scale, "center": center})
+				var center_delta := center - old_center
+				if center_delta.length_squared() > 0.0:
+					gestures.append({"type": "pan", "delta": center_delta, "position": center})
+				previous_pinch_distance = distance
+				previous_pinch_center = center
+				if ids.is_empty():
+					_reset_pinch()
+		"up":
+			if not pointers.has(pointer_id):
+				return gestures
+			var pointer_up: Dictionary = pointers[pointer_id]
+			if pointers.size() == 1 and bool(pointer_up.tap_allowed) and not bool(pointer_up.moved):
+				if time_seconds - float(pointer_up.down_time) <= TAP_MAX_DURATION:
+					gestures.append({"type": "tap", "position": position})
+			pointers.erase(pointer_id)
+			if pointers.size() < 2:
+				_reset_pinch()
+			if pointers.size() == 1:
+				var remaining_id = pointers.keys()[0]
+				pointers[remaining_id].tap_allowed = false
+				pointers[remaining_id].start = pointers[remaining_id].position
+				pointers[remaining_id].moved = true
+		_:
+			return gestures
+	return gestures
+
+func cancel_all() -> void:
+	pointers.clear()
+	_reset_pinch()
+
+func _pointer_center() -> Vector2:
+	var values: Array = pointers.values()
+	if values.is_empty():
+		return Vector2.ZERO
+	if values.size() == 1:
+		return values[0].position
+	return (Vector2(values[0].position) + Vector2(values[1].position)) * 0.5
+
+func _pointer_distance() -> float:
+	var values: Array = pointers.values()
+	if values.size() < 2:
+		return 0.0
+	return Vector2(values[0].position).distance_to(Vector2(values[1].position))
+
+func _update_pinch_baseline() -> void:
+	previous_pinch_distance = _pointer_distance()
+	previous_pinch_center = _pointer_center()
+
+func _reset_pinch() -> void:
+	previous_pinch_distance = 0.0
+	previous_pinch_center = Vector2.ZERO
