@@ -4,7 +4,7 @@ extends RefCounted
 static func preview(mission_state: Variant, actor_id: String, ability_id: String, target_cell: Vector2i) -> Dictionary:
 	var checked := _validate(mission_state, actor_id, ability_id, target_cell)
 	if not bool(checked.get("ok", false)):
-		return {"ok": false, "reason": str(checked.get("reason", "Invalid ability target.")), "ability_id": ability_id, "target_cell": target_cell}
+		return {"ok": false, "reason": str(checked.get("reason", "Invalid ability target.")), "reason_key": str(checked.get("reason_key", "ability.error.invalid_target")), "ability_id": ability_id, "target_cell": target_cell}
 	return {
 		"ok": true,
 		"ability_id": ability_id,
@@ -16,7 +16,7 @@ static func preview(mission_state: Variant, actor_id: String, ability_id: String
 static func resolve(mission_state: Variant, actor_id: String, ability_id: String, target_cell: Vector2i, tick: int) -> Dictionary:
 	var checked := _validate(mission_state, actor_id, ability_id, target_cell)
 	if not bool(checked.get("ok", false)):
-		return {"ok": false, "reason": str(checked.get("reason", "Invalid ability target.")), "events": []}
+		return {"ok": false, "reason": str(checked.get("reason", "Invalid ability target.")), "reason_key": str(checked.get("reason_key", "ability.error.invalid_target")), "events": []}
 
 	var actor = mission_state.units_by_id[actor_id]
 	var ability: AbilityDef = mission_state.abilities_by_id[ability_id]
@@ -78,4 +78,26 @@ static func _validate(mission_state: Variant, actor_id: String, ability_id: Stri
 	return {"ok": true, "affected_cells": affected_cells, "affected_unit_ids": affected_unit_ids}
 
 static func _failure(reason: String) -> Dictionary:
-	return {"ok": false, "reason": reason}
+	var reason_key := "ability.error.invalid_target"
+	match reason:
+		"A living hero is required.":
+			reason_key = "ability.error.living_hero_required"
+		"The hero does not know this ability.":
+			reason_key = "ability.error.unknown_ability"
+		"Unsupported target mode.":
+			reason_key = "ability.error.unsupported_target_mode"
+		"Target is outside the map.":
+			reason_key = "ability.error.target_outside_map"
+		"Choose a living hostile target.":
+			reason_key = "ability.error.choose_hostile"
+		"Target is out of range.":
+			reason_key = "ability.error.out_of_range"
+		"Line of sight is blocked.":
+			reason_key = "ability.error.line_of_sight_blocked"
+		"Not enough resource points.":
+			reason_key = "ability.error.not_enough_resource"
+		"Ability is on cooldown.":
+			reason_key = "ability.error.on_cooldown"
+		"No living hostile units are affected.":
+			reason_key = "ability.error.no_targets_affected"
+	return {"ok": false, "reason": reason, "reason_key": reason_key}

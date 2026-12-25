@@ -2,7 +2,7 @@ class_name MissionView
 extends Node2D
 
 signal selection_changed(unit_id: String)
-signal feedback_changed(message: String)
+signal feedback_changed(message_key: String, message_args: Array)
 signal simulation_event(event: Dictionary)
 
 const GridMathScript = preload("res://simulation/grid_math.gd")
@@ -104,7 +104,7 @@ func _make_marker(unit: Variant) -> Node2D:
 
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
-	name_label.text = unit.display_name
+	name_label.text = localized_unit_name(unit)
 	name_label.position = Vector2(-46, -47)
 	name_label.custom_minimum_size = Vector2(92, 16)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -151,7 +151,7 @@ func _sync_markers() -> void:
 		marker.position = GridMathScript.cell_to_local(unit.cell)
 		marker.visible = unit.is_alive()
 		var name_label: Label = marker.get_node("NameLabel")
-		name_label.text = "%s  %d/%d" % [unit.display_name, unit.hp, unit.max_hp]
+		name_label.text = "%s  %d/%d" % [localized_unit_name(unit), unit.hp, unit.max_hp]
 		var ring: Polygon2D = marker.get_node("SelectionRing")
 		ring.visible = str(unit_id) == selected_unit_id
 
@@ -162,7 +162,20 @@ func select_unit(unit_id: String) -> void:
 	selected_unit_id = unit_id
 	_sync_markers()
 	selection_changed.emit(unit_id)
-	feedback_changed.emit("Selected %s." % unit.display_name)
+	feedback_changed.emit("ui.selected_message", [{"unit_id": unit_id}])
+
+func localized_unit_name(unit: Variant) -> String:
+	if unit == null:
+		return ""
+	var key := str(unit.get("name_key"))
+	if not key.is_empty():
+		var translated := tr(key)
+		if translated != key:
+			return translated
+	return str(unit.get("display_name"))
+
+func refresh_localized_view() -> void:
+	_sync_markers()
 
 func handle_world_tap(world_position: Vector2) -> void:
 	_handle_world_click(to_local(world_position))
@@ -181,29 +194,29 @@ func _handle_world_click(local_position: Vector2) -> void:
 			_queue_ability(target.id)
 		return
 	if selected_unit_id.is_empty():
-		feedback_changed.emit("Select one of the three heroes first.")
+		feedback_changed.emit("ui.select_hero_first", [])
 		return
 	simulation.queue_command({"type": "move", "unit_id": selected_unit_id, "target": cell})
 
 func try_cast_nearest_enemy() -> void:
 	var actor = mission_state.units_by_id.get(selected_unit_id)
 	if actor == null:
-		feedback_changed.emit("Select a hero before using Spark.")
+		feedback_changed.emit("ui.select_hero_before_ability", [])
 		return
 	var target = _nearest_unit(actor, "enemy", actor.range_cells)
 	if target == null:
-		feedback_changed.emit("No hostile target is in Spark range. Move closer.")
+		feedback_changed.emit("ui.no_hostile_in_range", [])
 		return
 	_queue_ability(target.id)
 
 func try_interact_nearest_npc() -> void:
 	var actor = mission_state.units_by_id.get(selected_unit_id)
 	if actor == null:
-		feedback_changed.emit("Select a hero before interacting.")
+		feedback_changed.emit("ui.select_hero_before_interaction", [])
 		return
 	var target = _nearest_unit(actor, "npc", 1)
 	if target == null:
-		feedback_changed.emit("Move next to an NPC, then press E.")
+		feedback_changed.emit("ui.move_next_to_npc", [])
 		return
 	_queue_interaction(target.id)
 
@@ -224,13 +237,13 @@ func _nearest_unit(actor: Variant, target_kind: String, max_distance: int) -> Va
 
 func _queue_ability(target_id: String) -> void:
 	if selected_unit_id.is_empty():
-		feedback_changed.emit("Select a hero before using Spark.")
+		feedback_changed.emit("ui.select_hero_before_ability", [])
 		return
 	simulation.queue_command({"type": "use_ability", "unit_id": selected_unit_id, "target_unit_id": target_id})
 
 func _queue_interaction(target_id: String) -> void:
 	if selected_unit_id.is_empty():
-		feedback_changed.emit("Select a hero before speaking to an NPC.")
+		feedback_changed.emit("ui.select_hero_before_speaking", [])
 		return
 	simulation.queue_command({"type": "interact", "unit_id": selected_unit_id, "target_unit_id": target_id})
 

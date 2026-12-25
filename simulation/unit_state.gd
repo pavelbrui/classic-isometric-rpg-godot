@@ -3,6 +3,7 @@ extends RefCounted
 
 var id: String = ""
 var display_name: String = ""
+var name_key: String = ""
 var kind: String = ""
 var faction: String = ""
 var cell: Vector2i = Vector2i.ZERO
@@ -20,6 +21,7 @@ static func from_dictionary(data: Dictionary) -> UnitState:
 	var unit := UnitState.new()
 	unit.id = str(data.get("id", ""))
 	unit.display_name = str(data.get("name", unit.id))
+	unit.name_key = str(data.get("name_key", ""))
 	unit.kind = str(data.get("kind", ""))
 	unit.faction = str(data.get("faction", "neutral"))
 	var cell_data: Array = data.get("cell", [0, 0])

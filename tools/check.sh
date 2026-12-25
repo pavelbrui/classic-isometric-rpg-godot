@@ -17,6 +17,7 @@ echo "2/5 Running P1 and P0 regression tests..."
 "$GODOT_BIN" --headless --path "$ROOT" --script res://tests/run_tests.gd --quit-after 2
 
 echo "3/5 Checking localization..."
+python3 "$ROOT/tools/check_localization.py"
 "$GODOT_BIN" --headless --path "$ROOT" --script res://tests/run_localization_tests.gd
 
 echo "4/5 Running GUT unit/integration/scene tests..."

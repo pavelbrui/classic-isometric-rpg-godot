@@ -1,10 +1,31 @@
 keys,en,ru
 ability.spark.name,Spark,Искра
 ability.frost_nova.name,Frost Nova,Ледяная волна
+ability.error.invalid_target,Invalid ability target.,Неверная цель способности.
+ability.error.living_hero_required,A living hero is required.,Нужен живой герой.
+ability.error.unknown_ability,The hero does not know this ability.,Герой не знает эту способность.
+ability.error.unsupported_target_mode,Unsupported target mode.,Этот режим выбора цели не поддерживается.
+ability.error.target_outside_map,Target is outside the map.,Цель находится за пределами карты.
+ability.error.choose_hostile,Choose a living hostile target.,Выберите живого противника.
+ability.error.out_of_range,Target is out of range.,Цель вне радиуса действия.
+ability.error.line_of_sight_blocked,Line of sight is blocked.,Цель не видна из-за преграды.
+ability.error.not_enough_resource,Not enough resource points.,Недостаточно энергии.
+ability.error.on_cooldown,Ability is on cooldown.,Способность пока перезаряжается.
+ability.error.no_targets_affected,No living hostile units are affected.,Способность не заденет живых противников.
 dialogue.tamsin.greeting,The moss trail is safe again. Ashfang still prowls the old stones.,Мшистая тропа снова безопасна. Пепельный клык всё ещё бродит у старых камней.
 dialogue.milo.greeting,Keep your gear ready for the road ahead.,Держи снаряжение наготове для дальней дороги.
 quest.green_march.title,The Green March,Зелёный поход
 item.moss_charm.name,Moss Charm,Моховой амулет
+unit.hero_lyra.name,Lyra,Лира
+unit.hero_bram.name,Bram,Брам
+unit.hero_nyx.name,Nyx,Никс
+unit.npc_tamsin.name,Tamsin the Guide,Тамсин — проводница
+unit.npc_milo.name,Milo the Trader,Мило — торговец
+unit.enemy_ashfang.name,Ashfang,Пепельный клык
+unit.enemy_mossling.name,Mossling,Моховик
+unit.enemy_wisp.name,Blue Wisp,Голубой огонёк
+unit.enemy_briar.name,Briar Guard,Терновый страж
+status.chilled,Chilled,Охлаждён
 ui.mission.title,Mission,Миссия
 ui.quest.title,Quest,Задание
 ui.inventory.title,Inventory,Инвентарь
@@ -17,12 +38,48 @@ ui.pause,Pause,Пауза
 ui.resume,Resume,Продолжить
 ui.talk,Talk,Говорить
 ui.load,Load,Загрузить
+ui.help,"Tap a hero, then a cell to move. Tap an enemy or NPC, or use the action buttons. Drag to pan; pinch to zoom.","Выберите героя и клетку для движения. Коснитесь врага или NPC либо используйте кнопки действий. Перетаскивайте карту; сведите пальцы, чтобы изменить масштаб."
 ui.prototype,Mission 01 · Synthetic prototype,Миссия 01 · Тестовый прототип
-ui.help,"Tap a hero then a cell to move.\nTap a foe or NPC. Drag to pan; pinch to zoom.","Выберите героя и клетку для движения.\nКоснитесь врага или NPC. Перетащите карту; сведите пальцы для масштаба."
 ui.selected,Selected: %s · %d/%d HP,Выбран: %s · %d/%d здоровья
+ui.selected_message,Selected %s.,Выбран персонаж: %s.
 ui.mission_ready,Mission ready. Press Start when ready.,Миссия готова. Нажмите «Начать».
-ui.mission_loaded,Loaded saved mission state.,Сохранение загружено.
+ui.mission_loaded,Loaded saved mission state.,Состояние миссии загружено.
 ui.simulation_running,Simulation running.,Игра запущена.
 ui.simulation_paused,Simulation paused.,Игра на паузе.
 ui.saved,Game saved on this device.,Игра сохранена на этом устройстве.
 ui.no_save,No saved game exists yet.,Сохранений пока нет.
+ui.ready,Ready.,Готово.
+ui.save_failed,Save failed: %s,Не удалось сохранить: %s
+ui.load_failed,Load failed: %s,Не удалось загрузить: %s
+ui.select_hero_first,Select a hero first.,Сначала выберите героя.
+ui.select_hero_before_ability,Select a hero before using Spark.,Выберите героя перед применением «Искры».
+ui.no_hostile_in_range,No hostile target is in Spark range. Move closer.,Нет противников в радиусе «Искры». Подойдите ближе.
+ui.select_hero_before_interaction,Select a hero before interacting.,Выберите героя для взаимодействия.
+ui.move_next_to_npc,Move next to an NPC and tap Talk.,Подойдите к персонажу и нажмите «Говорить».
+ui.select_hero_before_speaking,Select a hero before speaking.,Выберите героя для разговора.
+event.command_unknown,Unknown command type: %s,Неизвестная команда: %s
+event.move_select_hero,Select a living hero before moving.,Для движения выберите живого героя.
+event.move_target_invalid,Move target is not a grid cell.,Цель перемещения задана неверно.
+event.move_no_path,No open path to %s.,Нет свободного пути к клетке %s.
+event.move_already_there,%s is already there.,%s уже на месте.
+event.move_started,%s moves toward %s.,%s движется к клетке %s.
+event.ability_target_invalid,Ability target is not a grid cell.,Цель способности задана неверно.
+event.ability_rejected,%s,%s
+event.interaction_requires_hero,Only a living hero can interact.,Взаимодействовать может только живой герой.
+event.interaction_choose_npc,Choose a living NPC.,Выберите живого NPC.
+event.interaction_move_adjacent,Move next to %s to speak.,"Подойдите к персонажу %s, чтобы поговорить."
+event.interaction_no_dialogue,%s has nothing new to say.,Персонажу %s нечего добавить.
+event.interaction_dialogue,%s: %s,%s: %s
+event.move_stopped,%s stops because the path is blocked.,%s остановился: путь перекрыт.
+event.move_arrived,%s arrives.,%s прибыл.
+event.unit_moved,%s advances to %s.,%s продвигается к клетке %s.
+event.ai_wait,%s waits.,%s выжидает.
+event.ai_advance,%s advances toward %s.,%s движется к персонажу %s.
+event.ai_attack,%s strikes %s for %d damage.,%s наносит персонажу %s урон: %d.
+event.ai_target_defeated,%s is defeated by %s.,%s побеждён персонажем %s.
+event.ability_hit,%s hits %s for %d damage (%d/%d HP).,%s наносит персонажу %s %d урона (здоровье: %d/%d).
+event.status_applied,%s is affected by %s.,На персонажа %s наложен эффект: %s.
+event.enemy_defeated,%s defeats %s.,%s побеждает персонажа %s.
+event.mission_defeat,The party has been defeated.,Группа потерпела поражение.
+event.mission_victory,Mission complete.,Миссия завершена.
+event.quest_progress_updated,Quest progress updated.,Прогресс задания обновлён.

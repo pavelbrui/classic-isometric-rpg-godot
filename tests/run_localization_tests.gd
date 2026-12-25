@@ -17,7 +17,7 @@ func _run() -> void:
 	if bool(catalog_result.get("ok", false)) and bool(loaded.get("ok", false)):
 		var required := CatalogScript.required_keys_from_mission(loaded.data)
 		_check(CatalogScript.validate_required_keys(catalog_result, required).is_empty(), "all fixture localization_keys exist in the catalog")
-		_check(required.size() == 6, "coverage is derived from six stable fixture keys")
+		_check(required.size() >= 70 and required.has("event.ability_hit") and required.has("unit.hero_lyra.name"), "coverage includes player messages and stable unit-name keys")
 		_check(str(catalog_result.entries["ability.spark.name"].en) == "Spark" and str(catalog_result.entries["ability.spark.name"].ru) == "Искра", "both locale values are addressable by stable key")
 		var missing := catalog_result.duplicate(true)
 		missing.entries.erase("dialogue.milo.greeting")
@@ -30,8 +30,11 @@ func _run() -> void:
 		english_translation.locale = "en"
 		english_translation.add_message("fallback.only", "English fallback")
 		TranslationServer.add_translation(english_translation)
-	TranslationServer.set_locale("ru")
-	_check(tr("ability.spark.name") == "Искра", "tr() resolves Russian translation")
+		TranslationServer.set_locale("ru")
+		_check(tr("ability.spark.name") == "Искра", "tr() resolves Russian translation")
+		_check(tr("unit.hero_lyra.name") == "Лира", "stable actor name keys resolve in Russian")
+		var combat_line := tr("event.ability_hit") % [tr("unit.hero_lyra.name"), tr("unit.enemy_ashfang.name"), 18, 36, 54]
+		_check(combat_line.contains("Лира") and combat_line.contains("Пепельный клык"), "formatted combat feedback uses localized actor names")
 	_check(tr("fallback.only") == "English fallback", "missing Russian value falls back to English")
 	_check(tr("ui.missing_key") == "ui.missing_key", "unknown key remains diagnosable instead of inventing text")
 	TranslationServer.set_locale("en")

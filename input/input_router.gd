@@ -23,6 +23,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
+		if mouse.device == InputEvent.DEVICE_ID_EMULATION:
+			get_viewport().set_input_as_handled()
+			return
 		if mouse.button_index == MOUSE_BUTTON_LEFT:
 			_handle_gestures(recognizer.feed({"kind": "down" if mouse.pressed else "up", "id": -1, "position": mouse.position, "time": _now_seconds()}))
 			get_viewport().set_input_as_handled()

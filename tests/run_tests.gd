@@ -199,6 +199,32 @@ func _test_input_router_and_gestures() -> void:
 	wheel.position = Vector2(100, 80)
 	router.call("_unhandled_input", wheel)
 	_check(pan_events.size() == 1 and ability_events.size() == 1 and zoom_events.size() == 1, "InputRouter sends keyboard and wheel input through shared pan/ability/zoom signals")
+	var tap_positions: Array[Vector2] = []
+	router.world_tapped.connect(func(position: Vector2): tap_positions.append(position))
+	var emulated_mouse := InputEventMouseButton.new()
+	emulated_mouse.device = InputEvent.DEVICE_ID_EMULATION
+	emulated_mouse.button_index = MOUSE_BUTTON_LEFT
+	emulated_mouse.pressed = true
+	emulated_mouse.position = Vector2(100, 80)
+	router.call("_unhandled_input", emulated_mouse)
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = Vector2(100, 80)
+	touch.pressed = true
+	router.call("_unhandled_input", touch)
+	emulated_mouse.pressed = false
+	router.call("_unhandled_input", emulated_mouse)
+	touch.pressed = false
+	router.call("_unhandled_input", touch)
+	_check(tap_positions.size() == 1, "emulated mouse copy does not suppress a native touch world tap")
+	var physical_mouse := InputEventMouseButton.new()
+	physical_mouse.button_index = MOUSE_BUTTON_LEFT
+	physical_mouse.position = Vector2(100, 80)
+	physical_mouse.pressed = true
+	router.call("_unhandled_input", physical_mouse)
+	physical_mouse.pressed = false
+	router.call("_unhandled_input", physical_mouse)
+	_check(tap_positions.size() == 2, "physical mouse world tap remains supported")
 	router.queue_free()
 
 func _test_ability_resolver(data: Dictionary) -> void:
@@ -215,6 +241,9 @@ func _test_ability_resolver(data: Dictionary) -> void:
 	_check(bool(spark_result.get("ok", false)) and actor.resource_points == resource_before - 5, "Spark consumes its declared resource cost")
 	_check(int(actor.cooldowns_by_ability.get("spark", 0)) == 20, "Spark applies its declared cooldown")
 	_check(not bool(AbilityResolverScript.preview(mission, actor.id, "spark", target.cell).get("ok", true)), "Spark preview rejects an ability on cooldown")
+	var preview_rejection: Dictionary = AbilityResolverScript.preview(mission, actor.id, "spark", target.cell)
+	var resolve_rejection: Dictionary = AbilityResolverScript.resolve(mission, actor.id, "spark", target.cell, 11)
+	_check(preview_rejection.get("reason_key") == "ability.error.on_cooldown" and resolve_rejection.get("reason_key") == "ability.error.on_cooldown", "ability rejection exposes a stable localization reason in preview and execution")
 
 	var aoe_data: Dictionary = data.duplicate(true)
 	aoe_data.units[6].cell = [18, 10]
@@ -308,15 +337,18 @@ func _test_dialogue_quests_and_inventory(data: Dictionary) -> void:
 	var restore_errors: Array[String] = restored.restore(inventory.to_dictionary())
 	_check(restore_errors.is_empty() and restored.snapshot("hero_bram").equipped.get("charm", "") == "item_moss_charm_copy", "inventory item and equipment survive dictionary save/load")
 	hero.cooldowns_by_ability["spark"] = 3
+	mission.units_by_id["enemy_ashfang"].cooldowns_by_ability["basic_attack"] = 7
 	hero.apply_status("guarded", 4, 2)
 	var mission_save: Dictionary = mission.to_save_dictionary()
 	_check(mission_save.party_state.has("hero_lyra") and mission_save.inventory.owners.has("hero_bram"), "CampaignState owns party runtime and inventory snapshots")
 	var loaded_mission = MissionStateScript.new()
 	loaded_mission.configure(data)
-	var mission_restore_errors: Array[String] = loaded_mission.restore_save_dictionary(mission_save)
+	var parsed_mission_save: Variant = JSON.parse_string(JSON.stringify(mission_save))
+	var mission_restore_errors: Array[String] = loaded_mission.restore_save_dictionary(parsed_mission_save)
 	_check(mission_restore_errors.is_empty(), "MissionState validates and restores a complete stable-ID save snapshot")
 	_check(loaded_mission.quest_states_by_id["quest_green_march"].complete and loaded_mission.inventory.snapshot("hero_bram").equipped.get("charm", "") == "item_moss_charm_copy", "mission restore preserves completed quest and equipped item")
 	_check(int(loaded_mission.units_by_id["hero_lyra"].cooldowns_by_ability.get("spark", 0)) == 3 and loaded_mission.units_by_id["hero_lyra"].statuses_by_id.has("guarded"), "mission restore preserves timed status and ability cooldown")
+	_check(int(loaded_mission.units_by_id["enemy_ashfang"].cooldowns_by_ability.get("basic_attack", 0)) == 7, "mission restore preserves the enemy AI attack cooldown")
 
 func _test_campaign_terminal_states(data: Dictionary) -> void:
 	var victory_mission = MissionStateScript.new()

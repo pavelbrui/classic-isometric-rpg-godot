@@ -14,18 +14,30 @@ var mission_view: Variant
 var selected_label: Label
 var event_log_label: Label
 var status_label: Label
-var event_messages: Array[String] = []
+var event_messages: Array[Dictionary] = []
+var status_record: Dictionary = {}
 var camera: Camera2D
 var input_router: Node
 var save_service: RefCounted
 var known_item_def_ids: Array[String] = []
 var startup_message: String = ""
 var is_simulation_running: bool = false
+var mission_panel: PanelContainer
 var start_pause_button: Button
 var menu_content: VBoxContainer
+var language_button: Button
+var quest_title_label: Label
+var subtitle_label: Label
+var help_label: Label
+var menu_button: Button
+var spark_button: Button
+var talk_button: Button
+var save_button: Button
+var load_button: Button
+var has_started: bool = false
 
 func _ready() -> void:
-	startup_message = tr("ui.mission_ready")
+	startup_message = "ui.mission_ready"
 	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
 	if not bool(loaded.get("ok", false)):
 		push_error("Mission load failed: %s" % str(loaded.get("errors", [])))
@@ -44,7 +56,7 @@ func _ready() -> void:
 		if bool(saved.get("ok", false)):
 			var restore_errors: Array[String] = mission_state.restore_save_dictionary(saved.data)
 			if restore_errors.is_empty():
-				startup_message = tr("ui.mission_loaded")
+					startup_message = "ui.mission_loaded"
 			else:
 				push_warning("Saved mission state was not applied: %s" % str(restore_errors))
 		else:
@@ -78,8 +90,10 @@ func _ready() -> void:
 	input_router.interact_requested.connect(mission_view.try_interact_nearest_npc)
 
 	_build_mission_ui()
+	get_viewport().size_changed.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 	mission_view.select_unit("hero_lyra")
-	_on_feedback_changed(startup_message)
+	_on_feedback_changed(startup_message, [])
 
 func _process(delta: float) -> void:
 	if simulation != null and is_simulation_running:
@@ -92,11 +106,11 @@ func _build_mission_ui() -> void:
 	canvas.name = "MissionUI"
 	add_child(canvas)
 
-	var panel := PanelContainer.new()
-	panel.name = "MissionPanel"
-	panel.position = Vector2(12, 12)
-	panel.custom_minimum_size = Vector2(350, 0)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	mission_panel = PanelContainer.new()
+	mission_panel.name = "MissionPanel"
+	mission_panel.position = Vector2(12, 12)
+	mission_panel.custom_minimum_size = Vector2(350, 0)
+	mission_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.055, 0.09, 0.085, 0.94)
 	style.border_color = Color(0.42, 0.58, 0.45, 0.9)
@@ -106,23 +120,26 @@ func _build_mission_ui() -> void:
 	style.content_margin_right = 12.0
 	style.content_margin_top = 10.0
 	style.content_margin_bottom = 10.0
-	panel.add_theme_stylebox_override("panel", style)
-	canvas.add_child(panel)
+	mission_panel.add_theme_stylebox_override("panel", style)
+	canvas.add_child(mission_panel)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
-	panel.add_child(column)
+	mission_panel.add_child(column)
 
 	var header := HBoxContainer.new()
 	column.add_child(header)
-	var title := Label.new()
-	title.text = tr("quest.green_march.title")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 23)
-	title.add_theme_color_override("font_color", Color(0.88, 0.82, 0.58))
-	header.add_child(title)
-	var menu_button := Button.new()
-	menu_button.text = tr("ui.menu")
+	quest_title_label = Label.new()
+	quest_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quest_title_label.add_theme_font_size_override("font_size", 23)
+	quest_title_label.add_theme_color_override("font_color", Color(0.88, 0.82, 0.58))
+	header.add_child(quest_title_label)
+	language_button = Button.new()
+	language_button.custom_minimum_size = Vector2(58, 60)
+	language_button.add_theme_font_size_override("font_size", 17)
+	language_button.pressed.connect(_toggle_locale)
+	header.add_child(language_button)
+	menu_button = Button.new()
 	menu_button.custom_minimum_size = Vector2(70, 60)
 	menu_button.add_theme_font_size_override("font_size", 19)
 	menu_button.pressed.connect(_toggle_menu)
@@ -132,18 +149,16 @@ func _build_mission_ui() -> void:
 	menu_content.add_theme_constant_override("separation", 6)
 	column.add_child(menu_content)
 
-	var subtitle := Label.new()
-	subtitle.text = tr("ui.prototype")
-	subtitle.add_theme_font_size_override("font_size", 16)
-	subtitle.add_theme_color_override("font_color", Color(0.68, 0.78, 0.70))
-	menu_content.add_child(subtitle)
+	subtitle_label = Label.new()
+	subtitle_label.add_theme_font_size_override("font_size", 16)
+	subtitle_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.70))
+	menu_content.add_child(subtitle_label)
 
-	var help := Label.new()
-	help.text = tr("ui.help").replace("\\n", "\n")
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.custom_minimum_size.x = 320
-	help.add_theme_font_size_override("font_size", 17)
-	menu_content.add_child(help)
+	help_label = Label.new()
+	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help_label.custom_minimum_size.x = 320
+	help_label.add_theme_font_size_override("font_size", 17)
+	menu_content.add_child(help_label)
 
 	selected_label = Label.new()
 	selected_label.name = "SelectedUnit"
@@ -162,15 +177,13 @@ func _build_mission_ui() -> void:
 
 	var button_row := HBoxContainer.new()
 	menu_content.add_child(button_row)
-	var spark_button := Button.new()
-	spark_button.text = tr("ability.spark.name") + " [F]"
+	spark_button = Button.new()
 	spark_button.custom_minimum_size.y = 66
 	spark_button.add_theme_font_size_override("font_size", 19)
 	spark_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spark_button.pressed.connect(mission_view.try_cast_nearest_enemy)
 	button_row.add_child(spark_button)
-	var talk_button := Button.new()
-	talk_button.text = tr("ui.talk") + " [E]"
+	talk_button = Button.new()
 	talk_button.custom_minimum_size.y = 66
 	talk_button.add_theme_font_size_override("font_size", 19)
 	talk_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -179,15 +192,13 @@ func _build_mission_ui() -> void:
 
 	var save_row := HBoxContainer.new()
 	menu_content.add_child(save_row)
-	var save_button := Button.new()
-	save_button.text = tr("ui.save")
+	save_button = Button.new()
 	save_button.custom_minimum_size.y = 66
 	save_button.add_theme_font_size_override("font_size", 19)
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_button.pressed.connect(_save_game)
 	save_row.add_child(save_button)
-	var load_button := Button.new()
-	load_button.text = tr("ui.load")
+	load_button = Button.new()
 	load_button.custom_minimum_size.y = 66
 	load_button.add_theme_font_size_override("font_size", 19)
 	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -196,7 +207,7 @@ func _build_mission_ui() -> void:
 
 	status_label = Label.new()
 	status_label.name = "Status"
-	status_label.text = "Ready."
+	status_label.text = tr("ui.ready")
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.custom_minimum_size = Vector2(320, 34)
 	status_label.add_theme_font_size_override("font_size", 17)
@@ -211,47 +222,193 @@ func _build_mission_ui() -> void:
 	event_log_label.add_theme_font_size_override("font_size", 14)
 	event_log_label.add_theme_color_override("font_color", Color(0.67, 0.75, 0.68))
 	menu_content.add_child(event_log_label)
+	_refresh_localized_ui()
+
+func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
+	if mission_panel == null:
+		return
+	var effective_size := viewport_size if viewport_size.x > 0.0 else get_viewport_rect().size
+	if effective_size.x <= 0.0 or effective_size.y <= 0.0:
+		return
+	var is_phone := minf(effective_size.x, effective_size.y) < 700.0
+	var compact_landscape := is_phone and effective_size.x > effective_size.y
+	var panel_width := 355.0 if compact_landscape else 550.0 if is_phone else 350.0
+	var content_width := panel_width - 36.0 if is_phone else 320.0
+	mission_panel.custom_minimum_size.x = panel_width
+	subtitle_label.visible = not compact_landscape
+	help_label.visible = not compact_landscape
+	event_log_label.visible = not compact_landscape
+	help_label.custom_minimum_size.x = content_width
+	selected_label.custom_minimum_size.x = content_width if is_phone else 0.0
+	selected_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if is_phone else TextServer.AUTOWRAP_OFF
+	status_label.custom_minimum_size = Vector2(content_width, 40.0 if is_phone else 34.0)
+	event_log_label.custom_minimum_size.x = content_width
+	quest_title_label.add_theme_font_size_override("font_size", 27 if is_phone else 23)
+	language_button.custom_minimum_size = Vector2(64, 64) if is_phone else Vector2(58, 60)
+	language_button.add_theme_font_size_override("font_size", 19 if is_phone else 17)
+	menu_button.custom_minimum_size = Vector2(74, 64) if is_phone else Vector2(70, 60)
+	menu_button.add_theme_font_size_override("font_size", 20 if is_phone else 19)
+	subtitle_label.add_theme_font_size_override("font_size", 18 if is_phone else 16)
+	help_label.add_theme_font_size_override("font_size", 20 if is_phone else 17)
+	selected_label.add_theme_font_size_override("font_size", 22 if is_phone else 19)
+	start_pause_button.custom_minimum_size.y = 72 if is_phone else 66
+	start_pause_button.add_theme_font_size_override("font_size", 23 if is_phone else 21)
+	spark_button.custom_minimum_size.y = 72 if is_phone else 66
+	spark_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
+	talk_button.custom_minimum_size.y = 72 if is_phone else 66
+	talk_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
+	save_button.custom_minimum_size.y = 72 if is_phone else 66
+	save_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
+	load_button.custom_minimum_size.y = 72 if is_phone else 66
+	load_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
+	status_label.add_theme_font_size_override("font_size", 20 if is_phone else 17)
+	event_log_label.add_theme_font_size_override("font_size", 16 if is_phone else 14)
+	menu_content.add_theme_constant_override("separation", 8 if is_phone else 6)
+
+func _toggle_locale() -> void:
+	var current := TranslationServer.get_locale().substr(0, 2)
+	TranslationServer.set_locale("ru" if current == "en" else "en")
+	_refresh_localized_ui()
+
+func _refresh_localized_ui() -> void:
+	if quest_title_label == null:
+		return
+	quest_title_label.text = tr("quest.green_march.title")
+	menu_button.text = tr("ui.menu")
+	subtitle_label.text = tr("ui.prototype")
+	help_label.text = tr("ui.help").replace("\\n", "\n")
+	start_pause_button.text = tr("ui.pause") if is_simulation_running else tr("ui.resume") if has_started else tr("ui.start")
+	spark_button.text = tr("ability.spark.name")
+	talk_button.text = tr("ui.talk")
+	save_button.text = tr("ui.save")
+	load_button.text = tr("ui.load")
+	var locale := TranslationServer.get_locale().substr(0, 2)
+	language_button.text = "EN/RU" if locale == "en" else "RU/EN"
+	if mission_view != null:
+		mission_view.refresh_localized_view()
+		_on_selection_changed(str(mission_view.selected_unit_id))
+	if not status_record.is_empty() and status_label != null:
+		status_label.text = _format_message(status_record)
+	_refresh_event_log()
+
+func _format_message(record: Dictionary) -> String:
+	var key := str(record.get("key", ""))
+	if key.is_empty():
+		return ""
+	var message := tr(key)
+	if message == key:
+		return key
+	var args: Array = []
+	if record.has("event"):
+		args = _simulation_event_args(key, record.event)
+	else:
+		for value in record.get("args", []):
+			if value is Dictionary and value.has("unit_id"):
+				args.append(_localized_unit_name(str(value.unit_id)))
+			else:
+				args.append(value)
+	if not args.is_empty():
+		message = message % args
+	return message
+
+func _refresh_event_log() -> void:
+	if event_log_label == null:
+		return
+	var rendered: Array[String] = []
+	for record in event_messages:
+		rendered.append(_format_message(record))
+	event_log_label.text = "\n".join(rendered)
 
 func _toggle_menu() -> void:
 	menu_content.visible = not menu_content.visible
 
 func _toggle_simulation() -> void:
 	is_simulation_running = not is_simulation_running
+	if is_simulation_running:
+		has_started = true
 	start_pause_button.text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
-	_on_feedback_changed(tr("ui.simulation_running") if is_simulation_running else tr("ui.simulation_paused"))
+	_on_feedback_changed("ui.simulation_running" if is_simulation_running else "ui.simulation_paused", [])
 
 func _on_selection_changed(unit_id: String) -> void:
 	var unit = mission_state.units_by_id.get(unit_id)
 	if unit != null and selected_label != null:
-		selected_label.text = tr("ui.selected") % [unit.display_name, unit.hp, unit.max_hp]
+		selected_label.text = tr("ui.selected") % [mission_view.localized_unit_name(unit), unit.hp, unit.max_hp]
 
-func _on_feedback_changed(message: String) -> void:
-	if status_label == null or message.is_empty():
+func _on_feedback_changed(message_key: String, message_args: Array) -> void:
+	if status_label == null or message_key.is_empty():
 		return
-	status_label.text = message
-	event_messages.push_front(message)
+	_record_message({"key": message_key, "args": message_args.duplicate(true)})
+
+func _record_message(record: Dictionary) -> void:
+	status_record = record.duplicate(true)
+	status_label.text = _format_message(status_record)
+	event_messages.push_front(status_record.duplicate(true))
 	while event_messages.size() > 3:
 		event_messages.pop_back()
-	if event_log_label != null:
-		event_log_label.text = "\n".join(event_messages)
+	_refresh_event_log()
 
 func _on_simulation_event(event: Dictionary) -> void:
-	_on_feedback_changed(str(event.get("message", "")))
+	if str(event.get("type", "")) == "ai_profile":
+		return
+	var key := str(event.get("message_key", ""))
+	if not key.is_empty():
+		_record_message({"key": key, "event": event.duplicate(true)})
+
+func _simulation_event_args(key: String, event: Dictionary) -> Array:
+	var actor_id := str(event.get("actor_id", event.get("unit_id", "")))
+	var target_id := str(event.get("target_id", event.get("target_unit_id", "")))
+	var actor_name := _localized_unit_name(actor_id)
+	var target_name := _localized_unit_name(target_id)
+	match key:
+		"event.command_unknown":
+			return [str(event.get("command_type", ""))]
+		"event.move_no_path":
+			return [str(event.get("target_cell", ""))]
+		"event.move_already_there", "event.move_stopped", "event.move_arrived":
+			return [actor_name]
+		"event.move_started", "event.unit_moved":
+			return [actor_name, str(event.get("target_cell", event.get("cell", "")))]
+		"event.ability_rejected":
+			return [tr(str(event.get("reason_key", "ability.error.invalid_target")))]
+		"event.ability_hit":
+			return [actor_name, target_name, int(event.get("damage", 0)), int(event.get("hp", 0)), int(event.get("max_hp", 0))]
+		"event.status_applied":
+			return [target_name, tr("status." + str(event.get("status_id", "unknown")))]
+		"event.enemy_defeated":
+			return [actor_name, target_name]
+		"event.interaction_move_adjacent", "event.interaction_no_dialogue":
+			return [self._localized_unit_name(str(event.get("target_unit_id", "")))]
+		"event.interaction_dialogue":
+			return [self._localized_unit_name(str(event.get("target_unit_id", ""))), tr(str(event.get("text_key", "")))]
+		"event.ai_wait":
+			return [actor_name]
+		"event.ai_advance":
+			return [actor_name, target_name]
+		"event.ai_attack":
+			return [actor_name, target_name, int(event.get("damage", 0))]
+		"event.ai_target_defeated":
+			return [target_name, actor_name]
+	return []
+
+func _localized_unit_name(unit_id: String) -> String:
+	if unit_id.is_empty() or mission_state == null:
+		return unit_id
+	return mission_view.localized_unit_name(mission_state.units_by_id.get(unit_id))
 
 func _save_game() -> void:
 	var result: Dictionary = save_service.save_state(mission_state.to_save_dictionary())
 	if bool(result.get("ok", false)):
-		_on_feedback_changed(tr("ui.saved"))
+		_on_feedback_changed("ui.saved", [])
 	else:
-		_on_feedback_changed("Save failed: %s" % "; ".join(result.get("errors", [])))
+		_on_feedback_changed("ui.save_failed", ["; ".join(result.get("errors", []))])
 
 func _load_game() -> void:
 	if not FileAccess.file_exists(SaveServiceScript.DEFAULT_SAVE_PATH):
-		_on_feedback_changed(tr("ui.no_save"))
+		_on_feedback_changed("ui.no_save", [])
 		return
 	var result: Dictionary = save_service.load_state(SaveServiceScript.DEFAULT_SAVE_PATH, known_item_def_ids)
 	if not bool(result.get("ok", false)):
-		_on_feedback_changed("Load failed: %s" % "; ".join(result.get("errors", [])))
+		_on_feedback_changed("ui.load_failed", ["; ".join(result.get("errors", []))])
 		return
 	get_tree().reload_current_scene()
 

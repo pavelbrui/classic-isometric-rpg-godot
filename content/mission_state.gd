@@ -238,13 +238,22 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 			living_cells[cell] = unit_id
 		var cooldowns: Variant = saved_unit.get("cooldowns_by_ability", {})
 		var statuses: Variant = saved_unit.get("statuses_by_id", {})
+		var validated_cooldowns: Dictionary = {}
 		if typeof(cooldowns) != TYPE_DICTIONARY or typeof(statuses) != TYPE_DICTIONARY:
 			errors.append("Saved timed state for unit '%s' must be objects." % unit_id)
 		else:
 			for ability_id_value in cooldowns.keys():
-				if not unit.ability_ids.has(str(ability_id_value)) or int(cooldowns[ability_id_value]) < 0:
+				var cooldown_id := str(ability_id_value)
+				var is_declared_ability: bool = unit.ability_ids.has(cooldown_id)
+				var is_enemy_basic_attack: bool = unit.kind == "enemy" and cooldown_id == "basic_attack"
+				var cooldown_value: Variant = cooldowns[ability_id_value]
+				var is_numeric_cooldown: bool = typeof(cooldown_value) == TYPE_INT or typeof(cooldown_value) == TYPE_FLOAT
+				var cooldown_number: float = float(cooldown_value) if is_numeric_cooldown else -1.0
+				if (not is_declared_ability and not is_enemy_basic_attack) or not is_numeric_cooldown or not is_finite(cooldown_number) or cooldown_number < 0.0 or cooldown_number > 2147483647.0 or not is_equal_approx(cooldown_number, roundf(cooldown_number)):
 					errors.append("Saved unit '%s' has an invalid ability cooldown." % unit_id)
-		saved_units[unit_id] = {"cell": cell, "hp": saved_hp, "resource_points": saved_resource, "cooldowns_by_ability": cooldowns, "statuses_by_id": statuses}
+				else:
+					validated_cooldowns[cooldown_id] = int(roundf(cooldown_number))
+		saved_units[unit_id] = {"cell": cell, "hp": saved_hp, "resource_points": saved_resource, "cooldowns_by_ability": validated_cooldowns if typeof(cooldowns) == TYPE_DICTIONARY else {}, "statuses_by_id": statuses}
 	if saved_units.size() != units_by_id.size():
 		errors.append("Save unit roster does not match this mission's stable unit IDs.")
 
