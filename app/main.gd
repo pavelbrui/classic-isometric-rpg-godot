@@ -112,10 +112,12 @@ func _build_mission_ui() -> void:
 	mission_panel.custom_minimum_size = Vector2(350, 0)
 	mission_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.09, 0.085, 0.94)
-	style.border_color = Color(0.42, 0.58, 0.45, 0.9)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
+	style.bg_color = Color8(31, 26, 21, 246)
+	style.border_color = Color8(164, 132, 72, 245)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(2)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+	style.shadow_size = 5
 	style.content_margin_left = 12.0
 	style.content_margin_right = 12.0
 	style.content_margin_top = 10.0
@@ -131,19 +133,27 @@ func _build_mission_ui() -> void:
 	column.add_child(header)
 	quest_title_label = Label.new()
 	quest_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	quest_title_label.add_theme_font_size_override("font_size", 23)
-	quest_title_label.add_theme_color_override("font_color", Color(0.88, 0.82, 0.58))
+	quest_title_label.add_theme_font_size_override("font_size", 25)
+	quest_title_label.add_theme_color_override("font_color", Color8(224, 197, 132))
+	quest_title_label.add_theme_constant_override("outline_size", 1)
+	quest_title_label.add_theme_color_override("font_outline_color", Color8(24, 20, 16))
 	header.add_child(quest_title_label)
 	language_button = Button.new()
 	language_button.custom_minimum_size = Vector2(58, 60)
 	language_button.add_theme_font_size_override("font_size", 17)
+	_style_classic_button(language_button, true)
 	language_button.pressed.connect(_toggle_locale)
 	header.add_child(language_button)
 	menu_button = Button.new()
 	menu_button.custom_minimum_size = Vector2(70, 60)
 	menu_button.add_theme_font_size_override("font_size", 19)
+	_style_classic_button(menu_button, true)
 	menu_button.pressed.connect(_toggle_menu)
 	header.add_child(menu_button)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size.y = 2
+	divider.color = Color8(139, 108, 57, 220)
+	column.add_child(divider)
 
 	menu_content = VBoxContainer.new()
 	menu_content.add_theme_constant_override("separation", 6)
@@ -151,7 +161,7 @@ func _build_mission_ui() -> void:
 
 	subtitle_label = Label.new()
 	subtitle_label.add_theme_font_size_override("font_size", 16)
-	subtitle_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.70))
+	subtitle_label.add_theme_color_override("font_color", Color8(157, 171, 143))
 	menu_content.add_child(subtitle_label)
 
 	help_label = Label.new()
@@ -172,6 +182,7 @@ func _build_mission_ui() -> void:
 	start_pause_button.text = tr("ui.start")
 	start_pause_button.custom_minimum_size.y = 66
 	start_pause_button.add_theme_font_size_override("font_size", 21)
+	_style_classic_button(start_pause_button, true)
 	start_pause_button.pressed.connect(_toggle_simulation)
 	menu_content.add_child(start_pause_button)
 
@@ -181,12 +192,14 @@ func _build_mission_ui() -> void:
 	spark_button.custom_minimum_size.y = 66
 	spark_button.add_theme_font_size_override("font_size", 19)
 	spark_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_classic_button(spark_button)
 	spark_button.pressed.connect(mission_view.try_cast_nearest_enemy)
 	button_row.add_child(spark_button)
 	talk_button = Button.new()
 	talk_button.custom_minimum_size.y = 66
 	talk_button.add_theme_font_size_override("font_size", 19)
 	talk_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_classic_button(talk_button)
 	talk_button.pressed.connect(mission_view.try_interact_nearest_npc)
 	button_row.add_child(talk_button)
 
@@ -196,12 +209,14 @@ func _build_mission_ui() -> void:
 	save_button.custom_minimum_size.y = 66
 	save_button.add_theme_font_size_override("font_size", 19)
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_classic_button(save_button)
 	save_button.pressed.connect(_save_game)
 	save_row.add_child(save_button)
 	load_button = Button.new()
 	load_button.custom_minimum_size.y = 66
 	load_button.add_theme_font_size_override("font_size", 19)
 	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_classic_button(load_button)
 	load_button.pressed.connect(_load_game)
 	save_row.add_child(load_button)
 
@@ -211,7 +226,7 @@ func _build_mission_ui() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.custom_minimum_size = Vector2(320, 34)
 	status_label.add_theme_font_size_override("font_size", 17)
-	status_label.add_theme_color_override("font_color", Color(0.91, 0.88, 0.75))
+	status_label.add_theme_color_override("font_color", Color8(231, 218, 183))
 	menu_content.add_child(status_label)
 
 	event_log_label = Label.new()
@@ -220,9 +235,37 @@ func _build_mission_ui() -> void:
 	event_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_log_label.custom_minimum_size = Vector2(320, 0)
 	event_log_label.add_theme_font_size_override("font_size", 14)
-	event_log_label.add_theme_color_override("font_color", Color(0.67, 0.75, 0.68))
+	event_log_label.add_theme_color_override("font_color", Color8(177, 169, 143))
 	menu_content.add_child(event_log_label)
 	_refresh_localized_ui()
+
+func _style_classic_button(button: Button, featured: bool = false) -> void:
+	var base_fill := Color8(59, 47, 35) if not featured else Color8(67, 54, 36)
+	var base_border := Color8(130, 102, 60) if not featured else Color8(179, 143, 77)
+	button.add_theme_stylebox_override("normal", _button_style(base_fill, base_border))
+	button.add_theme_stylebox_override("hover", _button_style(Color8(82, 67, 42), Color8(210, 174, 94)))
+	button.add_theme_stylebox_override("pressed", _button_style(Color8(38, 57, 44), Color8(188, 151, 78)))
+	button.add_theme_stylebox_override("disabled", _button_style(Color8(48, 42, 34), Color8(84, 73, 53)))
+	button.add_theme_stylebox_override("focus", _button_style(Color8(67, 54, 36), Color8(226, 194, 116)))
+	button.add_theme_color_override("font_color", Color8(231, 218, 183))
+	button.add_theme_color_override("font_hover_color", Color8(255, 237, 188))
+	button.add_theme_color_override("font_pressed_color", Color8(222, 201, 148))
+	button.add_theme_color_override("font_disabled_color", Color8(134, 125, 105))
+	button.add_theme_color_override("font_focus_color", Color8(255, 237, 188))
+
+func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 7.0
+	style.content_margin_right = 7.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.24)
+	style.shadow_size = 2
+	return style
 
 func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	if mission_panel == null:

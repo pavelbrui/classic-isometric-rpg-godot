@@ -7,6 +7,8 @@ signal simulation_event(event: Dictionary)
 
 const GridMathScript = preload("res://simulation/grid_math.gd")
 const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
+const OriginalPropScript = preload("res://presentation/original_prop.gd")
+const OriginalActorScript = preload("res://presentation/original_actor.gd")
 
 var mission_state: Variant
 var simulation: Variant
@@ -64,11 +66,22 @@ func _build_layers() -> void:
 	add_child(actors_root)
 
 func _build_actor_markers() -> void:
+	for blocked_cell in mission_state.grid.blocked_cells.keys():
+		_add_prop("stone", blocked_cell)
+	for decor_cell in mission_state.decor_cells:
+		_add_prop("tree", decor_cell)
 	for unit in mission_state.all_units_sorted():
 		var marker := _make_marker(unit)
 		actors_root.add_child(marker)
 		markers_by_id[unit.id] = marker
 	_sync_markers()
+
+func _add_prop(prop_kind: String, cell: Vector2i) -> void:
+	var prop := OriginalPropScript.new()
+	prop.name = "%s_%d_%d" % [prop_kind.capitalize(), cell.x, cell.y]
+	prop.position = GridMathScript.cell_to_local(cell)
+	prop.configure(prop_kind, posmod(hash("%s:%d:%d" % [prop_kind, cell.x, cell.y]), 4))
+	actors_root.add_child(prop)
 
 func _make_marker(unit: Variant) -> Node2D:
 	var marker := Node2D.new()
@@ -78,41 +91,38 @@ func _make_marker(unit: Variant) -> Node2D:
 
 	var selection := Polygon2D.new()
 	selection.name = "SelectionRing"
-	selection.polygon = PackedVector2Array([Vector2(0, -10), Vector2(18, 0), Vector2(0, 10), Vector2(-18, 0)])
-	selection.position = Vector2(0, 7)
-	selection.color = Color(0.98, 0.78, 0.24, 0.28)
+	selection.polygon = PackedVector2Array([Vector2(0, -8), Vector2(17, 0), Vector2(0, 8), Vector2(-17, 0)])
+	selection.position = Vector2(0, 8)
+	selection.color = Color(0.92, 0.69, 0.24, 0.20)
 	marker.add_child(selection)
 
-	var shadow := Polygon2D.new()
-	shadow.name = "Shadow"
-	shadow.polygon = PackedVector2Array([Vector2(-9, 1), Vector2(-4, -2), Vector2(4, -2), Vector2(9, 1), Vector2(4, 4), Vector2(-4, 4)])
-	shadow.position = Vector2(0, 3)
-	shadow.color = Color(0.04, 0.07, 0.06, 0.65)
-	marker.add_child(shadow)
+	var selection_edge := Line2D.new()
+	selection_edge.name = "SelectionEdge"
+	selection_edge.points = selection.polygon
+	selection_edge.closed = true
+	selection_edge.width = 1.5
+	selection_edge.default_color = Color8(239, 199, 89)
+	selection_edge.antialiased = false
+	selection.add_child(selection_edge)
 
-	var body := Polygon2D.new()
+	var body := OriginalActorScript.new()
 	body.name = "Body"
-	body.polygon = PackedVector2Array([Vector2(-7, -17), Vector2(0, -21), Vector2(7, -17), Vector2(8, -7), Vector2(0, -3), Vector2(-8, -7)])
-	body.color = _color_for_kind(unit.kind)
+	body.configure(unit)
 	marker.add_child(body)
-
-	var head := Polygon2D.new()
-	head.name = "Head"
-	head.polygon = PackedVector2Array([Vector2(0, -28), Vector2(4, -26), Vector2(5, -22), Vector2(3, -19), Vector2(-3, -19), Vector2(-5, -22), Vector2(-4, -26)])
-	head.color = Color(0.91, 0.77, 0.59) if unit.kind != "enemy" else Color(0.72, 0.82, 0.60)
-	marker.add_child(head)
 
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = localized_unit_name(unit)
-	name_label.position = Vector2(-46, -47)
-	name_label.custom_minimum_size = Vector2(92, 16)
+	name_label.position = Vector2(-58, -51)
+	name_label.custom_minimum_size = Vector2(116, 17)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 10)
-	name_label.add_theme_color_override("font_color", Color(0.94, 0.93, 0.82))
-	name_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.07, 0.06, 0.9))
+	name_label.add_theme_font_size_override("font_size", 9)
+	name_label.add_theme_color_override("font_color", Color8(244, 230, 195))
+	name_label.add_theme_color_override("font_shadow_color", Color(0.025, 0.035, 0.03, 0.96))
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
+	name_label.add_theme_constant_override("outline_size", 3)
+	name_label.add_theme_color_override("font_outline_color", Color8(31, 34, 27))
 	marker.add_child(name_label)
 	return marker
 
