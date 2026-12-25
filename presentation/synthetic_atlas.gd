@@ -3,17 +3,18 @@ extends RefCounted
 
 const TILE_SIZE := Vector2i(64, 32)
 const TILE_COUNT := 6
+const VISUAL_VARIANTS := 4
 
 static func build_tile_set() -> TileSet:
-	var image := Image.create(TILE_SIZE.x * TILE_COUNT, TILE_SIZE.y, false, Image.FORMAT_RGBA8)
+	var image := Image.create(TILE_SIZE.x * TILE_COUNT * VISUAL_VARIANTS, TILE_SIZE.y, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.0, 0.0, 0.0, 0.0))
-	for tile_id in range(TILE_COUNT):
+	for tile_id in range(TILE_COUNT * VISUAL_VARIANTS):
 		_draw_tile(image, tile_id)
 
 	var atlas_source := TileSetAtlasSource.new()
 	atlas_source.texture = ImageTexture.create_from_image(image)
 	atlas_source.texture_region_size = TILE_SIZE
-	for tile_id in range(TILE_COUNT):
+	for tile_id in range(TILE_COUNT * VISUAL_VARIANTS):
 		atlas_source.create_tile(Vector2i(tile_id, 0))
 
 	var tile_set := TileSet.new()
@@ -24,12 +25,21 @@ static func build_tile_set() -> TileSet:
 	return tile_set
 
 static func _draw_tile(image: Image, tile_id: int) -> void:
+	var terrain_id := tile_id % TILE_COUNT
+	var variant := tile_id / TILE_COUNT
 	for y in range(TILE_SIZE.y):
 		for x in range(TILE_SIZE.x):
-			var color := _surface_pixel(tile_id, x, y)
+			var color := _surface_pixel(terrain_id, x, y)
+			if color.a > 0.0 and terrain_id in [0, 3, 5]:
+				# Low-contrast hand-authored stippling breaks up repeated meadow diamonds.
+				var speckle := posmod(x * 11 + y * 19 + variant * 37 + (x * y * 3), 101)
+				if speckle < 3:
+					color = color.lightened(0.07)
+				elif speckle < 6:
+					color = color.darkened(0.06)
 			if color.a > 0.0:
 				image.set_pixel(tile_id * TILE_SIZE.x + x, y, color)
-	_draw_surface_marks(image, tile_id)
+	_draw_surface_marks(image, tile_id, terrain_id, variant)
 
 static func _surface_pixel(tile_id: int, x: int, y: int) -> Color:
 	var diamond := absf((float(x) + 0.5 - 32.0) / 32.0) + absf((float(y) + 0.5 - 16.0) / 16.0)
@@ -49,24 +59,16 @@ static func _surface_pixel(tile_id: int, x: int, y: int) -> Color:
 		_:
 			base = Color8(92, 100, 82)
 
-	if diamond > 0.92:
-		return base.darkened(0.43)
-	if diamond > 0.82:
-		return base.darkened(0.19)
-	if y < 11:
-		return base.lightened(0.09)
-	if y > 22:
-		return base.darkened(0.10)
 	return base
 
-static func _draw_surface_marks(image: Image, tile_id: int) -> void:
-	match tile_id:
+static func _draw_surface_marks(image: Image, tile_id: int, terrain_id: int, variant: int) -> void:
+	match terrain_id:
 		0:
 			# Fresh grass tufts and tiny buttercups; motifs are hand-placed inside the tile.
-			_tuft(image, 8, 15, Color8(33, 74, 43), Color8(107, 145, 77))
-			_tuft(image, 24, 8, Color8(34, 74, 41), Color8(125, 157, 82))
-			_tuft(image, 45, 17, Color8(34, 74, 41), Color8(111, 146, 72))
-			_tuft(image, 35, 24, Color8(33, 72, 41), Color8(104, 138, 68))
+			_tuft(image, 8 + variant * 2, 15, Color8(45, 88, 46), Color8(107, 145, 77), tile_id)
+			_tuft(image, 24 + variant * 2, 8, Color8(45, 88, 46), Color8(125, 157, 82), tile_id)
+			_tuft(image, 45 - variant * 2, 17, Color8(45, 88, 46), Color8(111, 146, 72), tile_id)
+			_tuft(image, 35 - variant * 2, 24, Color8(45, 88, 46), Color8(104, 138, 68), tile_id)
 			_put(image, tile_id, 17, 19, Color8(214, 190, 105))
 			_put(image, tile_id, 18, 19, Color8(242, 218, 149))
 			_put(image, tile_id, 41, 11, Color8(215, 198, 132))

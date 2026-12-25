@@ -53,9 +53,12 @@ func _build_layers() -> void:
 	for y in range(mission_state.height):
 		for x in range(mission_state.width):
 			var cell := Vector2i(x, y)
-			ground_layer.set_cell(cell, 0, Vector2i(_tile_for_terrain(mission_state.terrain_kind_at(cell)), 0))
+			var visual_variant := posmod(hash("terrain:%d:%d" % [x, y]), SyntheticAtlasScript.VISUAL_VARIANTS)
+			var tile_index := _tile_for_terrain(mission_state.terrain_kind_at(cell)) + visual_variant * SyntheticAtlasScript.TILE_COUNT
+			ground_layer.set_cell(cell, 0, Vector2i(tile_index, 0))
 	for blocked_cell in mission_state.grid.blocked_cells.keys():
-		collision_layer.set_cell(blocked_cell, 0, Vector2i(4, 0))
+		if mission_state.terrain_kind_at(blocked_cell) != "water":
+			collision_layer.set_cell(blocked_cell, 0, Vector2i(4, 0))
 	for decor_cell in mission_state.decor_cells:
 		decor_layer.set_cell(decor_cell, 0, Vector2i(5, 0))
 
@@ -67,7 +70,8 @@ func _build_layers() -> void:
 
 func _build_actor_markers() -> void:
 	for blocked_cell in mission_state.grid.blocked_cells.keys():
-		_add_prop("stone", blocked_cell)
+		if mission_state.terrain_kind_at(blocked_cell) != "water":
+			_add_prop("stone", blocked_cell)
 	for decor_cell in mission_state.decor_cells:
 		_add_prop("tree", decor_cell)
 	for unit in mission_state.all_units_sorted():
