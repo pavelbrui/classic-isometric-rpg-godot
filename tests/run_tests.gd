@@ -182,9 +182,15 @@ func _test_input_router_and_gestures() -> void:
 	var pan_events: Array[Vector2] = []
 	var zoom_events: Array[Dictionary] = []
 	var ability_events: Array[bool] = []
+	var interact_events: Array[bool] = []
+	var center_events: Array[bool] = []
+	var reset_events: Array[bool] = []
 	router.camera_pan_requested.connect(func(delta: Vector2): pan_events.append(delta))
 	router.camera_zoom_requested.connect(func(scale: float, anchor: Vector2): zoom_events.append({"scale": scale, "anchor": anchor}))
 	router.ability_requested.connect(func(): ability_events.append(true))
+	router.interact_requested.connect(func(): interact_events.append(true))
+	router.camera_center_requested.connect(func(): center_events.append(true))
+	router.camera_reset_requested.connect(func(): reset_events.append(true))
 	var key := InputEventKey.new()
 	key.keycode = KEY_W
 	key.pressed = true
@@ -193,12 +199,33 @@ func _test_input_router_and_gestures() -> void:
 	key.keycode = KEY_F
 	key.pressed = true
 	router.call("_unhandled_input", key)
+	key = InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	router.call("_unhandled_input", key)
+	key = InputEventKey.new()
+	key.keycode = KEY_C
+	key.pressed = true
+	router.call("_unhandled_input", key)
+	key = InputEventKey.new()
+	key.keycode = KEY_HOME
+	key.pressed = true
+	router.call("_unhandled_input", key)
+	key = InputEventKey.new()
+	key.keycode = KEY_PLUS
+	key.pressed = true
+	router.call("_unhandled_input", key)
+	key = InputEventKey.new()
+	key.keycode = KEY_MINUS
+	key.pressed = true
+	router.call("_unhandled_input", key)
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
 	wheel.position = Vector2(100, 80)
 	router.call("_unhandled_input", wheel)
-	_check(pan_events.size() == 1 and ability_events.size() == 1 and zoom_events.size() == 1, "InputRouter sends keyboard and wheel input through shared pan/ability/zoom signals")
+	_check(pan_events.size() == 1 and ability_events.size() == 1 and interact_events.size() == 1 and center_events.size() == 1 and reset_events.size() == 1, "InputRouter routes pan, ability, interact, center, and reset shortcuts")
+	_check(zoom_events.size() == 3 and is_equal_approx(float(zoom_events[0].scale), 1.1) and is_equal_approx(float(zoom_events[1].scale), 0.9) and is_equal_approx(float(zoom_events[2].scale), 1.1), "wheel and keyboard zoom share the pointer-anchored zoom signal")
 	var tap_positions: Array[Vector2] = []
 	router.world_tapped.connect(func(position: Vector2): tap_positions.append(position))
 	var emulated_mouse := InputEventMouseButton.new()

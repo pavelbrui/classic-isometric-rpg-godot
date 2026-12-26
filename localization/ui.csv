@@ -38,7 +38,8 @@ ui.pause,Pause,Пауза
 ui.resume,Resume,Продолжить
 ui.talk,Talk,Говорить
 ui.load,Load,Загрузить
-ui.help,"Tap a hero, then a cell to move. Tap an enemy or NPC, or use the action buttons. Drag to pan; pinch to zoom.","Выберите героя и клетку для движения. Коснитесь врага или NPC либо используйте кнопки действий. Перетаскивайте карту; сведите пальцы, чтобы изменить масштаб."
+ui.focus_hero,Hero,Герой
+ui.help,"Tap a hero, then a cell to move; tap enemies or NPCs to act. Drag to pan, pinch/wheel to zoom. Hold WASD/arrows to pan; +/- zoom; C centers the selected hero; Home resets the overview.","Выберите героя и коснитесь клетки для движения; коснитесь врага или NPC для действия. Перетаскивание — панорама, щипок/колесо — масштаб. Удерживайте WASD/стрелки для обзора; +/- — масштаб; C — центр на выбранном герое; Home — общий вид."
 ui.prototype,Mission 01 · Synthetic prototype,Миссия 01 · Тестовый прототип
 ui.selected,Selected: %s · %d/%d HP,Выбран: %s · %d/%d здоровья
 ui.selected_message,Selected %s.,Выбран персонаж: %s.

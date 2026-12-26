@@ -4,13 +4,29 @@ extends Node
 signal world_tapped(world_position: Vector2)
 signal camera_pan_requested(screen_delta: Vector2)
 signal camera_zoom_requested(scale: float, screen_anchor: Vector2)
+signal camera_center_requested
+signal camera_reset_requested
 signal ability_requested
 signal interact_requested
 
 const GestureRecognizerScript = preload("res://input/gesture_recognizer.gd")
+const CAMERA_PAN_SPEED := 520.0
 
 var recognizer: RefCounted = GestureRecognizerScript.new()
 var middle_mouse_down: bool = false
+
+func _process(delta: float) -> void:
+	var direction := Vector2.ZERO
+	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+		direction.x += 1.0
+	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+		direction.x -= 1.0
+	if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
+		direction.y += 1.0
+	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
+		direction.y -= 1.0
+	if direction != Vector2.ZERO:
+		camera_pan_requested.emit(direction.normalized() * CAMERA_PAN_SPEED * delta)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -67,6 +83,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			KEY_DOWN, KEY_S:
 				camera_pan_requested.emit(Vector2(0, -48))
+				get_viewport().set_input_as_handled()
+			KEY_C:
+				camera_center_requested.emit()
+				get_viewport().set_input_as_handled()
+			KEY_HOME:
+				camera_reset_requested.emit()
+				get_viewport().set_input_as_handled()
+			KEY_PLUS, KEY_EQUAL, KEY_KP_ADD:
+				camera_zoom_requested.emit(1.1, get_viewport().get_visible_rect().size * 0.5)
+				get_viewport().set_input_as_handled()
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				camera_zoom_requested.emit(0.9, get_viewport().get_visible_rect().size * 0.5)
 				get_viewport().set_input_as_handled()
 
 func _handle_gestures(gestures: Array[Dictionary]) -> void:

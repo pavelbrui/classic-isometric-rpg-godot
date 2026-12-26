@@ -8,6 +8,10 @@ const GridMathScript = preload("res://simulation/grid_math.gd")
 const InputRouterScript = preload("res://input/input_router.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 
+const BASE_CAMERA_ZOOM := Vector2(0.66, 0.76)
+const CAMERA_ZOOM_MIN := 0.42
+const CAMERA_ZOOM_MAX := 1.15
+
 var mission_state: Variant
 var simulation: Variant
 var mission_view: Variant
@@ -32,6 +36,7 @@ var help_label: Label
 var menu_button: Button
 var spark_button: Button
 var talk_button: Button
+var focus_button: Button
 var save_button: Button
 var load_button: Button
 var has_started: bool = false
@@ -74,12 +79,12 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	camera.name = "Camera2D"
 	var initial_hero = mission_state.units_by_id.get("hero_lyra")
-	# Start with the whole tactical tableau readable; selection still remains on Lyra.
-	# The small hero bias keeps the opening legible without pinning the camera to one unit.
+	# Bias the opening toward the party so the left HUD does not hide it.
+	# The camera can still be freely panned and zoomed across the whole map.
 	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
 	var hero_position := GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else map_center
-	camera.position = map_center.lerp(hero_position, 0.18)
-	camera.zoom = Vector2(0.72, 0.72)
+	camera.position = map_center.lerp(hero_position, 0.65)
+	camera.zoom = BASE_CAMERA_ZOOM
 	camera.enabled = true
 	add_child(camera)
 	camera.make_current()
@@ -90,6 +95,8 @@ func _ready() -> void:
 	input_router.world_tapped.connect(mission_view.handle_world_tap)
 	input_router.camera_pan_requested.connect(_on_camera_pan_requested)
 	input_router.camera_zoom_requested.connect(_on_camera_zoom_requested)
+	input_router.camera_center_requested.connect(_center_camera_on_selected)
+	input_router.camera_reset_requested.connect(_reset_camera_to_overview)
 	input_router.ability_requested.connect(mission_view.try_cast_nearest_enemy)
 	input_router.interact_requested.connect(mission_view.try_interact_nearest_npc)
 
@@ -206,6 +213,13 @@ func _build_mission_ui() -> void:
 	_style_classic_button(talk_button)
 	talk_button.pressed.connect(mission_view.try_interact_nearest_npc)
 	button_row.add_child(talk_button)
+	focus_button = Button.new()
+	focus_button.custom_minimum_size.y = 54
+	focus_button.add_theme_font_size_override("font_size", 17)
+	focus_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_classic_button(focus_button)
+	focus_button.pressed.connect(_center_camera_on_selected)
+	button_row.add_child(focus_button)
 
 	var save_row := HBoxContainer.new()
 	menu_content.add_child(save_row)
@@ -304,6 +318,8 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	spark_button.add_theme_font_size_override("font_size", 21 if is_phone else 17)
 	talk_button.custom_minimum_size.y = 72 if is_phone else 54
 	talk_button.add_theme_font_size_override("font_size", 21 if is_phone else 17)
+	focus_button.custom_minimum_size.y = 72 if is_phone else 54
+	focus_button.add_theme_font_size_override("font_size", 21 if is_phone else 17)
 	save_button.custom_minimum_size.y = 72 if is_phone else 50
 	save_button.add_theme_font_size_override("font_size", 21 if is_phone else 16)
 	load_button.custom_minimum_size.y = 72 if is_phone else 50
@@ -327,6 +343,7 @@ func _refresh_localized_ui() -> void:
 	start_pause_button.text = tr("ui.pause") if is_simulation_running else tr("ui.resume") if has_started else tr("ui.start")
 	spark_button.text = tr("ability.spark.name")
 	talk_button.text = tr("ui.talk")
+	focus_button.text = tr("ui.focus_hero")
 	save_button.text = tr("ui.save")
 	load_button.text = tr("ui.load")
 	var locale := TranslationServer.get_locale().substr(0, 2)
@@ -442,6 +459,22 @@ func _localized_unit_name(unit_id: String) -> String:
 		return unit_id
 	return mission_view.localized_unit_name(mission_state.units_by_id.get(unit_id))
 
+func _center_camera_on_selected() -> void:
+	if camera == null or mission_view == null or mission_state == null:
+		return
+	var selected_unit = mission_state.units_by_id.get(str(mission_view.selected_unit_id))
+	if selected_unit != null:
+		camera.position = GridMathScript.cell_to_local(selected_unit.cell)
+
+func _reset_camera_to_overview() -> void:
+	if camera == null or mission_state == null:
+		return
+	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
+	var initial_hero = mission_state.units_by_id.get("hero_lyra")
+	var hero_position := GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else map_center
+	camera.position = map_center.lerp(hero_position, 0.65)
+	camera.zoom = BASE_CAMERA_ZOOM
+
 func _save_game() -> void:
 	var result: Dictionary = save_service.save_state(mission_state.to_save_dictionary())
 	if bool(result.get("ok", false)):
@@ -468,7 +501,8 @@ func _on_camera_zoom_requested(scale: float, screen_anchor: Vector2) -> void:
 		return
 	var viewport_center := get_viewport_rect().size * 0.5
 	var world_before := camera.position + (screen_anchor - viewport_center) / camera.zoom
-	var next_zoom := clampf(camera.zoom.x * scale, 0.45, 1.4)
-	camera.zoom = Vector2.ONE * next_zoom
+	var next_zoom_x := clampf(camera.zoom.x * scale, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+	var zoom_ratio := BASE_CAMERA_ZOOM.y / BASE_CAMERA_ZOOM.x
+	camera.zoom = Vector2(next_zoom_x, next_zoom_x * zoom_ratio)
 	var world_after := camera.position + (screen_anchor - viewport_center) / camera.zoom
 	camera.position += world_before - world_after
