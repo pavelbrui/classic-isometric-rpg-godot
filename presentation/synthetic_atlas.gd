@@ -29,89 +29,168 @@ static func _draw_tile(image: Image, tile_id: int) -> void:
 	var variant := tile_id / TILE_COUNT
 	for y in range(TILE_SIZE.y):
 		for x in range(TILE_SIZE.x):
-			var color := _surface_pixel(terrain_id, x, y)
-			if color.a > 0.0 and terrain_id in [0, 3, 5]:
-				# Low-contrast hand-authored stippling breaks up repeated meadow diamonds.
-				var speckle := posmod(x * 11 + y * 19 + variant * 37 + (x * y * 3), 101)
-				if speckle < 3:
-					color = color.lightened(0.07)
-				elif speckle < 6:
-					color = color.darkened(0.06)
+			var color := _surface_pixel(terrain_id, x, y, variant)
 			if color.a > 0.0:
 				image.set_pixel(tile_id * TILE_SIZE.x + x, y, color)
-	_draw_surface_marks(image, tile_id, terrain_id, variant)
+	_draw_surface_marks(image, terrain_id, variant, tile_id)
+	_draw_diamond_rim(image, terrain_id, variant, tile_id)
 
-static func _surface_pixel(tile_id: int, x: int, y: int) -> Color:
+static func _surface_pixel(terrain_id: int, x: int, y: int, variant: int) -> Color:
 	var diamond := absf((float(x) + 0.5 - 32.0) / 32.0) + absf((float(y) + 0.5 - 16.0) / 16.0)
 	if diamond > 1.0:
 		return Color(0.0, 0.0, 0.0, 0.0)
 
 	var base: Color
-	match tile_id:
-		0, 5:
-			base = Color8(58, 104, 59)
-		1:
-			base = Color8(119, 88, 55)
-		2:
-			base = Color8(38, 102, 132)
-		3:
-			base = Color8(43, 91, 57)
-		_:
-			base = Color8(92, 100, 82)
-
-	return base
-
-static func _draw_surface_marks(image: Image, tile_id: int, terrain_id: int, variant: int) -> void:
 	match terrain_id:
 		0:
-			# Fresh grass tufts and tiny buttercups; motifs are hand-placed inside the tile.
-			_tuft(image, 8 + variant * 2, 15, Color8(45, 88, 46), Color8(107, 145, 77), tile_id)
-			_tuft(image, 24 + variant * 2, 8, Color8(45, 88, 46), Color8(125, 157, 82), tile_id)
-			_tuft(image, 45 - variant * 2, 17, Color8(45, 88, 46), Color8(111, 146, 72), tile_id)
-			_tuft(image, 35 - variant * 2, 24, Color8(45, 88, 46), Color8(104, 138, 68), tile_id)
-			_put(image, tile_id, 17, 19, Color8(214, 190, 105))
-			_put(image, tile_id, 18, 19, Color8(242, 218, 149))
-			_put(image, tile_id, 41, 11, Color8(215, 198, 132))
+			base = Color8(67, 112, 61)
 		1:
-			# Uneven ochre flagstones set into a packed-earth track.
-			_cobble(image, tile_id, 10, 9, 10, 5, Color8(151, 117, 74), Color8(180, 145, 96))
-			_cobble(image, tile_id, 26, 7, 13, 6, Color8(135, 101, 64), Color8(165, 129, 82))
-			_cobble(image, tile_id, 39, 15, 12, 5, Color8(144, 108, 67), Color8(174, 138, 87))
-			_cobble(image, tile_id, 16, 19, 12, 5, Color8(131, 95, 60), Color8(160, 123, 78))
-			_cobble(image, tile_id, 32, 23, 9, 4, Color8(139, 104, 65), Color8(169, 132, 83))
-			_put(image, tile_id, 8, 24, Color8(83, 71, 46))
-			_put(image, tile_id, 53, 11, Color8(89, 77, 51))
+			base = Color8(126, 91, 56)
 		2:
-			# Broken blue reflections, with a deep channel at the lower edge.
-			_stroke(image, tile_id, 9, 15, 13, Color8(92, 164, 184))
-			_stroke(image, tile_id, 31, 8, 10, Color8(117, 190, 200))
-			_stroke(image, tile_id, 39, 20, 15, Color8(72, 148, 170))
-			_stroke(image, tile_id, 19, 24, 8, Color8(83, 153, 174))
-			_put(image, tile_id, 24, 10, Color8(200, 218, 183))
-			_put(image, tile_id, 47, 13, Color8(187, 213, 190))
+			base = Color8(42, 104, 137)
 		3:
-			# Darker velvet moss, pale lichen flecks and a few worn pebbles.
-			_patch(image, tile_id, 9, 12, 11, 5, Color8(68, 123, 69))
-			_patch(image, tile_id, 25, 7, 12, 6, Color8(76, 133, 72))
-			_patch(image, tile_id, 39, 16, 13, 6, Color8(59, 111, 63))
-			_tuft(image, 13, 22, Color8(29, 69, 42), Color8(117, 150, 79), tile_id)
-			_tuft(image, 47, 10, Color8(29, 69, 42), Color8(122, 154, 79), tile_id)
-			_put(image, tile_id, 28, 20, Color8(142, 132, 92))
-			_put(image, tile_id, 30, 21, Color8(105, 103, 75))
+			base = Color8(45, 91, 55)
 		4:
-			# Stony ground under blocked cells, with hand-cut cracks and scattered grit.
-			_cobble(image, tile_id, 11, 10, 13, 7, Color8(112, 123, 103), Color8(151, 158, 128))
-			_cobble(image, tile_id, 30, 7, 12, 7, Color8(101, 113, 96), Color8(137, 148, 118))
-			_cobble(image, tile_id, 35, 19, 15, 6, Color8(107, 117, 96), Color8(146, 151, 117))
-			_stroke(image, tile_id, 21, 18, 5, Color8(70, 83, 72))
-			_put(image, tile_id, 26, 17, Color8(70, 83, 72))
-			_put(image, tile_id, 8, 22, Color8(165, 158, 119))
+			base = Color8(91, 99, 82)
 		5:
-			# Rooted woodland floor, distinct from the open meadow tile.
-			_patch(image, tile_id, 11, 12, 18, 7, Color8(52, 94, 53))
-			_patch(image, tile_id, 31, 15, 19, 6, Color8(50, 92, 51))
-			_tuft(image, 12, 22, Color8(31, 69, 38), Color8(106, 139, 69), tile_id)
-			_tuft(image, 49, 23, Color8(31, 69, 38), Color8(100, 131, 66), tile_id)
+			base = Color8(54, 91, 54)
+
+	# Two low-frequency integer fields create hand-painted mottling without a grid.
+	var broad := _hash(x / 5, y / 4, variant + terrain_id * 17)
+	var fine := _hash(x, y, variant * 31 + terrain_id * 7)
+	var shade := float((broad % 13) - 6) * 0.012 + float((fine % 7) - 3) * 0.006
+	shade += (0.5 - diamond) * 0.055
+	if y > 20:
+		shade -= float(y - 20) * 0.006
+	if diamond > 0.88:
+		shade -= (diamond - 0.88) * 0.32
+	return Color(clampf(base.r + shade, 0.0, 1.0), clampf(base.g + shade, 0.0, 1.0), clampf(base.b + shade, 0.0, 1.0), 1.0)
+
+static func _draw_surface_marks(image: Image, terrain_id: int, variant: int, tile_id: int) -> void:
+	match terrain_id:
+		0:
+			# Meadow: scattered grass blades, seed heads, tiny flowers and soft worn patches.
+			_blob(image, tile_id, 12 + variant * 3, 11, 7, 3, Color8(76, 119, 61), 17 + variant)
+			_blob(image, tile_id, 43 - variant * 2, 20, 8, 3, Color8(56, 101, 57), 29 + variant)
+			_grass_cluster(image, tile_id, 9 + variant, 18, Color8(39, 84, 45), Color8(112, 145, 72))
+			_grass_cluster(image, tile_id, 27 - variant, 9, Color8(45, 91, 46), Color8(126, 153, 77))
+			_grass_cluster(image, tile_id, 47, 13 + variant, Color8(42, 88, 44), Color8(111, 143, 68))
+			_flower(image, tile_id, 18 + variant * 2, 19, Color8(218, 190, 96))
+			_flower(image, tile_id, 39 - variant, 10, Color8(205, 180, 111))
+		1:
+			# Earth path: irregular exposed soil, roots and sparse stones rather than paving.
+			_blob(image, tile_id, 13, 11 + variant, 10, 4, Color8(145, 101, 61), 41)
+			_blob(image, tile_id, 31 + variant, 17, 13, 5, Color8(139, 94, 57), 53)
+			_blob(image, tile_id, 46, 10, 6, 3, Color8(151, 108, 65), 67)
+			_root(image, tile_id, 8, 22, 18, Color8(93, 62, 42))
+			_root(image, tile_id, 35, 8 + variant, 15, Color8(101, 65, 42))
+			_pebble(image, tile_id, 22 + variant, 12, Color8(173, 125, 77))
+			_pebble(image, tile_id, 52 - variant, 22, Color8(91, 66, 46))
+		2:
+			# Water: deep-to-shallow tonal bands with broken reflected sky glints and reeds.
+			_blob(image, tile_id, 12, 19, 11, 3, Color8(35, 92, 127), 73)
+			_blob(image, tile_id, 43, 9 + variant, 10, 3, Color8(51, 119, 146), 79)
+			_water_glint(image, tile_id, 8 + variant, 14, 14, Color8(119, 188, 194))
+			_water_glint(image, tile_id, 27, 8 + variant, 11, Color8(151, 204, 199))
+			_water_glint(image, tile_id, 38 - variant, 21, 17, Color8(87, 165, 181))
+			_reed(image, tile_id, 20 + variant, 25, Color8(45, 103, 91))
+			_put(image, tile_id, 24 + variant, 10, Color8(207, 222, 184))
+			_put(image, tile_id, 49 - variant, 14, Color8(193, 216, 188))
+		3:
+			# Moss: velvety islands, damp dark hollows, lichen and a few half-buried stones.
+			_blob(image, tile_id, 13, 12, 10, 4, Color8(65, 119, 65), 89)
+			_blob(image, tile_id, 30 + variant, 8, 9, 3, Color8(73, 126, 67), 97)
+			_blob(image, tile_id, 44, 18, 12, 5, Color8(53, 105, 59), 103)
+			_grass_cluster(image, tile_id, 12, 23, Color8(30, 69, 41), Color8(114, 151, 78))
+			_grass_cluster(image, tile_id, 48, 11, Color8(29, 67, 39), Color8(118, 153, 77))
+			_pebble(image, tile_id, 28 + variant, 20, Color8(138, 133, 99))
+			_put(image, tile_id, 31 + variant, 20, Color8(178, 163, 111))
+		4:
+			# Natural stony ground: irregular slabs, hairline cracks, grit and lichen, no grid.
+			_blob(image, tile_id, 14, 11, 11, 5, Color8(108, 119, 99), 113)
+			_blob(image, tile_id, 32 + variant, 9, 10, 5, Color8(99, 110, 94), 127)
+			_blob(image, tile_id, 43, 20, 13, 5, Color8(103, 112, 91), 139)
+			_crack(image, tile_id, 21, 16, 7, Color8(62, 74, 66))
+			_crack(image, tile_id, 46, 14, 6, Color8(67, 77, 65))
+			_pebble(image, tile_id, 9, 23, Color8(169, 160, 119))
+			_put(image, tile_id, 12, 22, Color8(126, 132, 99))
+		5:
+			# Woodland floor: leaf litter, roots, moss cushions and sparse shafts of green.
+			_blob(image, tile_id, 13, 12, 13, 4, Color8(62, 102, 56), 151)
+			_blob(image, tile_id, 39, 16 + variant, 14, 5, Color8(48, 84, 51), 163)
+			_root(image, tile_id, 9, 8 + variant, 20, Color8(76, 58, 39))
+			_root(image, tile_id, 35, 24, 17, Color8(67, 52, 37))
+			_leaf(image, tile_id, 25 + variant, 18, Color8(133, 111, 63))
+			_leaf(image, tile_id, 46 - variant, 10, Color8(113, 101, 59))
+			_grass_cluster(image, tile_id, 14, 22, Color8(27, 63, 37), Color8(96, 132, 67))
+			_grass_cluster(image, tile_id, 51, 23, Color8(27, 62, 36), Color8(91, 126, 65))
+
+static func _draw_diamond_rim(image: Image, terrain_id: int, variant: int, tile_id: int) -> void:
+	var rim := Color8(35, 61, 40) if terrain_id == 0 or terrain_id == 5 else Color8(37, 56, 56)
+	for x in range(4, 60):
+		for y in range(32):
+			var diamond := absf((float(x) + 0.5 - 32.0) / 32.0) + absf((float(y) + 0.5 - 16.0) / 16.0)
+			if diamond > 0.955 and diamond <= 0.99 and _hash(x, y, variant + terrain_id * 19) % 3 == 0:
+				_put(image, tile_id, x, y, rim.darkened(0.1))
+
+static func _blob(image: Image, tile_id: int, cx: int, cy: int, rx: int, ry: int, color: Color, seed: int) -> void:
+	for y in range(cy - ry, cy + ry + 1):
+		for x in range(cx - rx, cx + rx + 1):
+			var nx := float(x - cx) / float(maxi(rx, 1))
+			var ny := float(y - cy) / float(maxi(ry, 1))
+			var edge := nx * nx + ny * ny
+			if edge < 1.0 and _hash(x, y, seed) % 7 < 6:
+				var tone := color.lightened(0.08) if _hash(x, y, seed + 9) % 5 == 0 else color
+				_put(image, tile_id, x, y, tone)
+
+static func _grass_cluster(image: Image, tile_id: int, x: int, y: int, dark: Color, light: Color) -> void:
+	for i in range(3):
+		var ox := i * 2
+		_put(image, tile_id, x + ox, y, dark)
+		_put(image, tile_id, x + ox + 1, y - 2 - (i % 2), light)
+		if i != 1:
+			_put(image, tile_id, x + ox + 2, y - 1, dark)
+
+static func _flower(image: Image, tile_id: int, x: int, y: int, color: Color) -> void:
+	_put(image, tile_id, x, y, Color8(54, 91, 47))
+	_put(image, tile_id, x + 1, y - 1, color)
+	_put(image, tile_id, x + 2, y, color.lightened(0.12))
+	_put(image, tile_id, x + 1, y + 1, color.darkened(0.12))
+
+static func _root(image: Image, tile_id: int, x: int, y: int, length: int, color: Color) -> void:
+	for i in range(length):
+		var yy := y + int(round(sin(float(i) * 0.65)))
+		_put(image, tile_id, x + i, yy, color)
+		if i % 5 == 1:
+			_put(image, tile_id, x + i, yy - 1, color.lightened(0.12))
+
+static func _water_glint(image: Image, tile_id: int, x: int, y: int, length: int, color: Color) -> void:
+	for i in range(length):
+		if i % 5 != 4:
+			_put(image, tile_id, x + i, y + int(i / 7), color)
+
+static func _reed(image: Image, tile_id: int, x: int, y: int, color: Color) -> void:
+	_put(image, tile_id, x, y, color.darkened(0.15))
+	_put(image, tile_id, x + 1, y - 2, color)
+	_put(image, tile_id, x + 2, y - 4, color.lightened(0.12))
+	_put(image, tile_id, x + 1, y - 5, color.darkened(0.12))
+
+static func _crack(image: Image, tile_id: int, x: int, y: int, length: int, color: Color) -> void:
+	for i in range(length):
+		_put(image, tile_id, x + i, y + int(i / 3), color)
+		if i == 2 or i == 5:
+			_put(image, tile_id, x + i, y + int(i / 3) + 1, color.darkened(0.15))
+
+static func _pebble(image: Image, tile_id: int, x: int, y: int, color: Color) -> void:
+	_put(image, tile_id, x, y, color.darkened(0.2))
+	_put(image, tile_id, x + 1, y, color)
+	_put(image, tile_id, x + 2, y, color.lightened(0.1))
+	_put(image, tile_id, x + 1, y - 1, color.lightened(0.18))
+
+static func _leaf(image: Image, tile_id: int, x: int, y: int, color: Color) -> void:
+	_put(image, tile_id, x, y, color.darkened(0.18))
+	_put(image, tile_id, x + 1, y - 1, color)
+	_put(image, tile_id, x + 2, y, color.lightened(0.08))
 
 static func _put(image: Image, tile_id: int, x: int, y: int, color: Color) -> void:
 	if x < 0 or y < 0 or x >= TILE_SIZE.x or y >= TILE_SIZE.y:
@@ -120,29 +199,7 @@ static func _put(image: Image, tile_id: int, x: int, y: int, color: Color) -> vo
 	if diamond <= 0.99:
 		image.set_pixel(tile_id * TILE_SIZE.x + x, y, color)
 
-static func _patch(image: Image, tile_id: int, x: int, y: int, width: int, height: int, color: Color) -> void:
-	for dy in range(height):
-		for dx in range(width):
-			if dy == 0 or dy == height - 1 or dx == 0 or dx == width - 1:
-				_put(image, tile_id, x + dx, y + dy, color.darkened(0.22))
-			elif dy <= 2:
-				_put(image, tile_id, x + dx, y + dy, color.lightened(0.12))
-			else:
-				_put(image, tile_id, x + dx, y + dy, color)
-
-static func _cobble(image: Image, tile_id: int, x: int, y: int, width: int, height: int, shade: Color, highlight: Color) -> void:
-	_patch(image, tile_id, x, y, width, height, shade)
-	for dx in range(2, width - 2):
-		_put(image, tile_id, x + dx, y + 1, highlight)
-	_put(image, tile_id, x + 2, y + 2, highlight.lightened(0.08))
-
-static func _stroke(image: Image, tile_id: int, x: int, y: int, length: int, color: Color) -> void:
-	for dx in range(length):
-		_put(image, tile_id, x + dx, y + (1 if dx > length / 2 else 0), color)
-
-static func _tuft(image: Image, x: int, y: int, dark: Color, light: Color, tile_id: int = 0) -> void:
-	_put(image, tile_id, x, y, dark)
-	_put(image, tile_id, x + 1, y - 1, light)
-	_put(image, tile_id, x + 2, y, dark)
-	_put(image, tile_id, x + 3, y - 2, light)
-	_put(image, tile_id, x + 4, y, dark)
+static func _hash(x: int, y: int, seed: int) -> int:
+	var value := x * 374761393 + y * 668265263 + seed * 1442695041
+	value = (value ^ (value >> 13)) * 1274126177
+	return absi(value ^ (value >> 16))

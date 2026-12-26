@@ -90,6 +90,7 @@ func _add_prop(prop_kind: String, cell: Vector2i) -> void:
 func _make_marker(unit: Variant) -> Node2D:
 	var marker := Node2D.new()
 	marker.name = "Actor_%s" % unit.id
+	marker.z_index = 1
 	marker.set_meta("unit_id", unit.id)
 	marker.position = GridMathScript.cell_to_local(unit.cell)
 
@@ -117,18 +118,28 @@ func _make_marker(unit: Variant) -> Node2D:
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = localized_unit_name(unit)
-	name_label.position = Vector2(-58, -51)
-	name_label.custom_minimum_size = Vector2(116, 17)
+	name_label.position = Vector2(-62, -53)
+	name_label.custom_minimum_size = Vector2(124, 18)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 9)
-	name_label.add_theme_color_override("font_color", Color8(244, 230, 195))
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_label.add_theme_font_size_override("font_size", 8)
+	name_label.add_theme_color_override("font_color", _label_color_for_kind(str(unit.kind)))
 	name_label.add_theme_color_override("font_shadow_color", Color(0.025, 0.035, 0.03, 0.96))
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
-	name_label.add_theme_constant_override("outline_size", 3)
-	name_label.add_theme_color_override("font_outline_color", Color8(31, 34, 27))
+	name_label.add_theme_constant_override("outline_size", 2)
+	name_label.add_theme_color_override("font_outline_color", Color8(24, 27, 23))
 	marker.add_child(name_label)
 	return marker
+
+func _label_color_for_kind(kind: String) -> Color:
+	match kind:
+		"hero":
+			return Color8(185, 224, 232)
+		"npc":
+			return Color8(230, 202, 137)
+		_:
+			return Color8(220, 170, 157)
 
 func _color_for_kind(kind: String) -> Color:
 	match kind:
@@ -166,6 +177,8 @@ func _sync_markers() -> void:
 		marker.visible = unit.is_alive()
 		var name_label: Label = marker.get_node("NameLabel")
 		name_label.text = "%s  %d/%d" % [localized_unit_name(unit), unit.hp, unit.max_hp]
+		name_label.modulate = Color(1.0, 1.0, 1.0, 1.0 if str(unit_id) == selected_unit_id else 0.78)
+		name_label.add_theme_font_size_override("font_size", 9 if str(unit_id) == selected_unit_id else 8)
 		var ring: Polygon2D = marker.get_node("SelectionRing")
 		ring.visible = str(unit_id) == selected_unit_id
 

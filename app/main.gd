@@ -74,8 +74,12 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	camera.name = "Camera2D"
 	var initial_hero = mission_state.units_by_id.get("hero_lyra")
-	camera.position = GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else GridMathScript.map_center(mission_state.width, mission_state.height)
-	camera.zoom = Vector2(0.9, 0.9)
+	# Start with the whole tactical tableau readable; selection still remains on Lyra.
+	# The small hero bias keeps the opening legible without pinning the camera to one unit.
+	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
+	var hero_position := GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else map_center
+	camera.position = map_center.lerp(hero_position, 0.18)
+	camera.zoom = Vector2(0.72, 0.72)
 	camera.enabled = true
 	add_child(camera)
 	camera.make_current()
@@ -108,20 +112,20 @@ func _build_mission_ui() -> void:
 
 	mission_panel = PanelContainer.new()
 	mission_panel.name = "MissionPanel"
-	mission_panel.position = Vector2(12, 12)
-	mission_panel.custom_minimum_size = Vector2(350, 0)
+	mission_panel.position = Vector2(18, 18)
+	mission_panel.custom_minimum_size = Vector2(332, 0)
 	mission_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color8(31, 26, 21, 246)
-	style.border_color = Color8(164, 132, 72, 245)
+	style.bg_color = Color8(25, 24, 22, 232)
+	style.border_color = Color8(145, 119, 72, 235)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-	style.shadow_size = 5
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
+	style.set_corner_radius_all(3)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.50)
+	style.shadow_size = 7
+	style.content_margin_left = 11.0
+	style.content_margin_right = 11.0
+	style.content_margin_top = 9.0
+	style.content_margin_bottom = 9.0
 	mission_panel.add_theme_stylebox_override("panel", style)
 	canvas.add_child(mission_panel)
 
@@ -133,7 +137,7 @@ func _build_mission_ui() -> void:
 	column.add_child(header)
 	quest_title_label = Label.new()
 	quest_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	quest_title_label.add_theme_font_size_override("font_size", 25)
+	quest_title_label.add_theme_font_size_override("font_size", 22)
 	quest_title_label.add_theme_color_override("font_color", Color8(224, 197, 132))
 	quest_title_label.add_theme_constant_override("outline_size", 1)
 	quest_title_label.add_theme_color_override("font_outline_color", Color8(24, 20, 16))
@@ -151,12 +155,12 @@ func _build_mission_ui() -> void:
 	menu_button.pressed.connect(_toggle_menu)
 	header.add_child(menu_button)
 	var divider := ColorRect.new()
-	divider.custom_minimum_size.y = 2
-	divider.color = Color8(139, 108, 57, 220)
+	divider.custom_minimum_size.y = 1
+	divider.color = Color8(139, 108, 57, 190)
 	column.add_child(divider)
 
 	menu_content = VBoxContainer.new()
-	menu_content.add_theme_constant_override("separation", 6)
+	menu_content.add_theme_constant_override("separation", 5)
 	column.add_child(menu_content)
 
 	subtitle_label = Label.new()
@@ -167,21 +171,21 @@ func _build_mission_ui() -> void:
 	help_label = Label.new()
 	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help_label.custom_minimum_size.x = 320
-	help_label.add_theme_font_size_override("font_size", 17)
+	help_label.add_theme_font_size_override("font_size", 15)
 	menu_content.add_child(help_label)
 
 	selected_label = Label.new()
 	selected_label.name = "SelectedUnit"
 	selected_label.text = ""
-	selected_label.add_theme_font_size_override("font_size", 19)
+	selected_label.add_theme_font_size_override("font_size", 17)
 	selected_label.add_theme_color_override("font_color", Color(0.56, 0.82, 0.93))
 	menu_content.add_child(selected_label)
 
 	start_pause_button = Button.new()
 	start_pause_button.name = "StartPause"
 	start_pause_button.text = tr("ui.start")
-	start_pause_button.custom_minimum_size.y = 66
-	start_pause_button.add_theme_font_size_override("font_size", 21)
+	start_pause_button.custom_minimum_size.y = 56
+	start_pause_button.add_theme_font_size_override("font_size", 19)
 	_style_classic_button(start_pause_button, true)
 	start_pause_button.pressed.connect(_toggle_simulation)
 	menu_content.add_child(start_pause_button)
@@ -189,15 +193,15 @@ func _build_mission_ui() -> void:
 	var button_row := HBoxContainer.new()
 	menu_content.add_child(button_row)
 	spark_button = Button.new()
-	spark_button.custom_minimum_size.y = 66
-	spark_button.add_theme_font_size_override("font_size", 19)
+	spark_button.custom_minimum_size.y = 54
+	spark_button.add_theme_font_size_override("font_size", 17)
 	spark_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_classic_button(spark_button)
 	spark_button.pressed.connect(mission_view.try_cast_nearest_enemy)
 	button_row.add_child(spark_button)
 	talk_button = Button.new()
-	talk_button.custom_minimum_size.y = 66
-	talk_button.add_theme_font_size_override("font_size", 19)
+	talk_button.custom_minimum_size.y = 54
+	talk_button.add_theme_font_size_override("font_size", 17)
 	talk_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_classic_button(talk_button)
 	talk_button.pressed.connect(mission_view.try_interact_nearest_npc)
@@ -206,15 +210,15 @@ func _build_mission_ui() -> void:
 	var save_row := HBoxContainer.new()
 	menu_content.add_child(save_row)
 	save_button = Button.new()
-	save_button.custom_minimum_size.y = 66
-	save_button.add_theme_font_size_override("font_size", 19)
+	save_button.custom_minimum_size.y = 50
+	save_button.add_theme_font_size_override("font_size", 16)
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_classic_button(save_button)
 	save_button.pressed.connect(_save_game)
 	save_row.add_child(save_button)
 	load_button = Button.new()
-	load_button.custom_minimum_size.y = 66
-	load_button.add_theme_font_size_override("font_size", 19)
+	load_button.custom_minimum_size.y = 50
+	load_button.add_theme_font_size_override("font_size", 16)
 	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_classic_button(load_button)
 	load_button.pressed.connect(_load_game)
@@ -224,8 +228,8 @@ func _build_mission_ui() -> void:
 	status_label.name = "Status"
 	status_label.text = tr("ui.ready")
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.custom_minimum_size = Vector2(320, 34)
-	status_label.add_theme_font_size_override("font_size", 17)
+	status_label.custom_minimum_size = Vector2(320, 30)
+	status_label.add_theme_font_size_override("font_size", 15)
 	status_label.add_theme_color_override("font_color", Color8(231, 218, 183))
 	menu_content.add_child(status_label)
 
@@ -234,14 +238,14 @@ func _build_mission_ui() -> void:
 	event_log_label.text = ""
 	event_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_log_label.custom_minimum_size = Vector2(320, 0)
-	event_log_label.add_theme_font_size_override("font_size", 14)
+	event_log_label.add_theme_font_size_override("font_size", 12)
 	event_log_label.add_theme_color_override("font_color", Color8(177, 169, 143))
 	menu_content.add_child(event_log_label)
 	_refresh_localized_ui()
 
 func _style_classic_button(button: Button, featured: bool = false) -> void:
-	var base_fill := Color8(59, 47, 35) if not featured else Color8(67, 54, 36)
-	var base_border := Color8(130, 102, 60) if not featured else Color8(179, 143, 77)
+	var base_fill := Color8(48, 44, 37) if not featured else Color8(64, 55, 38)
+	var base_border := Color8(111, 99, 72) if not featured else Color8(179, 143, 77)
 	button.add_theme_stylebox_override("normal", _button_style(base_fill, base_border))
 	button.add_theme_stylebox_override("hover", _button_style(Color8(82, 67, 42), Color8(210, 174, 94)))
 	button.add_theme_stylebox_override("pressed", _button_style(Color8(38, 57, 44), Color8(188, 151, 78)))
@@ -258,7 +262,7 @@ func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
 	style.bg_color = fill
 	style.border_color = border
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(1)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = 7.0
 	style.content_margin_right = 7.0
 	style.content_margin_top = 4.0
@@ -275,7 +279,7 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 		return
 	var is_phone := minf(effective_size.x, effective_size.y) < 700.0
 	var compact_landscape := is_phone and effective_size.x > effective_size.y
-	var panel_width := 355.0 if compact_landscape else 550.0 if is_phone else 350.0
+	var panel_width := 355.0 if compact_landscape else 550.0 if is_phone else 332.0
 	var content_width := panel_width - 36.0 if is_phone else 320.0
 	mission_panel.custom_minimum_size.x = panel_width
 	subtitle_label.visible = not compact_landscape
@@ -286,27 +290,27 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	selected_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if is_phone else TextServer.AUTOWRAP_OFF
 	status_label.custom_minimum_size = Vector2(content_width, 40.0 if is_phone else 34.0)
 	event_log_label.custom_minimum_size.x = content_width
-	quest_title_label.add_theme_font_size_override("font_size", 27 if is_phone else 23)
+	quest_title_label.add_theme_font_size_override("font_size", 27 if is_phone else 22)
 	language_button.custom_minimum_size = Vector2(64, 64) if is_phone else Vector2(58, 60)
 	language_button.add_theme_font_size_override("font_size", 19 if is_phone else 17)
 	menu_button.custom_minimum_size = Vector2(74, 64) if is_phone else Vector2(70, 60)
 	menu_button.add_theme_font_size_override("font_size", 20 if is_phone else 19)
 	subtitle_label.add_theme_font_size_override("font_size", 18 if is_phone else 16)
-	help_label.add_theme_font_size_override("font_size", 20 if is_phone else 17)
-	selected_label.add_theme_font_size_override("font_size", 22 if is_phone else 19)
-	start_pause_button.custom_minimum_size.y = 72 if is_phone else 66
-	start_pause_button.add_theme_font_size_override("font_size", 23 if is_phone else 21)
-	spark_button.custom_minimum_size.y = 72 if is_phone else 66
-	spark_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
-	talk_button.custom_minimum_size.y = 72 if is_phone else 66
-	talk_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
-	save_button.custom_minimum_size.y = 72 if is_phone else 66
-	save_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
-	load_button.custom_minimum_size.y = 72 if is_phone else 66
-	load_button.add_theme_font_size_override("font_size", 21 if is_phone else 19)
-	status_label.add_theme_font_size_override("font_size", 20 if is_phone else 17)
-	event_log_label.add_theme_font_size_override("font_size", 16 if is_phone else 14)
-	menu_content.add_theme_constant_override("separation", 8 if is_phone else 6)
+	help_label.add_theme_font_size_override("font_size", 20 if is_phone else 15)
+	selected_label.add_theme_font_size_override("font_size", 22 if is_phone else 17)
+	start_pause_button.custom_minimum_size.y = 72 if is_phone else 56
+	start_pause_button.add_theme_font_size_override("font_size", 23 if is_phone else 19)
+	spark_button.custom_minimum_size.y = 72 if is_phone else 54
+	spark_button.add_theme_font_size_override("font_size", 21 if is_phone else 17)
+	talk_button.custom_minimum_size.y = 72 if is_phone else 54
+	talk_button.add_theme_font_size_override("font_size", 21 if is_phone else 17)
+	save_button.custom_minimum_size.y = 72 if is_phone else 50
+	save_button.add_theme_font_size_override("font_size", 21 if is_phone else 16)
+	load_button.custom_minimum_size.y = 72 if is_phone else 50
+	load_button.add_theme_font_size_override("font_size", 21 if is_phone else 16)
+	status_label.add_theme_font_size_override("font_size", 20 if is_phone else 15)
+	event_log_label.add_theme_font_size_override("font_size", 16 if is_phone else 12)
+	menu_content.add_theme_constant_override("separation", 8 if is_phone else 5)
 
 func _toggle_locale() -> void:
 	var current := TranslationServer.get_locale().substr(0, 2)
