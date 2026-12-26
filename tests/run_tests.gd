@@ -10,11 +10,13 @@ const EnemyAIScript = preload("res://simulation/enemy_ai.gd")
 const GestureRecognizerScript = preload("res://input/gesture_recognizer.gd")
 const InputRouterScript = preload("res://input/input_router.gd")
 const InventorySystemScript = preload("res://simulation/inventory_system.gd")
+const TradeSystemScript = preload("res://simulation/trade_system.gd")
 const CampaignStateScript = preload("res://simulation/campaign_state.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 const SyntheticImporterScript = preload("res://content/synthetic_importer.gd")
 const ContentValidatorScript = preload("res://editor/content_validator.gd")
 const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
+const MissionViewScript = preload("res://presentation/mission_view.gd")
 
 var failures: int = 0
 var checks: int = 0
@@ -30,6 +32,8 @@ func _run() -> void:
 	if bool(loaded.get("ok", false)):
 		_test_fixture_validation(loaded.data)
 		_test_mission_state_and_paths(loaded.data)
+		_test_trade_equipment_armor_and_save(loaded.data)
+		_test_click_to_move_uses_existing_simulation(loaded.data)
 		_test_simulation_commands(loaded.data)
 		_test_input_router_and_gestures()
 		_test_ability_resolver(loaded.data)
@@ -53,7 +57,10 @@ func _test_coordinate_round_trips() -> void:
 			if restored != cell:
 				_check(false, "coordinate round-trip at %s" % cell)
 				return
-	_check(true, "all 576 isometric grid coordinate round-trips")
+	_check(true, "all 576 square-grid coordinate round-trips")
+	_check(GridMathScript.local_to_cell(Vector2(47.999, 47.999)) == Vector2i.ZERO, "a tap just inside the first square cell maps to that cell")
+	_check(GridMathScript.local_to_cell(Vector2(48.0, 48.0)) == Vector2i(1, 1), "a tap on a square-cell boundary maps to the next cell")
+	_check(GridMathScript.local_to_cell(Vector2(-0.001, 24.0)) == Vector2i(-1, 0), "negative world positions stay outside the first cell")
 	_check(GridMathScript.is_cell_in_bounds(Vector2i(23, 23), 24, 24), "last fixture cell is in bounds")
 	_check(not GridMathScript.is_cell_in_bounds(Vector2i(24, 23), 24, 24), "out-of-bounds cell is rejected")
 
@@ -66,7 +73,8 @@ func _test_tilemap_projection() -> void:
 	for cell in cells:
 		if GridMathScript.cell_to_local(cell).distance_to(tilemap.map_to_local(cell)) > 0.01:
 			matches = false
-	_check(matches, "GridMath projection matches the isometric TileMapLayer")
+	_check(tilemap.tile_set.tile_shape == TileSet.TILE_SHAPE_SQUARE, "generated terrain TileSet uses square overhead cells")
+	_check(matches, "GridMath projection matches the square TileMapLayer")
 	tilemap.queue_free()
 
 func _test_fixture_validation(data: Dictionary) -> void:
@@ -123,6 +131,77 @@ func _test_mission_state_and_paths(data: Dictionary) -> void:
 	sealed_grid.place_unit("mover", Vector2i.ZERO)
 	var unreachable: Array[Vector2i] = sealed_grid.find_path(Vector2i.ZERO, Vector2i(3, 3), "mover")
 	_check(unreachable.is_empty(), "solid cells can make a target unreachable")
+
+func _test_trade_equipment_armor_and_save(data: Dictionary) -> void:
+	var mission = MissionStateScript.new()
+	var setup_errors: Array[String] = mission.configure(data)
+	var trade = TradeSystemScript.new()
+	trade.configure(mission.inventory, mission.campaign, mission.shop_stock)
+	_check(setup_errors.is_empty() and int(mission.campaign.gold) == 120, "trade fixture starts with the configured campaign gold balance")
+
+	var armor_purchase: Dictionary = trade.buy("hero_lyra", "item_iron_armor")
+	_check(bool(armor_purchase.get("ok", false)) and int(mission.campaign.gold) == 30, "buying listed armor charges its price and places it in the selected hero's bag")
+	var rejected_purchase: Dictionary = trade.buy("hero_lyra", "item_copper_blade")
+	_check(not bool(rejected_purchase.get("ok", true)) and str(rejected_purchase.get("reason", "")) == "not_enough_gold" and int(mission.campaign.gold) == 30, "insufficient gold rejects a purchase without changing the balance")
+
+	var armor_instance_id := str(armor_purchase.get("instance_id", ""))
+	_check(mission.inventory.equip("hero_lyra", armor_instance_id) and mission.armor_bonus_for("hero_lyra") == 3, "equipping the purchased armor raises the hero's effective armor")
+	var hero = mission.units_by_id["hero_lyra"]
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	var enemy_ai = EnemyAIScript.new()
+	var armored_attack: Dictionary = enemy_ai._attack(enemy, hero, mission, 1)
+	_check(int(armored_attack.get("damage", 0)) == maxi(enemy.damage - 3, 1), "equipped armor reduces the damage delivered by an enemy attack")
+	_check(mission.inventory.unequip("hero_lyra", "armor") and mission.armor_bonus_for("hero_lyra") == 0, "unequipping removes the armor bonus but keeps the item in the bag")
+	hero.hp = hero.max_hp
+	enemy.cooldowns_by_ability.clear()
+	var unarmored_attack: Dictionary = enemy_ai._attack(enemy, hero, mission, 2)
+	_check(int(unarmored_attack.get("damage", 0)) == int(armored_attack.get("damage", 0)) + 3, "the same attack deals the restored damage after armor is removed")
+
+	var sale: Dictionary = trade.sell("hero_lyra", armor_instance_id)
+	_check(bool(sale.get("ok", false)) and int(mission.campaign.gold) == 70, "selling the unequipped armor removes it and credits the listed sale price")
+	var blade_purchase: Dictionary = trade.buy("hero_lyra", "item_copper_blade")
+	_check(bool(blade_purchase.get("ok", false)) and int(mission.campaign.gold) == 15, "a later purchase succeeds after the balance changes")
+	var payload: Dictionary = mission.to_save_dictionary()
+	var restored = MissionStateScript.new()
+	var restored_setup_errors: Array[String] = restored.configure(data)
+	var restore_errors: Array[String] = restored.restore_save_dictionary(payload)
+	_check(restored_setup_errors.is_empty() and restore_errors.is_empty() and int(restored.campaign.gold) == 15, "saving and restoring the mission preserves the remaining gold")
+	_check(restored.inventory.snapshot("hero_lyra").get("items", []).size() == 1 and restored.inventory.snapshot("hero_lyra").items[0].item_def_id == "item_copper_blade", "saving and restoring the mission preserves trade results in inventory")
+
+func _test_click_to_move_uses_existing_simulation(data: Dictionary) -> void:
+	var mission = MissionStateScript.new()
+	mission.configure(data)
+	var sim = TacticalSimulationScript.new(mission)
+	var view = MissionViewScript.new()
+	view.position = Vector2(31, 17)
+	root.add_child(view)
+	view.setup(mission, sim)
+	view.select_unit("hero_lyra")
+	var router = InputRouterScript.new()
+	root.add_child(router)
+	router.world_tapped.connect(view.handle_world_tap)
+	var start_cell: Vector2i = mission.units_by_id["hero_lyra"].cell
+	var target_cell := Vector2i(7, 7)
+	var screen_position: Vector2 = root.get_canvas_transform() * view.to_global(GridMathScript.cell_to_local(target_cell))
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = screen_position
+	touch.pressed = true
+	router.call("_unhandled_input", touch)
+	touch.pressed = false
+	router.call("_unhandled_input", touch)
+	_check(sim.queued_commands.size() == 1 and str(sim.queued_commands[0].get("type", "")) == "move" and sim.queued_commands[0].get("target", Vector2i(-1, -1)) == target_cell, "tap on an open square cell queues the existing move command for that exact cell")
+	_check(view.destination_marker.visible and view.destination_cell == target_cell, "movement tap shows the square target marker on the selected cell")
+	sim.step()
+	view.sync_view()
+	var moved_cell: Vector2i = mission.units_by_id["hero_lyra"].cell
+	_check(moved_cell != start_cell and mission.grid.occupied_cells.get(moved_cell, "") == "hero_lyra", "the tapped hero moves through the existing pathfinding and fixed-tick simulation")
+	for index in range(12):
+		sim.step()
+	_check(mission.units_by_id["hero_lyra"].cell == target_cell, "the tapped hero arrives at the exact requested cell")
+	_check(not view.destination_marker.visible, "the target marker clears when the simulation reports arrival")
+	router.queue_free()
+	view.queue_free()
 
 func _test_simulation_commands(data: Dictionary) -> void:
 	var mission = MissionStateScript.new()

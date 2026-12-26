@@ -27,6 +27,7 @@ var quests_by_id: Dictionary = {}
 var quest_states_by_id: Dictionary = {}
 var triggers: Array[Dictionary] = []
 var item_defs_by_id: Dictionary = {}
+var shop_stock: Array[Dictionary] = []
 var inventory: RefCounted
 var campaign: RefCounted
 var victory_rule: String = "eliminate_all_enemies"
@@ -115,6 +116,10 @@ func configure(data: Dictionary) -> Array[String]:
 		if typeof(item_value) == TYPE_DICTIONARY:
 			var item_def = ItemDefScript.from_dictionary(item_value)
 			item_defs_by_id[item_def.id] = item_def
+	shop_stock.clear()
+	for stock_value in data.get("shop_stock", []):
+		if typeof(stock_value) == TYPE_DICTIONARY:
+			shop_stock.append(stock_value.duplicate(true))
 	inventory = InventorySystemScript.new()
 	var inventory_errors: Array[String] = inventory.configure(item_defs_by_id, data.get("starting_inventory", []))
 	errors.append_array(inventory_errors)
@@ -151,6 +156,21 @@ func dialogue_for_speaker(speaker_id: String) -> Variant:
 		if dialogue.speaker_id == speaker_id:
 			return dialogue
 	return null
+
+func armor_bonus_for(owner_id: String) -> int:
+	if inventory == null:
+		return 0
+	var snapshot: Dictionary = inventory.snapshot(owner_id)
+	var items_by_id: Dictionary = {}
+	for item_value in snapshot.get("items", []):
+		items_by_id[str(item_value.get("id", ""))] = item_value
+	var total := 0
+	for instance_id_value in snapshot.get("equipped", {}).values():
+		var item_record: Dictionary = items_by_id.get(str(instance_id_value), {})
+		var definition = item_defs_by_id.get(str(item_record.get("item_def_id", "")))
+		if definition != null:
+			total += int(definition.armor_bonus)
+	return total
 
 func apply_triggers(event: Dictionary) -> Array[Dictionary]:
 	var generated: Array[Dictionary] = []
@@ -290,6 +310,10 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 	var requested_terminal_state := str(data.get("terminal_state", "ongoing"))
 	if not ["ongoing", "victory", "defeat"].has(requested_terminal_state):
 		errors.append("Save has an unsupported mission terminal state.")
+	var saved_gold: Variant = data.get("gold", 120)
+	var gold_is_numeric: bool = typeof(saved_gold) == TYPE_INT or typeof(saved_gold) == TYPE_FLOAT
+	if not gold_is_numeric or float(saved_gold) < 0.0 or float(saved_gold) > 1_000_000_000.0 or not is_equal_approx(float(saved_gold), roundf(float(saved_gold))):
+		errors.append("Save gold balance must be a whole number from 0 to 1000000000.")
 	var saved_inventory: Variant = data.get("inventory", {"owners": {}})
 	if typeof(saved_inventory) != TYPE_DICTIONARY:
 		errors.append("Saved inventory must be an object.")

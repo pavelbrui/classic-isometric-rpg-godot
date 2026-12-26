@@ -85,6 +85,14 @@ func equip(owner_id: String, instance_id: String) -> bool:
 	_emit_changed(owner_id, {"type": "item_equipped", "instance_id": instance_id, "slot": slot, "replaced_instance_id": previous})
 	return true
 
+func unequip(owner_id: String, slot: String) -> bool:
+	if slot.is_empty() or not equipped_by_owner.has(owner_id) or not equipped_by_owner[owner_id].has(slot):
+		return false
+	var instance_id := str(equipped_by_owner[owner_id][slot])
+	equipped_by_owner[owner_id].erase(slot)
+	_emit_changed(owner_id, {"type": "item_unequipped", "instance_id": instance_id, "slot": slot})
+	return true
+
 func snapshot(owner_id: String) -> Dictionary:
 	var item_values: Array[Dictionary] = []
 	for instance in instances_by_owner.get(owner_id, []):

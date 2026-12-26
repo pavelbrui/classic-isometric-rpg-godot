@@ -1,12 +1,12 @@
-# Classic Isometric RPG — Godot prototype
+# Classic 2D RPG — Godot prototype
 
-A self-contained 2D isometric tactical-RPG prototype using original synthetic game data. P0 and P1 functionality is present; **P2 remains in progress**, not complete. The prototype includes a 24×24 mission, a three-hero party, NPCs and enemies, fixed-tick simulation, abilities, bounded AI, dialogue/quests, inventory, campaign state, versioned saves, touch gestures, and a synthetic-only importer/validator.
+A self-contained 2D tactical-RPG prototype using original synthetic game data and a direct top-down square-cell view. P0 and P1 functionality is present; **P2 remains in progress**, not complete. The prototype includes a 24×24 mission, a three-hero party, NPCs and enemies, fixed-tick simulation, abilities, bounded AI, dialogue/quests, inventory, campaign state, versioned saves, touch gestures, and a synthetic-only importer/validator.
 
 ## Requirements and checks
 
 Godot **4.7.2 stable**, GDScript and the Compatibility renderer are required. Run `godot --path .` to open the project and `./tools/check.sh` for project import, regression checks, localization tests, GUT tests and headless scene smoke.
 
-The latest full check passed **87 regression checks**, **15 localization checks**, and **3 GUT tests with 33 assertions**, followed by a headless scene smoke. A fresh single-threaded Web/PWA debug export ran in desktop Chromium using touch emulation at phone-sized portrait and landscape viewports. The smoke covered EN/RU switching, selecting a hero by tapping the world, moving to an open cell, Save/reload and menu collapse/reopen; it reported zero JavaScript/console errors. This is not a real iPhone/Safari or Android-device test. See [P2 status](docs/P2_STATUS.md).
+The latest full check passed **97 regression checks**, **15 localization checks**, and **3 GUT tests with 66 assertions**, followed by a headless scene smoke. These include a touch routed through the input layer to a selected hero's exact destination and arrival. Previous Web/PWA debugging used desktop Chromium touch emulation at phone-sized portrait and landscape viewports; real iPhone/Safari and Android-device tests remain open. See [P2 status](docs/P2_STATUS.md).
 
 ## Web prototype
 
@@ -22,13 +22,21 @@ Open the served URL in a compatible browser. PWA/service-worker features require
 
 ## Controls
 
-Tap/click a hero to select it, then tap/click an open cell to move. Tap/click a hostile unit to use Spark, or an NPC to speak when adjacent. Drag to pan and pinch or use the mouse wheel to zoom; F and E trigger the Spark and Talk actions. The panel can be collapsed with Menu. HUD and supported game-event text use stable EN/RU catalog keys; broader content localization remains tracked work.
+Tap/click a hero to select it, then tap/click an open square to move; a gold square marks the exact destination. Tap/click a hostile unit to use Spark, or an NPC to speak when adjacent. Select a hero who knows Frost Nova and use its action button to cast it at the nearest enemy in range. Drag to pan and pinch or use the mouse wheel to zoom; F and E trigger the Spark and Talk actions. Menu opens the pause screen. On native local runs with the external references available, the HUD map button selects among seven real map crops; a confirmation warns that switching maps restarts the synthetic test mission. HUD and supported game-event text use stable EN/RU catalog keys; broader content localization remains tracked work.
 
 ## Structure and provenance
 
 `simulation/` contains the independent game state and rules; `content/` contains mission data and its validated loader; `presentation/`, `input/`, `app/`, and `scenes/` implement the view and controls; `persistence/` contains versioned local saves; `localization/` contains the bilingual catalog; `editor/` contains synthetic importer/validators; and `tests/`, `tools/`, and `addons/gut/` contain development checks. GUT's exact version, origin and licenses are recorded in [its provenance](tests/gut/PROVENANCE.md).
 
-No original Allods/Rage of Mages resources or protected dialogue are included. The importer accepts a synthetic `SYN1` fixture, not original game files. See [PROVENANCE.md](PROVENANCE.md), [P1 status](docs/P1_STATUS.md), [P2 status](docs/P2_STATUS.md), [phone architecture](docs/PHONE_ARCHITECTURE.md), and the [P3 phone workflow proposal](docs/P3_PHONE_WORKFLOW_PROPOSAL.md).
+No original Allods/Rage of Mages game files are checked into, copied into, or packaged from this project. The mission's units, dialogue, quests, combat rules, and save state remain synthetic. On native local runs only, `private_local_original_world.gd` can read external 24×24 crops from `Road.alm`, `Nival.alm`, `town.alm`, `beach_t1.alm`, `cross_t1.alm`, `arena_t1.alm`, and `grave_t1.alm`, plus the original directional and walking frames. The existing UI loader reads menu, inventory, and spellbook references from `/workspace/private-allods2-reference/`. The original files remain outside the repository and exports; a missing source folder or a Web build uses the existing synthetic map, project-authored actors, and fallback UI. The owner authorized this private local use only. See [PROVENANCE.md](PROVENANCE.md), [P1 status](docs/P1_STATUS.md), [P2 status](docs/P2_STATUS.md), [phone architecture](docs/PHONE_ARCHITECTURE.md), and the [P3 phone workflow proposal](docs/P3_PHONE_WORKFLOW_PROPOSAL.md).
+
+## Third-party UI art attribution
+
+The HUD window frame, textured buttons and interaction states, divider, health-bar fill, and selected action icons are adapted from **Pixel UI Fantasy Free by heyheythere** — https://heyheythere.itch.io/pixel-ui-fantasy-free — **CC BY 4.0**. The theme is integrated into this game's original HUD layout and the pack's Latin-1-only bitmap font is replaced at runtime with Godot's fallback font for Russian text. Source files and the complete license are retained in `addons/pixel_ui_fantasy/`; source revision: `5847f0960b6aa0141726f8990768392faba556c0`.
+
+## Private local original map, sprites, and UI
+
+`presentation/private_local_original_world.gd` reads externally rendered 24×24 crops from seven community-client maps and 144 directional plus 992 walking frames for the prototype's nine hero/NPC/enemy IDs. During an active move, the view cycles the controlled hero's available source phases; while paused or idle, it returns to a static directional frame. NPC and enemy walk frames have been extracted but are not yet animated. The map crops and frames stay outside the Godot project. `presentation/private_local_original_ui.gd` reads the menu background and inventory/spellbook strips. These game files come from `igroglaz/a2`, which declares no repository license; these map crops are not single-player campaign scenarios, and the prototype's story and gameplay rules remain synthetic. MIT applies only to the external `rageofmages-tools` readers, not to the map or images. Paths, SHA-256 values, and the owner's private-local-only permission scope are recorded in [PROVENANCE.md](PROVENANCE.md). The original binaries stay outside this project, Git, and Web export; Web or missing-file runs use the synthetic/fallback presentation.
 
 ## Scope and remaining checks
 

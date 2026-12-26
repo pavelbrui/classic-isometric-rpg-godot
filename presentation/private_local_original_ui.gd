@@ -1,0 +1,815 @@
+extends Control
+
+signal close_requested
+signal save_requested
+signal load_requested
+signal language_requested
+signal open_page_requested(page: String)
+signal buy_requested(owner_id: String, item_def_id: String)
+signal sell_requested(owner_id: String, instance_id: String)
+signal equip_requested(owner_id: String, instance_id: String)
+signal unequip_requested(owner_id: String, slot: String)
+signal camera_zoom_changed(value: float)
+signal camera_zoom_reset_requested
+
+const ORIGINAL_MENU_PATH := "/workspace/private-allods2-reference/extracted/a2-main/data/graphics/interface/mainmenu/menunew.png"
+const ORIGINAL_INVENTORY_PATH := "/workspace/private-allods2-reference/reference-inventory-frame.png"
+const ORIGINAL_SPELLBOOK_PATH := "/workspace/private-allods2-reference/reference-spellbook.png"
+const ORIGINAL_INTERFACE_DIR := "/workspace/private-allods2-reference/extracted/a2-main/data/graphics/interface/"
+const ORIGINAL_ARMOR_PATH := "/workspace/private-allods2-reference/decoded-tools/reference-ui/hili_armor_private.png"
+const ORIGINAL_DOCK_MIN_SIZE := Vector2(1280.0, 650.0)
+const CAMERA_ZOOM_DEFAULT := 0.82
+
+var ui_theme: Theme
+var original_ui_dock: Control
+var inventory_strip: TextureRect
+var spellbook_strip: TextureRect
+var inventory_summary_label: Label
+var spellbook_summary_label: Label
+var menu_overlay: Control
+var menu_background: TextureRect
+var menu_window: PanelContainer
+var pause_menu_column: VBoxContainer
+var menu_title_label: Label
+var continue_button: Button
+var save_button: Button
+var load_button: Button
+var language_button: Button
+var shop_button: Button
+var equipment_button: Button
+var settings_button: Button
+var original_menu_texture: Texture2D
+var original_inventory_texture: Texture2D
+var original_spellbook_texture: Texture2D
+var original_shop_frame_texture: Texture2D
+var original_shop_inventory_texture: Texture2D
+var original_shop_table_texture: Texture2D
+var original_shop_item_texture: Texture2D
+var original_my_item_texture: Texture2D
+var original_armor_texture: Texture2D
+var original_inventory_slots_texture: Texture2D
+
+var pages: Dictionary = {}
+var page_titles: Dictionary = {}
+var page_back_buttons: Dictionary = {}
+var trade_owner_picker: OptionButton
+var equipment_owner_picker: OptionButton
+var trade_gold_label: Label
+var shop_stock_list: Control
+var shop_bag_list: Control
+var equipment_slot_list: VBoxContainer
+var equipment_item_list: VBoxContainer
+var armor_value_label: Label
+var settings_locale_button: Button
+var settings_zoom_slider: HSlider
+var settings_zoom_label: Label
+var settings_reset_button: Button
+var settings_note_label: Label
+var selected_owner_id: String = "hero_lyra"
+var current_state: Variant
+var current_mission_view: Variant
+var current_gold: int = 0
+var current_zoom: float = CAMERA_ZOOM_DEFAULT
+var current_prices: Dictionary = {}
+var current_viewport_size: Vector2 = Vector2.ZERO
+var is_phone_layout: bool = false
+
+func setup(theme_value: Theme) -> void:
+	ui_theme = theme_value
+	original_menu_texture = _load_private_texture(ORIGINAL_MENU_PATH)
+	original_inventory_texture = _load_private_texture(ORIGINAL_INVENTORY_PATH)
+	original_spellbook_texture = _load_private_texture(ORIGINAL_SPELLBOOK_PATH)
+	original_shop_frame_texture = _load_private_texture(ORIGINAL_INTERFACE_DIR + "shopframe.bmp", true)
+	original_shop_inventory_texture = _load_private_texture(ORIGINAL_INTERFACE_DIR + "shopinv.bmp")
+	original_shop_table_texture = _load_private_texture(ORIGINAL_INTERFACE_DIR + "shoptable.bmp")
+	original_shop_item_texture = _load_private_texture(ORIGINAL_INTERFACE_DIR + "shopitem.bmp", true)
+	original_my_item_texture = _load_private_texture(ORIGINAL_INTERFACE_DIR + "myitem.bmp", true)
+	original_armor_texture = _load_private_texture(ORIGINAL_ARMOR_PATH)
+	original_inventory_slots_texture = _load_private_texture(ORIGINAL_INTERFACE_DIR + "invframe.bmp")
+	_build_reference_dock()
+	_build_pause_menu()
+
+func _build_reference_dock() -> void:
+	original_ui_dock = Control.new()
+	original_ui_dock.name = "OriginalReferenceDock"
+	original_ui_dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	original_ui_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(original_ui_dock)
+
+	inventory_strip = _make_texture_rect(original_inventory_texture, "InventoryStrip")
+	original_ui_dock.add_child(inventory_strip)
+	spellbook_strip = _make_texture_rect(original_spellbook_texture, "SpellbookStrip")
+	original_ui_dock.add_child(spellbook_strip)
+
+	inventory_summary_label = _make_reference_label("InventorySummary")
+	original_ui_dock.add_child(inventory_summary_label)
+	spellbook_summary_label = _make_reference_label("SpellbookSummary")
+	original_ui_dock.add_child(spellbook_summary_label)
+
+func _make_reference_label(node_name: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.add_theme_color_override("font_color", Color8(241, 214, 152))
+	label.add_theme_color_override("font_shadow_color", Color8(25, 19, 13, 240))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	label.add_theme_font_size_override("font_size", 13)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+func _build_pause_menu() -> void:
+	menu_overlay = Control.new()
+	menu_overlay.name = "OriginalPauseMenu"
+	menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu_overlay.visible = false
+	add_child(menu_overlay)
+
+	var scrim := ColorRect.new()
+	scrim.name = "MenuScrim"
+	scrim.color = Color(0.025, 0.024, 0.021, 0.82)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu_overlay.add_child(scrim)
+
+	menu_background = _make_texture_rect(original_menu_texture, "OriginalMainMenuArtwork")
+	menu_background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	menu_overlay.add_child(menu_background)
+
+	menu_window = PanelContainer.new()
+	menu_window.name = "PauseMenuPanel"
+	menu_window.custom_minimum_size = Vector2(310, 438)
+	menu_window.theme = ui_theme
+	menu_window.theme_type_variation = &"WindowPanel"
+	menu_window.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	menu_overlay.add_child(menu_window)
+
+	var column := VBoxContainer.new()
+	pause_menu_column = column
+	column.add_theme_constant_override("separation", 5)
+	menu_window.add_child(column)
+	menu_title_label = Label.new()
+	menu_title_label.theme_type_variation = &"Title"
+	menu_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title_label.add_theme_font_size_override("font_size", 24)
+	menu_title_label.add_theme_color_override("font_color", Color8(69, 46, 25))
+	column.add_child(menu_title_label)
+
+	continue_button = _make_menu_button("MenuContinue")
+	continue_button.pressed.connect(func(): close_requested.emit())
+	column.add_child(continue_button)
+	shop_button = _make_menu_button("MenuShop")
+	shop_button.pressed.connect(func(): open_page_requested.emit("trade"))
+	column.add_child(shop_button)
+	equipment_button = _make_menu_button("MenuEquipment")
+	equipment_button.pressed.connect(func(): open_page_requested.emit("equipment"))
+	column.add_child(equipment_button)
+	settings_button = _make_menu_button("MenuSettings")
+	settings_button.pressed.connect(func(): open_page_requested.emit("settings"))
+	column.add_child(settings_button)
+	save_button = _make_menu_button("MenuSave")
+	save_button.pressed.connect(func(): save_requested.emit())
+	column.add_child(save_button)
+	load_button = _make_menu_button("MenuLoad")
+	load_button.pressed.connect(func(): load_requested.emit())
+	column.add_child(load_button)
+	language_button = _make_menu_button("MenuLanguage")
+	language_button.pressed.connect(func(): language_requested.emit())
+	column.add_child(language_button)
+
+	_build_trade_page()
+	_build_equipment_page()
+	_build_settings_page()
+
+func _build_trade_page() -> void:
+	var page_column := _make_page("trade", "ui.shop", Vector2(800, 570))
+	trade_owner_picker = OptionButton.new()
+	trade_owner_picker.custom_minimum_size = Vector2(190, 42)
+	trade_owner_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trade_owner_picker.item_selected.connect(_on_trade_owner_selected)
+	page_column.add_child(trade_owner_picker)
+	trade_gold_label = _make_body_label("TradeGold")
+	page_column.add_child(trade_gold_label)
+	var body := VBoxContainer.new()
+	body.name = "TradeBody"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	page_column.add_child(body)
+
+	var reference_row := HBoxContainer.new()
+	reference_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(reference_row)
+	var shop_frame := _make_texture_rect(original_shop_frame_texture, "OriginalShopFrame")
+	shop_frame.custom_minimum_size = Vector2(144, 138)
+	shop_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	shop_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	reference_row.add_child(shop_frame)
+	var shop_inventory := _make_texture_rect(original_shop_inventory_texture, "OriginalShopInventory")
+	shop_inventory.custom_minimum_size = Vector2(76, 138)
+	shop_inventory.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	shop_inventory.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	reference_row.add_child(shop_inventory)
+	var reference_note := _make_body_label("OriginalShopReferenceNote")
+	reference_note.text = tr("ui.shop")
+	reference_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reference_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reference_row.add_child(reference_note)
+
+	var stock_title := _make_section_title("ShopStockTitle")
+	stock_title.text = tr("ui.shop")
+	body.add_child(stock_title)
+	var table_art := _make_texture_rect(original_shop_table_texture, "OriginalShopTable")
+	table_art.custom_minimum_size = Vector2(0, 44)
+	table_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	body.add_child(table_art)
+	shop_stock_list = Control.new()
+	shop_stock_list.name = "ShopStockList"
+	shop_stock_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body.add_child(shop_stock_list)
+
+	var bag_title := _make_section_title("ShopBagTitle")
+	bag_title.text = tr("ui.inventory.title")
+	body.add_child(bag_title)
+	shop_bag_list = Control.new()
+	shop_bag_list.name = "ShopBagList"
+	shop_bag_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body.add_child(shop_bag_list)
+
+func _build_equipment_page() -> void:
+	var page_column := _make_page("equipment", "ui.equipment", Vector2(700, 560))
+	equipment_owner_picker = OptionButton.new()
+	equipment_owner_picker.custom_minimum_size = Vector2(190, 42)
+	equipment_owner_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment_owner_picker.item_selected.connect(_on_equipment_owner_selected)
+	page_column.add_child(equipment_owner_picker)
+	var armor_header := HBoxContainer.new()
+	armor_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	page_column.add_child(armor_header)
+	var armor_icon := _make_texture_rect(original_armor_texture, "OriginalArmorCategory")
+	armor_icon.custom_minimum_size = Vector2(42, 54)
+	armor_header.add_child(armor_icon)
+	armor_value_label = _make_body_label("TotalArmor")
+	armor_value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	armor_header.add_child(armor_value_label)
+	var slots_title := _make_section_title("EquipmentSlotsTitle")
+	slots_title.text = tr("ui.equipment")
+	page_column.add_child(slots_title)
+	var slots_scroll := ScrollContainer.new()
+	slots_scroll.custom_minimum_size.y = 132
+	slots_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page_column.add_child(slots_scroll)
+	equipment_slot_list = VBoxContainer.new()
+	equipment_slot_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment_slot_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	slots_scroll.add_child(equipment_slot_list)
+	var items_title := _make_section_title("EquipmentItemsTitle")
+	items_title.text = tr("ui.inventory.title")
+	page_column.add_child(items_title)
+	var item_scroll := ScrollContainer.new()
+	item_scroll.custom_minimum_size.y = 120
+	item_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	item_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page_column.add_child(item_scroll)
+	equipment_item_list = VBoxContainer.new()
+	equipment_item_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment_item_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	equipment_item_list.add_theme_constant_override("separation", 4)
+	item_scroll.add_child(equipment_item_list)
+	var inventory_art := _make_texture_rect(original_inventory_slots_texture, "OriginalEquipmentSlots")
+	inventory_art.custom_minimum_size = Vector2(240, 45)
+	inventory_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	inventory_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page_column.add_child(inventory_art)
+
+func _build_settings_page() -> void:
+	var page_column := _make_page("settings", "ui.settings", Vector2(520, 390))
+	settings_note_label = _make_body_label("SettingsNote")
+	settings_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page_column.add_child(settings_note_label)
+	settings_locale_button = _make_menu_button("SettingsLanguage")
+	settings_locale_button.pressed.connect(func(): language_requested.emit())
+	page_column.add_child(settings_locale_button)
+	settings_zoom_label = _make_body_label("SettingsZoomLabel")
+	page_column.add_child(settings_zoom_label)
+	settings_zoom_slider = HSlider.new()
+	settings_zoom_slider.name = "CameraZoomSlider"
+	settings_zoom_slider.min_value = 0.42
+	settings_zoom_slider.max_value = 1.15
+	settings_zoom_slider.step = 0.01
+	settings_zoom_slider.custom_minimum_size.y = 48
+	settings_zoom_slider.value_changed.connect(_on_settings_zoom_changed)
+	page_column.add_child(settings_zoom_slider)
+	settings_reset_button = _make_menu_button("ResetCameraZoom")
+	settings_reset_button.pressed.connect(func(): camera_zoom_reset_requested.emit())
+	page_column.add_child(settings_reset_button)
+
+func _make_page(page_name: String, title_key: String, minimum_size: Vector2) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.name = page_name.capitalize() + "Window"
+	panel.custom_minimum_size = minimum_size
+	panel.theme = ui_theme
+	panel.theme_type_variation = &"WindowPanel"
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	panel.visible = false
+	menu_overlay.add_child(panel)
+	pages[page_name] = panel
+	var page_scroll := ScrollContainer.new()
+	page_scroll.name = page_name.capitalize() + "PageScroll"
+	page_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	panel.add_child(page_scroll)
+	var column := VBoxContainer.new()
+	column.name = page_name.capitalize() + "PageContent"
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 7)
+	page_scroll.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.name = page_name.capitalize() + "Title"
+	title.theme_type_variation = &"Title"
+	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_color_override("font_color", Color8(69, 46, 25))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	page_titles[page_name] = title
+	var back := _make_menu_button(page_name.capitalize() + "Back")
+	back.custom_minimum_size = Vector2(104, 42)
+	back.text = tr("ui.back")
+	back.pressed.connect(func(): show_page("menu"))
+	header.add_child(back)
+	page_back_buttons[page_name] = back
+	return column
+
+func _make_menu_button(node_name: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.custom_minimum_size = Vector2(0, 44)
+	button.add_theme_font_size_override("font_size", 18)
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	button.add_theme_color_override("font_color", Color8(56, 38, 23))
+	button.add_theme_color_override("font_hover_color", Color8(42, 28, 17))
+	button.add_theme_color_override("font_pressed_color", Color8(56, 38, 23))
+	return button
+
+func _make_body_label(node_name: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.add_theme_color_override("font_color", Color8(63, 43, 25))
+	label.add_theme_font_size_override("font_size", 16)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _make_section_title(node_name: String) -> Label:
+	var label := _make_body_label(node_name)
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", Color8(87, 56, 28))
+	return label
+
+func _make_texture_rect(texture: Texture2D, node_name: String) -> TextureRect:
+	var result := TextureRect.new()
+	result.name = node_name
+	result.texture = texture
+	result.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	result.stretch_mode = TextureRect.STRETCH_SCALE
+	result.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.visible = texture != null
+	return result
+
+func _load_private_texture(path: String, mask_black: bool = false) -> Texture2D:
+	if OS.has_feature("web") or not FileAccess.file_exists(path):
+		return null
+	var image := Image.new()
+	if image.load(path) != OK:
+		return null
+	if mask_black:
+		for y in range(image.get_height()):
+			for x in range(image.get_width()):
+				var pixel := image.get_pixel(x, y)
+				if pixel.r < 0.025 and pixel.g < 0.025 and pixel.b < 0.025:
+					pixel.a = 0.0
+					image.set_pixel(x, y, pixel)
+	var texture := ImageTexture.create_from_image(image)
+	return texture
+
+func show_page(page_name: String) -> void:
+	if menu_overlay == null:
+		return
+	for key in pages.keys():
+		pages[key].visible = str(key) == page_name
+	menu_window.visible = page_name == "menu"
+	if pages.has(page_name):
+		call_deferred("_fit_open_page", page_name)
+
+func _fit_open_page(page_name: String) -> void:
+	if not pages.has(page_name):
+		return
+	await get_tree().process_frame
+	var page: Control = pages[page_name]
+	page.size = _desired_page_size(page_name)
+	page.custom_minimum_size = page.size
+	await get_tree().process_frame
+	page.position = (current_viewport_size - page.size) * 0.5
+
+func set_menu_open(open: bool) -> void:
+	if menu_overlay != null:
+		if open:
+			show_page("menu")
+		menu_overlay.visible = open
+
+func is_menu_open() -> bool:
+	return menu_overlay != null and menu_overlay.visible
+
+func layout(viewport_size: Vector2, is_phone: bool) -> void:
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	current_viewport_size = viewport_size
+	var layout_mode_changed := is_phone_layout != is_phone
+	is_phone_layout = is_phone
+	var compact_phone_landscape := is_phone and viewport_size.x > viewport_size.y
+	if original_ui_dock != null:
+		original_ui_dock.visible = not is_phone and viewport_size.x >= ORIGINAL_DOCK_MIN_SIZE.x and viewport_size.y >= ORIGINAL_DOCK_MIN_SIZE.y
+		var inventory_position := Vector2(450.0, viewport_size.y - 78.0)
+		inventory_strip.position = inventory_position
+		inventory_strip.size = Vector2(320.0, 60.0)
+		inventory_summary_label.position = Vector2(inventory_position.x, inventory_position.y - 23.0)
+		inventory_summary_label.size = Vector2(320.0, 20.0)
+		var spellbook_position := Vector2(viewport_size.x - 498.0, viewport_size.y - 103.0)
+		spellbook_strip.position = spellbook_position
+		spellbook_strip.size = Vector2(480.0, 85.0)
+		spellbook_summary_label.position = Vector2(spellbook_position.x, spellbook_position.y - 23.0)
+		spellbook_summary_label.size = Vector2(480.0, 20.0)
+	if pause_menu_column != null:
+		pause_menu_column.add_theme_constant_override("separation", 2 if compact_phone_landscape else 4 if is_phone else 5)
+		menu_title_label.add_theme_font_size_override("font_size", 18 if compact_phone_landscape else 20 if is_phone else 24)
+		var menu_button_height := 32.0 if compact_phone_landscape else 38.0 if is_phone else 44.0
+		var menu_button_font := 16 if compact_phone_landscape else 17 if is_phone else 18
+		for button in [continue_button, shop_button, equipment_button, settings_button, save_button, load_button, language_button]:
+			button.custom_minimum_size.y = menu_button_height
+			button.add_theme_font_size_override("font_size", menu_button_font)
+	if menu_overlay == null:
+		return
+	var fit_scale := minf((viewport_size.x - 32.0) / 640.0, (viewport_size.y - 32.0) / 480.0)
+	fit_scale = clampf(fit_scale, 0.35, 1.5)
+	menu_background.visible = original_menu_texture != null and not is_phone
+	if not is_phone:
+		var art_size := Vector2(640.0, 480.0) * fit_scale
+		menu_background.position = (viewport_size - art_size) * 0.5
+		menu_background.size = art_size
+		menu_window.scale = Vector2.ONE * fit_scale
+		menu_window.custom_minimum_size = Vector2(310, 438)
+		menu_window.size = menu_window.custom_minimum_size
+		menu_window.position = menu_background.position + Vector2(art_size.x * 0.58, art_size.y * 0.13)
+	else:
+		menu_window.scale = Vector2.ONE
+		menu_window.custom_minimum_size = Vector2(minf(310.0, viewport_size.x - 24.0), minf(438.0, viewport_size.y - 24.0))
+		menu_window.size = menu_window.custom_minimum_size
+		menu_window.position = (viewport_size - menu_window.size) * 0.5
+	for page_name_value in pages.keys():
+		var page_name := str(page_name_value)
+		var page: Control = pages[page_name]
+		var page_size := _desired_page_size(page_name)
+		page.custom_minimum_size = page_size
+		page.size = page_size
+		page.position = (viewport_size - page_size) * 0.5
+		var page_scroll := page.get_child(0) as ScrollContainer
+		if page_scroll != null:
+			page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if is_phone else ScrollContainer.SCROLL_MODE_DISABLED
+		if page.visible:
+			call_deferred("_fit_open_page", page_name)
+	if trade_owner_picker != null:
+		trade_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
+	if equipment_owner_picker != null:
+		equipment_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
+	if is_phone:
+		for page_name in page_back_buttons.keys():
+			page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
+			page_titles[page_name].add_theme_font_size_override("font_size", 19)
+		for label in [trade_gold_label, armor_value_label, settings_note_label, settings_zoom_label]:
+			if label != null:
+				label.add_theme_font_size_override("font_size", 15)
+		if settings_locale_button != null:
+			settings_locale_button.add_theme_font_size_override("font_size", 16)
+		if settings_reset_button != null:
+			settings_reset_button.add_theme_font_size_override("font_size", 16)
+		if settings_zoom_slider != null:
+			settings_zoom_slider.custom_minimum_size.y = 42
+	else:
+		for page_name in page_back_buttons.keys():
+			page_back_buttons[page_name].custom_minimum_size = Vector2(104, 42)
+			page_titles[page_name].add_theme_font_size_override("font_size", 23)
+		if settings_zoom_slider != null:
+			settings_zoom_slider.custom_minimum_size.y = 48
+	if layout_mode_changed and current_state != null:
+		_refresh_trade_and_equipment_lists()
+
+func _desired_page_size(page_name: String) -> Vector2:
+	var base_size := Vector2(760, 540)
+	match page_name:
+		"trade": base_size = Vector2(800, 570)
+		"equipment": base_size = Vector2(700, 560)
+		"settings": base_size = Vector2(520, 390)
+	if is_phone_layout:
+		base_size.x = minf(maxf(280.0, current_viewport_size.x - 24.0), base_size.x)
+		base_size.y = maxf(320.0, current_viewport_size.y - 24.0)
+	return base_size
+
+func _fill_owner_picker(picker: OptionButton, state: Variant, mission_view: Variant) -> void:
+	if picker == null or state == null:
+		return
+	picker.clear()
+	var selected_index := 0
+	for owner_id_value in state.party_ids:
+		var owner_id := str(owner_id_value)
+		var owner = state.units_by_id.get(owner_id)
+		var owner_name: String = mission_view.localized_unit_name(owner) if mission_view != null else owner_id
+		var index := picker.item_count
+		picker.add_item(owner_name)
+		picker.set_item_metadata(index, owner_id)
+		if owner_id == selected_owner_id:
+			selected_index = index
+	if picker.item_count > 0:
+		picker.select(selected_index)
+		selected_owner_id = str(picker.get_item_metadata(selected_index))
+
+func _on_trade_owner_selected(index: int) -> void:
+	if trade_owner_picker != null and index >= 0 and index < trade_owner_picker.item_count:
+		selected_owner_id = str(trade_owner_picker.get_item_metadata(index))
+		_refresh_trade_and_equipment_lists()
+
+func _on_equipment_owner_selected(index: int) -> void:
+	if equipment_owner_picker != null and index >= 0 and index < equipment_owner_picker.item_count:
+		selected_owner_id = str(equipment_owner_picker.get_item_metadata(index))
+		_refresh_trade_and_equipment_lists()
+
+func _refresh_trade_and_equipment_lists() -> void:
+	if current_state == null:
+		return
+	_refresh_trade_lists()
+	_refresh_equipment_lists()
+
+func refresh_gameplay_windows(state: Variant, mission_view: Variant, gold: int, camera_zoom: float) -> void:
+	current_state = state
+	current_mission_view = mission_view
+	current_gold = gold
+	current_zoom = camera_zoom
+	current_prices.clear()
+	if state != null:
+		for stock_value in state.shop_stock:
+			var stock_record: Dictionary = stock_value
+			current_prices[str(stock_record.get("item_def_id", ""))] = stock_record
+		_fill_owner_picker(trade_owner_picker, state, mission_view)
+		_fill_owner_picker(equipment_owner_picker, state, mission_view)
+		_refresh_trade_and_equipment_lists()
+	if trade_gold_label != null:
+		trade_gold_label.text = tr("ui.gold") % current_gold
+	if settings_zoom_slider != null:
+		settings_zoom_slider.set_value_no_signal(current_zoom)
+	_update_settings_labels()
+
+func _refresh_trade_lists() -> void:
+	if current_state == null or shop_stock_list == null:
+		return
+	_clear_children(shop_stock_list)
+	shop_stock_list.custom_minimum_size.y = 0
+	var stock_ids: Array = current_prices.keys()
+	stock_ids.sort()
+	var stock_row_index := 0
+	for item_id_value in stock_ids:
+		var item_id := str(item_id_value)
+		var definition = current_state.item_defs_by_id.get(item_id)
+		if definition == null:
+			continue
+		var stock: Dictionary = current_prices[item_id]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3 if is_phone_layout else 4)
+		row.custom_minimum_size.y = 52
+		row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var icon := _make_texture_rect(original_shop_item_texture, "ShopItemSlot")
+		icon.custom_minimum_size = Vector2(36, 36) if is_phone_layout else Vector2(44, 44)
+		row.add_child(icon)
+		var name_label := _make_body_label("ShopItemName")
+		name_label.text = tr(str(definition.name_key))
+		name_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var price_label := _make_body_label("ShopItemPrice")
+		price_label.text = tr("ui.item_price") % int(stock.buy_price)
+		price_label.custom_minimum_size.x = 112 if is_phone_layout else 175
+		price_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(price_label)
+		var buy_button := _make_menu_button("Buy_" + item_id)
+		buy_button.text = tr("ui.buy")
+		buy_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(92, 44)
+		buy_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+		buy_button.disabled = current_gold < int(stock.buy_price)
+		buy_button.pressed.connect(func(): buy_requested.emit(selected_owner_id, item_id))
+		row.add_child(buy_button)
+		_add_fixed_list_row(shop_stock_list, row, stock_row_index, 52)
+		stock_row_index += 1
+
+	_clear_children(shop_bag_list)
+	shop_bag_list.custom_minimum_size.y = 0
+	var snapshot: Dictionary = current_state.inventory.snapshot(selected_owner_id)
+	var items: Array = snapshot.get("items", []).duplicate(true)
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.get("id", "")) < str(b.get("id", "")))
+	var bag_row_index := 0
+	for item_value in items:
+		var item_record: Dictionary = item_value
+		var item_id := str(item_record.get("item_def_id", ""))
+		var definition = current_state.item_defs_by_id.get(item_id)
+		var stock: Dictionary = current_prices.get(item_id, {})
+		if definition == null or int(stock.get("sell_price", 0)) <= 0:
+			continue
+		var instance_id := str(item_record.get("id", ""))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3 if is_phone_layout else 4)
+		row.custom_minimum_size.y = 52
+		row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var icon := _make_texture_rect(original_my_item_texture, "OwnedItemSlot")
+		icon.custom_minimum_size = Vector2(36, 36) if is_phone_layout else Vector2(44, 44)
+		row.add_child(icon)
+		var name_label := _make_body_label("OwnedItemName")
+		name_label.text = "%s ×%d" % [tr(str(definition.name_key)), int(item_record.get("quantity", 1))]
+		name_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var price_label := _make_body_label("SellPrice")
+		price_label.text = tr("ui.item_sell_price") % int(stock.sell_price)
+		price_label.custom_minimum_size.x = 112 if is_phone_layout else 175
+		price_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(price_label)
+		var sell_button := _make_menu_button("Sell_" + instance_id)
+		sell_button.text = tr("ui.sell")
+		sell_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(92, 44)
+		sell_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+		sell_button.pressed.connect(func(): sell_requested.emit(selected_owner_id, instance_id))
+		row.add_child(sell_button)
+		_add_fixed_list_row(shop_bag_list, row, bag_row_index, 52)
+		bag_row_index += 1
+	if shop_bag_list.get_child_count() == 0:
+		var empty := _make_body_label("NoSellItems")
+		empty.text = tr("ui.inventory.empty")
+		_add_fixed_list_row(shop_bag_list, empty, 0, 28)
+
+func _add_fixed_list_row(list: Control, row: Control, row_index: int, row_height: int) -> void:
+	const ROW_GAP := 4.0
+	var row_top := row_index * (row_height + ROW_GAP)
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	row.offset_top = row_top
+	row.offset_bottom = row_top + row_height
+	list.add_child(row)
+	list.custom_minimum_size.y = row_top + row_height
+
+func _refresh_equipment_lists() -> void:
+	if current_state == null or equipment_slot_list == null:
+		return
+	_clear_children(equipment_slot_list)
+	var snapshot: Dictionary = current_state.inventory.snapshot(selected_owner_id)
+	var items_by_id: Dictionary = {}
+	for item_value in snapshot.get("items", []):
+		items_by_id[str(item_value.get("id", ""))] = item_value
+	var equipped: Dictionary = snapshot.get("equipped", {})
+	var slots := ["armor", "weapon", "charm"]
+	for slot in slots:
+		var instance_id := str(equipped.get(slot, ""))
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 3 if is_phone_layout else 4)
+		line.custom_minimum_size.y = 44
+		line.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var line_label := _make_body_label("Slot_" + slot)
+		line_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		line_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if instance_id.is_empty() or not items_by_id.has(instance_id):
+			line_label.text = "%s: —" % _slot_label(slot)
+		else:
+			var item_record: Dictionary = items_by_id[instance_id]
+			var definition = current_state.item_defs_by_id.get(str(item_record.get("item_def_id", "")))
+			var bonus := int(definition.armor_bonus) if definition != null else 0
+			var item_name := tr(str(definition.name_key)) if definition != null else instance_id
+			line_label.text = "%s: %s%s" % [_slot_label(slot), item_name, " (+%d)" % bonus if bonus > 0 else ""]
+		line.add_child(line_label)
+		if not instance_id.is_empty():
+			var remove_button := _make_menu_button("Unequip_" + slot)
+			remove_button.text = tr("ui.unequip")
+			remove_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(108, 42)
+			remove_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+			remove_button.pressed.connect(func(): unequip_requested.emit(selected_owner_id, slot))
+			line.add_child(remove_button)
+		equipment_slot_list.add_child(line)
+	armor_value_label.text = tr("ui.armor") % current_state.armor_bonus_for(selected_owner_id)
+
+	_clear_children(equipment_item_list)
+	var items: Array = snapshot.get("items", []).duplicate(true)
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.get("id", "")) < str(b.get("id", "")))
+	var equipped_instance_ids: Dictionary = {}
+	for equipped_instance_id_value in equipped.values():
+		var equipped_instance_id := str(equipped_instance_id_value)
+		if not equipped_instance_id.is_empty():
+			equipped_instance_ids[equipped_instance_id] = true
+	for item_value in items:
+		var item_record: Dictionary = item_value
+		var definition = current_state.item_defs_by_id.get(str(item_record.get("item_def_id", "")))
+		if definition == null:
+			continue
+		var instance_id := str(item_record.get("id", ""))
+		if equipped_instance_ids.has(instance_id):
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3 if is_phone_layout else 4)
+		row.custom_minimum_size.y = 50
+		row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var icon := _make_texture_rect(original_inventory_texture, "InventoryItemFrame")
+		icon.custom_minimum_size = Vector2(42, 34) if is_phone_layout else Vector2(64, 36)
+		row.add_child(icon)
+		var item_label := _make_body_label("InventoryItemName")
+		item_label.text = "%s ×%d" % [tr(str(definition.name_key)), int(item_record.get("quantity", 1))]
+		item_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(item_label)
+		if not str(definition.equip_slot).is_empty():
+			var equip_button := _make_menu_button("Equip_" + instance_id)
+			equip_button.text = tr("ui.equip")
+			equip_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(108, 42)
+			equip_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+			equip_button.pressed.connect(func(): equip_requested.emit(selected_owner_id, instance_id))
+			row.add_child(equip_button)
+		equipment_item_list.add_child(row)
+	if equipment_item_list.get_child_count() == 0:
+		var empty := _make_body_label("EquipmentEmpty")
+		empty.text = tr("ui.inventory.empty")
+		equipment_item_list.add_child(empty)
+
+func _slot_label(slot: String) -> String:
+	match slot:
+		"armor": return tr("ui.armor_slot")
+		"weapon": return tr("ui.weapon_slot")
+		"charm": return tr("ui.charm_slot")
+	return slot.capitalize()
+
+func _clear_children(container: Node) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+func _on_settings_zoom_changed(value: float) -> void:
+	current_zoom = value
+	_update_settings_labels()
+	camera_zoom_changed.emit(value)
+
+func _update_settings_labels() -> void:
+	if settings_locale_button != null:
+		var locale := TranslationServer.get_locale().substr(0, 2)
+		settings_locale_button.text = "%s: %s" % [tr("ui.language"), "EN/RU" if locale == "en" else "RU/EN"]
+	if settings_zoom_label != null:
+		settings_zoom_label.text = tr("ui.camera_zoom") % current_zoom
+	if settings_note_label != null:
+		settings_note_label.text = tr("ui.local_settings_note")
+	if settings_reset_button != null:
+		settings_reset_button.text = tr("ui.camera_zoom_reset")
+
+func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
+	if menu_title_label != null:
+		menu_title_label.text = tr("ui.menu")
+		continue_button.text = tr("ui.menu_continue")
+		shop_button.text = tr("ui.shop")
+		equipment_button.text = tr("ui.equipment")
+		settings_button.text = tr("ui.settings")
+		save_button.text = tr("ui.save")
+		load_button.text = tr("ui.load")
+		var locale := TranslationServer.get_locale().substr(0, 2)
+		language_button.text = tr("ui.language") + ": " + ("EN/RU" if locale == "en" else "RU/EN")
+	for page_name in page_titles.keys():
+		page_titles[page_name].text = tr(str({"trade": "ui.shop", "equipment": "ui.equipment", "settings": "ui.settings"}[page_name]))
+	for back in page_back_buttons.values():
+		back.text = tr("ui.back")
+	_update_settings_labels()
+	if state == null:
+		return
+	if inventory_summary_label != null:
+		var item_summaries: Array[String] = []
+		for owner_id in state.party_ids:
+			var owner = state.units_by_id.get(str(owner_id))
+			var snapshot: Dictionary = state.inventory.snapshot(str(owner_id))
+			for item_value in snapshot.get("items", []):
+				var item_record: Dictionary = item_value
+				var definition = state.item_defs_by_id.get(str(item_record.get("item_def_id", "")))
+				if definition == null:
+					continue
+				var owner_name: String = mission_view.localized_unit_name(owner) if mission_view != null else str(owner_id)
+				item_summaries.append("%s: %s ×%d" % [owner_name, tr(str(definition.name_key)), int(item_record.get("quantity", 1))])
+		var contents := ", ".join(item_summaries) if not item_summaries.is_empty() else tr("ui.inventory.empty")
+		inventory_summary_label.text = tr("ui.inventory.contents") % [contents]
+	if spellbook_summary_label != null:
+		var spark = state.abilities_by_id.get("spark")
+		var frost = state.abilities_by_id.get("frost_nova")
+		var spark_cost := int(spark.resource_cost) if spark != null else 0
+		var frost_cost := int(frost.resource_cost) if frost != null else 0
+		spellbook_summary_label.text = tr("ui.spellbook.contents") % [tr("ability.spark.name"), spark_cost, tr("ability.frost_nova.name"), frost_cost]
+	refresh_gameplay_windows(state, mission_view, current_gold, current_zoom)

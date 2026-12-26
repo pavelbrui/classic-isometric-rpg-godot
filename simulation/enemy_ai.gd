@@ -47,10 +47,11 @@ func _attack(enemy: Variant, target: Variant, mission_state: Variant, tick: int)
 	var cooldown_key := "basic_attack"
 	if int(enemy.cooldowns_by_ability.get(cooldown_key, 0)) > 0:
 		return {"type": "ai_action", "action": "wait", "actor_id": enemy.id, "target_id": target.id, "tick": tick}
-	var damage := mini(maxi(enemy.damage, 1), target.hp)
+	var armor_bonus: int = mission_state.armor_bonus_for(target.id) if target.kind == "hero" else 0
+	var damage := mini(maxi(enemy.damage - armor_bonus, 1), target.hp)
 	target.hp = maxi(0, target.hp - damage)
 	enemy.cooldowns_by_ability[cooldown_key] = 20
-	var event := {"type": "ai_action", "action": "attack", "actor_id": enemy.id, "target_id": target.id, "damage": damage, "tick": tick}
+	var event := {"type": "ai_action", "action": "attack", "actor_id": enemy.id, "target_id": target.id, "damage": damage, "armor_bonus": armor_bonus, "tick": tick}
 	if not target.is_alive():
 		mission_state.grid.remove_unit(target.id, target.cell)
 		event["target_defeated"] = true

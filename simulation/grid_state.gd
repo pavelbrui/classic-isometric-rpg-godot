@@ -85,7 +85,7 @@ func find_path(start_cell: Vector2i, goal_cell: Vector2i, moving_unit_id: String
 
 	var pathfinder := AStarGrid2D.new()
 	pathfinder.region = Rect2i(Vector2i.ZERO, Vector2i(width, height))
-	pathfinder.cell_shape = AStarGrid2D.CELL_SHAPE_ISOMETRIC_RIGHT
+	pathfinder.cell_shape = AStarGrid2D.CELL_SHAPE_SQUARE
 	pathfinder.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ALWAYS
 	pathfinder.update()
 

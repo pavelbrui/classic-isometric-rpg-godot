@@ -36,6 +36,11 @@ ui.menu,Menu,Меню
 ui.start,Start,Начать
 ui.pause,Pause,Пауза
 ui.resume,Resume,Продолжить
+ui.menu_continue,Continue game,Продолжить игру
+ui.language,Language,Язык
+ui.inventory.contents,Pack: %s,Сумка: %s
+ui.inventory.empty,Empty,Пусто
+ui.spellbook.contents,Spells: %s · %d · %s · %d,Заклинания: %s · %d · %s · %d
 ui.talk,Talk,Говорить
 ui.load,Load,Загрузить
 ui.focus_hero,Hero,Герой
@@ -53,8 +58,8 @@ ui.ready,Ready.,Готово.
 ui.save_failed,Save failed: %s,Не удалось сохранить: %s
 ui.load_failed,Load failed: %s,Не удалось загрузить: %s
 ui.select_hero_first,Select a hero first.,Сначала выберите героя.
-ui.select_hero_before_ability,Select a hero before using Spark.,Выберите героя перед применением «Искры».
-ui.no_hostile_in_range,No hostile target is in Spark range. Move closer.,Нет противников в радиусе «Искры». Подойдите ближе.
+ui.select_hero_before_ability,Select a hero before casting.,Выберите героя перед применением заклинания.
+ui.no_hostile_in_range,No hostile target is in range. Move closer.,Нет противников в радиусе. Подойдите ближе.
 ui.select_hero_before_interaction,Select a hero before interacting.,Выберите героя для взаимодействия.
 ui.move_next_to_npc,Move next to an NPC and tap Talk.,Подойдите к персонажу и нажмите «Говорить».
 ui.select_hero_before_speaking,Select a hero before speaking.,Выберите героя для разговора.
@@ -84,3 +89,34 @@ event.enemy_defeated,%s defeats %s.,%s побеждает персонажа %s.
 event.mission_defeat,The party has been defeated.,Группа потерпела поражение.
 event.mission_victory,Mission complete.,Миссия завершена.
 event.quest_progress_updated,Quest progress updated.,Прогресс задания обновлён.
+ui.map_switch,Map: %s ↻,Карта: %s ↻
+ui.map_switch_reset,Map %s loaded. The synthetic test mission restarted from its starting state.,Карта %s загружена. Тестовая миссия началась заново.
+ui.map_switch_action,Change map,Сменить карту
+ui.map_switch_confirm,Switch to %s? The synthetic test mission will restart from its starting state.,Перейти на карту %s? Тестовая миссия начнётся заново.
+item.copper_blade.name,Copper Blade,Медный клинок
+item.iron_armor.name,Iron Armor,Железная броня
+ui.armor,Armor: %d,Броня: %d
+ui.back,Back,Назад
+ui.buy,Buy,Купить
+ui.camera_zoom,Camera zoom: %.2f,Масштаб камеры: %.2f
+ui.camera_zoom_reset,Reset zoom,Сбросить масштаб
+ui.equip,Equip,Надеть
+ui.equip_complete,Equipped %s.,Надето: %s.
+ui.equipment,Equipment,Экипировка
+ui.gold,Gold: %d,Золото: %d
+ui.item_price,Buy for %d gold,Купить за %d золота
+ui.item_sell_price,Sell for %d gold,Продать за %d золота
+ui.local_settings_note,Language and camera zoom are saved on this device.,Язык и масштаб камеры сохраняются на этом устройстве.
+ui.not_enough_gold,Not enough gold.,Недостаточно золота.
+ui.purchase_complete,Bought %s for %d gold.,Куплено: %s за %d золота.
+ui.sale_complete,Sold %s for %d gold.,Продано: %s за %d золота.
+ui.sell,Sell,Продать
+ui.settings,Settings,Настройки
+ui.shop,Shop,Лавка
+ui.shop_owner,Hero: %s,Герой: %s
+ui.shop_unavailable,This item cannot be traded.,Этот предмет нельзя продать или купить.
+ui.unequip,Unequip,Снять
+ui.unequip_complete,Removed %s.,Снято: %s.
+ui.armor_slot,Armor,Броня
+ui.weapon_slot,Weapon,Оружие
+ui.charm_slot,Charm,Амулет

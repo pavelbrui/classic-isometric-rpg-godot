@@ -8,6 +8,7 @@ var party_member_ids: Array[String] = []
 var party_state: Dictionary = {}
 var quest_progress: Dictionary = {}
 var inventory_snapshot: Dictionary = {"owners": {}}
+var gold: int = 120
 
 static func from_dictionary(data: Dictionary) -> CampaignState:
 	var campaign := CampaignState.new()
@@ -21,6 +22,7 @@ static func from_dictionary(data: Dictionary) -> CampaignState:
 	campaign.party_state = data.get("party_state", {}).duplicate(true)
 	campaign.quest_progress = data.get("quest_progress", {}).duplicate(true)
 	campaign.inventory_snapshot = data.get("inventory", {"owners": {}}).duplicate(true)
+	campaign.gold = clampi(int(data.get("gold", 120)), 0, 1_000_000_000)
 	return campaign
 
 func complete_mission(mission_id: String, reward_id: String = "") -> Dictionary:
@@ -41,10 +43,11 @@ func to_dictionary() -> Dictionary:
 		"completed_mission_ids": _sorted_copy(completed_mission_ids),
 			"claimed_reward_ids": _sorted_copy(claimed_reward_ids),
 			"party_member_ids": _sorted_copy(party_member_ids),
-			"party_state": party_state.duplicate(true),
-			"quest_progress": quest_progress.duplicate(true),
-			"inventory": inventory_snapshot.duplicate(true)
-		}
+		"party_state": party_state.duplicate(true),
+		"quest_progress": quest_progress.duplicate(true),
+		"inventory": inventory_snapshot.duplicate(true),
+		"gold": gold
+	}
 
 func _sorted_copy(values: Array[String]) -> Array[String]:
 	var result := values.duplicate()

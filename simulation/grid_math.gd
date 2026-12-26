@@ -1,24 +1,16 @@
 class_name GridMath
 extends RefCounted
 
-const TILE_SIZE := Vector2i(64, 32)
+const TILE_SIZE := Vector2i(48, 48)
 
 static func cell_to_local(cell: Vector2i) -> Vector2:
-	# Matches TileMapLayer with an isometric TileSet and DIAMOND_RIGHT layout.
-	return Vector2(
-		(float(cell.x + cell.y + 1) * float(TILE_SIZE.x) * 0.5),
-		(float(-cell.x + cell.y + 1) * float(TILE_SIZE.y) * 0.5)
-	)
+	return Vector2((float(cell.x) + 0.5) * float(TILE_SIZE.x), (float(cell.y) + 0.5) * float(TILE_SIZE.y))
 
 static func local_to_cell(local_position: Vector2) -> Vector2i:
-	var axis_x := local_position.x / (float(TILE_SIZE.x) * 0.5) - 1.0
-	var axis_y := local_position.y / (float(TILE_SIZE.y) * 0.5) - 1.0
-	var cell_x := roundi((axis_x - axis_y) * 0.5)
-	var cell_y := roundi((axis_x + axis_y) * 0.5)
-	return Vector2i(cell_x, cell_y)
+	return Vector2i(floori(local_position.x / float(TILE_SIZE.x)), floori(local_position.y / float(TILE_SIZE.y)))
 
 static func map_center(width: int, height: int) -> Vector2:
-	return Vector2(float(width + height) * 16.0, float(2 - width + height) * 8.0)
+	return Vector2(float(width) * float(TILE_SIZE.x) * 0.5, float(height) * float(TILE_SIZE.y) * 0.5)
 
 static func is_cell_in_bounds(cell: Vector2i, width: int, height: int) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
