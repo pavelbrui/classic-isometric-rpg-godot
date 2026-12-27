@@ -78,6 +78,7 @@ var quest_title_label: Label
 var subtitle_label: Label
 var help_label: Label
 var menu_button: Button
+var mission_ui_layer: CanvasLayer
 var spark_button: Button
 var talk_button: Button
 var focus_button: Button
@@ -98,8 +99,14 @@ var mission_summary_screen: Variant
 var _responsive_layout_elapsed: float = 0.0
 var _last_responsive_viewport_size := Vector2.ZERO
 var _last_responsive_window_size := Vector2.ZERO
+var _last_control_layout_size := Vector2.ZERO
+var _last_camera_viewport_size := Vector2.ZERO
+var _last_ui_scale: float = 1.0
+var _last_layout_is_phone: bool = false
+var _last_layout_is_landscape: bool = false
 var _portrait_battlefield_offset_y: float = 0.0
 var _portrait_battlefield_offset_x: float = 0.0
+var _landscape_battlefield_offset_x: float = 0.0
 var town_hub_active: bool = false
 var town_hub_saved_visibility: Array[Dictionary] = []
 var private_classic_ui: Variant
@@ -261,6 +268,7 @@ func _poll_responsive_layout() -> void:
 func _build_mission_ui() -> void:
 	var canvas := CanvasLayer.new()
 	canvas.name = "MissionUI"
+	mission_ui_layer = canvas
 	var ui_theme := load("res://addons/pixel_ui_fantasy/themes/parchment.tres") as Theme
 	if ui_theme != null:
 		ui_theme = ui_theme.duplicate(true)
@@ -619,10 +627,14 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
 		else:
 			spellbook_hint.text = tr("ui.spellbook.select_prompt")
-		spellbook_panel.visible = true
-		var viewport_size := get_viewport_rect().size
-		if viewport_size.x > 0.0 and viewport_size.y > 0.0:
-			_layout_spellbook(viewport_size)
+			spellbook_panel.visible = true
+			var layout_size := _last_control_layout_size if _last_control_layout_size.x > 0.0 else get_viewport_rect().size
+			if layout_size.x > 0.0 and layout_size.y > 0.0:
+				var stacked_portrait := _layout_spellbook(layout_size, _last_layout_is_phone and not _last_layout_is_landscape)
+				if _last_control_layout_size.x > 0.0:
+					_layout_menu_button(layout_size, stacked_portrait)
+					if _last_layout_is_phone and not _last_layout_is_landscape:
+						_center_battlefield_in_portrait(layout_size, _last_camera_viewport_size, _last_ui_scale)
 
 func _style_classic_button(button: Button, featured: bool = false) -> void:
 	# The shared theme supplies textured normal/hover/pressed states and keeps icons crisp.
@@ -816,7 +828,7 @@ func _open_selected_hero_equipment() -> void:
 	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
 	private_classic_ui.set_equipment_owner(str(hero.id))
 	private_classic_ui.show_page("equipment")
-	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
+	_apply_responsive_layout()
 
 func _refresh_party_status() -> void:
 	if party_buttons.is_empty() or mission_state == null:
@@ -855,17 +867,30 @@ func _refresh_party_status() -> void:
 func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	if mission_panel == null:
 		return
-	var effective_size := viewport_size if viewport_size.x > 0.0 else get_viewport_rect().size
-	if effective_size.x <= 0.0 or effective_size.y <= 0.0:
+	var camera_viewport_size := viewport_size if viewport_size.x > 0.0 else get_viewport_rect().size
+	if camera_viewport_size.x <= 0.0 or camera_viewport_size.y <= 0.0:
 		return
 	var display_size := DisplayServer.window_get_size()
+	var ui_scale := 1.0
+	if viewport_size == Vector2.ZERO and display_size.x > 0 and display_size.y > 0:
+		var display_scale := minf(float(display_size.x) / camera_viewport_size.x, float(display_size.y) / camera_viewport_size.y)
+		if display_scale > 0.0 and display_scale < 1.0 and mini(display_size.x, display_size.y) < 700:
+			ui_scale = 1.0 / display_scale
+	if mission_ui_layer != null:
+		mission_ui_layer.transform = Transform2D(Vector2(ui_scale, 0.0), Vector2(0.0, ui_scale), Vector2.ZERO)
+	var effective_size := camera_viewport_size / ui_scale
 	_last_responsive_viewport_size = get_viewport_rect().size
 	_last_responsive_window_size = display_size
+	_last_control_layout_size = effective_size
+	_last_camera_viewport_size = camera_viewport_size
+	_last_ui_scale = ui_scale
 	var small_display := display_size.x > 0 and display_size.y > 0 and mini(display_size.x, display_size.y) < 700
 	var is_phone := OS.has_feature("mobile") or minf(effective_size.x, effective_size.y) < 700.0 or small_display
 	var is_landscape := effective_size.x > effective_size.y
 	if viewport_size == Vector2.ZERO and is_phone and display_size.x > 0 and display_size.y > 0:
 		is_landscape = display_size.x > display_size.y
+	_last_layout_is_phone = is_phone
+	_last_layout_is_landscape = is_landscape
 	var compact_landscape := is_phone and is_landscape
 	var portrait_phone := is_phone and not is_landscape
 	var portrait_compact := portrait_phone and not portrait_hud_expanded
@@ -901,6 +926,8 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	party_panel.visible = true
 	party_heading.visible = true
 	party_row.visible = true
+	party_select_all_button.custom_minimum_size = Vector2(52.0, 44.0 if is_phone else 34.0)
+	party_inspect_button.custom_minimum_size = Vector2(82.0, 44.0 if is_phone else 34.0)
 	mission_selector.custom_minimum_size.y = 40 if short_desktop else 48 if is_phone else 42
 	mission_selector.add_theme_font_size_override("font_size", 17 if is_phone else 14 if short_desktop else 15)
 	mission_select_label.add_theme_font_size_override("font_size", 15 if is_phone else 13 if short_desktop else 14)
@@ -940,22 +967,23 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	else:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
-	_layout_spellbook(effective_size)
-	_layout_menu_button(effective_size)
+	var stacked_portrait := _layout_spellbook(effective_size, portrait_phone)
+	_layout_menu_button(effective_size, stacked_portrait)
+	if mission_view != null:
+		mission_view.position -= Vector2(_portrait_battlefield_offset_x + _landscape_battlefield_offset_x, _portrait_battlefield_offset_y)
+	_portrait_battlefield_offset_y = 0.0
+	_portrait_battlefield_offset_x = 0.0
+	_landscape_battlefield_offset_x = 0.0
+	if camera != null:
+		camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
 	if portrait_phone:
-		_center_battlefield_in_portrait(effective_size)
+		_center_battlefield_in_portrait(effective_size, camera_viewport_size, ui_scale)
 	else:
-		if mission_view != null:
-			mission_view.position.y -= _portrait_battlefield_offset_y
-			mission_view.position.x -= _portrait_battlefield_offset_x
-			_portrait_battlefield_offset_y = 0.0
-			_portrait_battlefield_offset_x = 0.0
-		if camera != null:
-			camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
+		_center_battlefield_horizontally(camera_viewport_size)
 
-func _layout_spellbook(effective_size: Vector2) -> void:
+func _layout_spellbook(effective_size: Vector2, portrait_phone: bool = false) -> bool:
 	if spellbook_panel == null:
-		return
+		return false
 	var safe_margin := 12.0
 	var maximum_width := maxf(140.0, effective_size.x - safe_margin * 2.0)
 	var maximum_height := maxf(96.0, effective_size.y - safe_margin * 2.0)
@@ -970,9 +998,14 @@ func _layout_spellbook(effective_size: Vector2) -> void:
 	var measured_size := spellbook_panel.get_combined_minimum_size()
 	spellbook_panel.size = Vector2(minf(measured_size.x, maximum_width), minf(measured_size.y, maximum_height))
 	var x := maxf(safe_margin, effective_size.x - spellbook_panel.size.x - safe_margin)
-	spellbook_panel.position = Vector2(x, safe_margin)
+	var stacked_portrait := portrait_phone and party_panel != null and effective_size.x < party_panel.size.x + spellbook_panel.size.x + safe_margin * 2.0
+	if stacked_portrait:
+		spellbook_panel.position = Vector2(safe_margin, party_panel.position.y + party_panel.size.y + 8.0)
+	else:
+		spellbook_panel.position = Vector2(x, safe_margin)
+	return stacked_portrait
 
-func _layout_menu_button(effective_size: Vector2) -> void:
+func _layout_menu_button(effective_size: Vector2, stacked_portrait: bool = false) -> void:
 	if menu_button == null or party_panel == null or spellbook_panel == null:
 		return
 	menu_button.size = Vector2(48, 48)
@@ -981,7 +1014,9 @@ func _layout_menu_button(effective_size: Vector2) -> void:
 	var gap := spellbook_left - party_right
 	var x := 0.0
 	var y := 12.0
-	if gap >= menu_button.size.x + 12.0:
+	if stacked_portrait:
+		x = effective_size.x - menu_button.size.x - 12.0
+	elif gap >= menu_button.size.x + 12.0:
 		x = party_right + (gap - menu_button.size.x) * 0.5
 	else:
 		x = effective_size.x - menu_button.size.x - 12.0
@@ -1004,12 +1039,15 @@ func _battlefield_world_bounds() -> Rect2:
 			bounds_size = map_texture.get_size()
 	return Rect2(Vector2.ZERO, bounds_size)
 
-func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
+func _center_battlefield_in_portrait(effective_size: Vector2, camera_viewport_size: Vector2 = Vector2.ZERO, ui_scale: float = 1.0) -> void:
 	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
 		return
-	var top_controls_bottom := maxf(maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y), menu_button.position.y + menu_button.size.y)
-	var safe_top := top_controls_bottom + 16.0
-	var safe_bottom := effective_size.y - 12.0 if has_started else mission_panel.position.y - 16.0
+	if camera_viewport_size.x <= 0.0 or camera_viewport_size.y <= 0.0:
+		camera_viewport_size = effective_size * maxf(ui_scale, 0.001)
+	var screen_scale := maxf(ui_scale, 0.001)
+	var top_controls_bottom := maxf(maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y), menu_button.position.y + menu_button.size.y) * screen_scale
+	var safe_top := top_controls_bottom + 16.0 * screen_scale
+	var safe_bottom := camera_viewport_size.y - 12.0 * screen_scale if has_started else (mission_panel.position.y - 16.0) * screen_scale
 	if safe_bottom <= safe_top:
 		return
 	var safe_center_y := (safe_top + safe_bottom) * 0.5
@@ -1022,15 +1060,27 @@ func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
 	camera.zoom = Vector2(portrait_zoom, portrait_zoom)
 	var map_center := map_bounds.get_center()
 	var map_center_in_view_x: float = map_center.x + mission_view.position.x
-	var rendered_map_center_x: float = effective_size.x * 0.5 + (map_center_in_view_x - camera.position.x) * camera.zoom.x
-	var adjustment_x: float = (effective_size.x * 0.5 - rendered_map_center_x) / camera.zoom.x
+	var rendered_map_center_x: float = camera_viewport_size.x * 0.5 + (map_center_in_view_x - camera.position.x) * camera.zoom.x
+	var adjustment_x: float = (camera_viewport_size.x * 0.5 - rendered_map_center_x) / camera.zoom.x
 	mission_view.position.x += adjustment_x
 	_portrait_battlefield_offset_x += adjustment_x
 	var map_center_in_view: float = map_center.y + mission_view.position.y
-	var rendered_map_center_y: float = effective_size.y * 0.5 + (map_center_in_view - camera.position.y) * camera.zoom.y
+	var rendered_map_center_y: float = camera_viewport_size.y * 0.5 + (map_center_in_view - camera.position.y) * camera.zoom.y
 	var adjustment: float = (safe_center_y - rendered_map_center_y) / camera.zoom.y
 	mission_view.position.y += adjustment
 	_portrait_battlefield_offset_y += adjustment
+
+func _center_battlefield_horizontally(camera_viewport_size: Vector2) -> void:
+	if camera == null or mission_state == null or mission_view == null:
+		return
+	var map_bounds := _battlefield_world_bounds()
+	if map_bounds.size.x <= 0.0:
+		return
+	var map_center_x: float = map_bounds.get_center().x
+	var rendered_map_center_x: float = camera_viewport_size.x * 0.5 + (map_center_x + mission_view.position.x - camera.position.x) * camera.zoom.x
+	var adjustment_x: float = (camera_viewport_size.x * 0.5 - rendered_map_center_x) / camera.zoom.x
+	mission_view.position.x += adjustment_x
+	_landscape_battlefield_offset_x += adjustment_x
 
 func _toggle_locale() -> void:
 	var current := TranslationServer.get_locale().substr(0, 2)
@@ -1087,7 +1137,7 @@ func _open_gameplay_page(page_name: String) -> void:
 	_set_town_hub_active(page_name == "town")
 	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
 	private_classic_ui.show_page(page_name)
-	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
+	_apply_responsive_layout()
 
 func _set_town_hub_active(active: bool) -> void:
 	if town_hub_active == active:

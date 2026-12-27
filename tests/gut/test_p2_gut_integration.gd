@@ -538,6 +538,26 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_lte(menu_entry.position.x + menu_entry.size.x, spellbook_panel.position.x, "landscape menu entry stays clear of the spellbook")
 	assert_eq(menu_entry.size, Vector2(48, 48), "the compact menu entry keeps a touch-friendly target")
 	main.call("_apply_responsive_layout", Vector2(390, 844))
+	main.call("_apply_responsive_layout", Vector2(844, 390))
+	await get_tree().process_frame
+	assert_false(party_panel.get_global_rect().intersects(spellbook_panel.get_global_rect()), "phone landscape keeps party portraits and spellbook in separate corners")
+	assert_false(menu_entry.get_global_rect().intersects(party_panel.get_global_rect()), "phone landscape menu button avoids the party touch targets")
+	assert_false(menu_entry.get_global_rect().intersects(spellbook_panel.get_global_rect()), "phone landscape menu button avoids the spellbook")
+	assert_gte(main.get("party_select_all_button").custom_minimum_size.y, 44.0, "Select All remains a 44 px touch target on phone landscape")
+	assert_gte(main.get("party_inspect_button").custom_minimum_size.y, 44.0, "Inspect remains a 44 px touch target on phone landscape")
+	assert_gte(menu_entry.size.x, 44.0, "phone landscape menu entry remains at least 44 px wide")
+	assert_gte(menu_entry.size.y, 44.0, "phone landscape menu entry remains at least 44 px high")
+	for hero_button_value in party_buttons.values():
+		var phone_hero_button := hero_button_value as Button
+		assert_gte(phone_hero_button.size.x, 44.0, "every phone-landscape hero portrait is at least 44 px wide")
+		assert_gte(phone_hero_button.size.y, 44.0, "every phone-landscape hero portrait is at least 44 px high")
+	var landscape_camera: Camera2D = main.get("camera") as Camera2D
+	var landscape_mission_view: Node2D = main.get("mission_view") as Node2D
+	var landscape_bounds: Rect2 = main.call("_battlefield_world_bounds")
+	var landscape_map_center_x := 844.0 * 0.5 + (landscape_bounds.get_center().x + landscape_mission_view.position.x - landscape_camera.position.x) * landscape_camera.zoom.x
+	assert_true(absf(landscape_map_center_x - 422.0) < 1.0, "phone-landscape battlefield is centered instead of leaving a fixed left gutter")
+	main.call("_apply_responsive_layout", Vector2(390, 844))
+	await get_tree().process_frame
 	assert_true(main.get("portrait_hud_button").visible, "portrait phone HUD exposes a details toggle")
 	assert_false(main.get("help_label").visible, "portrait phone HUD starts compact without long help text")
 	assert_false(main.get("event_log_label").visible, "portrait phone HUD starts compact without the event log")
@@ -551,7 +571,10 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_gte(spellbook_panel.position.y, 8.0, "portrait spellbook stays below the safe top inset")
 	assert_lte(spellbook_panel.position.x + spellbook_panel.size.x, 390.0, "portrait spellbook stays inside the right edge")
 	assert_lte(spellbook_panel.position.y + spellbook_panel.size.y, 844.0, "portrait spellbook stays inside the bottom edge")
-	assert_gte(menu_entry.position.y, maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y), "narrow portrait menu entry sits below the corner controls")
+	assert_false(party_panel.get_global_rect().intersects(spellbook_panel.get_global_rect()), "narrow portrait stacks the spellbook below rather than overlapping the party portraits")
+	assert_false(menu_entry.get_global_rect().intersects(party_panel.get_global_rect()), "portrait menu button stays clear of the party portraits")
+	assert_false(menu_entry.get_global_rect().intersects(spellbook_panel.get_global_rect()), "portrait menu button stays clear of the stacked spellbook")
+	assert_eq(menu_entry.position.y, 12.0, "narrow portrait keeps the menu in the upper-right corner")
 	assert_lte(menu_entry.position.x + menu_entry.size.x, 390.0, "portrait menu entry stays inside the right edge")
 	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 420.0, "compact portrait HUD leaves most of the map visible")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 354.0, "portrait phone panel stays within the 390 px viewport")
@@ -615,6 +638,18 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(is_equal_approx(portrait_camera.zoom.y, (tall_portrait_safe_bottom - tall_portrait_safe_top) / tall_portrait_bounds.size.y), "720×1280 portrait fits the rendered map to the available safe height")
 	main.call("_apply_responsive_layout", Vector2(1280, 720))
 	assert_eq(portrait_camera.zoom, Vector2(float(main.get("settings_camera_zoom")), float(main.get("settings_camera_zoom"))), "landscape layout restores the saved zoom without portrait composition changes")
+	main.call("_apply_responsive_layout", Vector2(1024, 768))
+	await get_tree().process_frame
+	assert_false(private_ui.is_phone_layout, "1024×768 tablet uses the tablet/desktop layout instead of phone stacking")
+	assert_false(party_panel.get_global_rect().intersects(spellbook_panel.get_global_rect()), "tablet party and spellbook stay separated")
+	assert_lte(spellbook_panel.position.x + spellbook_panel.size.x, 1024.0, "tablet spellbook remains inside the right edge")
+	assert_lte(spellbook_panel.position.y + spellbook_panel.size.y, 768.0, "tablet spellbook remains inside the bottom edge")
+	main.call("_apply_responsive_layout", Vector2(1280, 800))
+	await get_tree().process_frame
+	assert_false(party_panel.get_global_rect().intersects(spellbook_panel.get_global_rect()), "1280×800 landscape keeps HUD corners independent")
+	assert_lte(spellbook_panel.position.x + spellbook_panel.size.x, 1280.0, "1280×800 spellbook remains inside the viewport")
+	assert_lte(spellbook_panel.position.y + spellbook_panel.size.y, 800.0, "1280×800 spellbook remains inside the viewport height")
+	main.call("_apply_responsive_layout", Vector2(1280, 720))
 	main.call("_apply_responsive_layout", Vector2(390, 844))
 	main.get("portrait_hud_button").pressed.emit()
 	main.call("_apply_responsive_layout", Vector2(390, 844))
@@ -828,6 +863,24 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	private_ui.settings_button.pressed.emit()
 	assert_true(private_ui.pages["settings"].visible, "pause-menu Settings button opens camera, language, and speed controls")
 	assert_not_null(private_ui.settings_speed_slider, "the speed slider is only exposed inside the settings page")
+	main.call("_apply_responsive_layout", Vector2(390, 844))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var phone_settings_page: Control = private_ui.pages["settings"] as Control
+	assert_lte(phone_settings_page.size.y, 400.0, "portrait phone Settings page fits its content instead of filling the whole display")
+	assert_gte(private_ui.settings_speed_slider.custom_minimum_size.y, 44.0, "phone speed slider keeps a touch-sized track")
+	assert_gte(private_ui.settings_zoom_slider.custom_minimum_size.y, 44.0, "phone zoom slider keeps a touch-sized track")
+	assert_gte(private_ui.page_back_buttons["settings"].custom_minimum_size.y, 44.0, "phone Settings Back button stays touch-sized")
+	main.call("_apply_responsive_layout", Vector2(844, 390))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_gte(phone_settings_page.position.x, 0.0, "landscape phone Settings page stays inside the left edge")
+	assert_lte(phone_settings_page.position.x + phone_settings_page.size.x, 844.0, "landscape phone Settings page stays inside the right edge")
+	assert_gte(phone_settings_page.position.y, 0.0, "landscape phone Settings page stays inside the top edge")
+	assert_lte(phone_settings_page.size.y, 366.0, "landscape phone Settings page fits its safe viewport and remains scrollable")
+	assert_lte(phone_settings_page.position.y + phone_settings_page.size.y, 390.0, "landscape phone Settings page stays within the screen")
+	main.call("_apply_responsive_layout", Vector2(1280, 720))
+	await get_tree().process_frame
 	private_ui.page_back_buttons["settings"].pressed.emit()
 	private_ui.continue_button.pressed.emit()
 	assert_false(private_ui.is_menu_open(), "Continue closes the pause menu")
