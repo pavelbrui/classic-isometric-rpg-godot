@@ -44,6 +44,7 @@ ui.cancel,Cancel,Отмена
 ui.menu,Menu,Меню
 ui.start,Start,Начать
 ui.pause,Pause,Пауза
+ui.simulation_speed,Simulation speed: %s×,Скорость игры: %s×
 ui.party,Party,Отряд
 ui.party_health,HP,Здоровье
 ui.party_resource,MP,Энергия
@@ -141,7 +142,7 @@ ui.equipment,Equipment,Экипировка
 ui.gold,Gold: %d,Золото: %d
 ui.item_price,Buy for %d gold,Купить за %d золота
 ui.item_sell_price,Sell for %d gold,Продать за %d золота
-ui.local_settings_note,Language and camera zoom are saved on this device.,Язык и масштаб камеры сохраняются на этом устройстве.
+ui.local_settings_note,"Language, simulation speed and camera zoom are saved on this device.","Язык, скорость игры и масштаб камеры сохраняются на этом устройстве."
 ui.not_enough_gold,Not enough gold.,Недостаточно золота.
 ui.purchase_complete,Bought %s for %d gold.,Куплено: %s за %d золота.
 ui.sale_complete,Sold %s for %d gold.,Продано: %s за %d золота.

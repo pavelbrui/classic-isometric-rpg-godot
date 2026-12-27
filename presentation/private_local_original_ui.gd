@@ -13,6 +13,7 @@ signal unequip_requested(owner_id: String, slot: String)
 signal armor_upgrade_requested(owner_id: String, instance_id: String)
 signal camera_zoom_changed(value: float)
 signal camera_zoom_reset_requested
+signal simulation_speed_changed(value: float)
 
 const ORIGINAL_MENU_PATH := "/workspace/private-allods2-reference/extracted/a2-main/data/graphics/interface/mainmenu/menunew.png"
 const ORIGINAL_INVENTORY_PATH := "/workspace/private-allods2-reference/reference-inventory-frame.png"
@@ -86,6 +87,8 @@ var equipment_slot_list: VBoxContainer
 var equipment_item_list: VBoxContainer
 var armor_value_label: Label
 var settings_locale_button: Button
+var settings_speed_slider: HSlider
+var settings_speed_label: Label
 var settings_zoom_slider: HSlider
 var settings_zoom_label: Label
 var settings_reset_button: Button
@@ -95,6 +98,7 @@ var current_state: Variant
 var current_mission_view: Variant
 var current_gold: int = 0
 var current_zoom: float = CAMERA_ZOOM_DEFAULT
+var current_simulation_speed: float = 1.0
 var current_prices: Dictionary = {}
 var selected_shop_category: String = "all"
 var current_viewport_size: Vector2 = Vector2.ZERO
@@ -393,6 +397,17 @@ func _build_settings_page() -> void:
 	settings_locale_button = _make_menu_button("SettingsLanguage")
 	settings_locale_button.pressed.connect(func(): language_requested.emit())
 	page_column.add_child(settings_locale_button)
+	settings_speed_label = _make_body_label("SettingsSpeedLabel")
+	page_column.add_child(settings_speed_label)
+	settings_speed_slider = HSlider.new()
+	settings_speed_slider.name = "SimulationSpeedSlider"
+	settings_speed_slider.min_value = 0.5
+	settings_speed_slider.max_value = 2.0
+	settings_speed_slider.step = 0.25
+	settings_speed_slider.value = current_simulation_speed
+	settings_speed_slider.custom_minimum_size.y = 48
+	settings_speed_slider.value_changed.connect(_on_settings_speed_changed)
+	page_column.add_child(settings_speed_slider)
 	settings_zoom_label = _make_body_label("SettingsZoomLabel")
 	page_column.add_child(settings_zoom_label)
 	settings_zoom_slider = HSlider.new()
@@ -612,16 +627,16 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		trade_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
 	if equipment_owner_picker != null:
 		equipment_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
-		if is_phone:
-			for page_name in page_back_buttons.keys():
-				if str(page_name) == "town":
-					page_back_buttons[page_name].custom_minimum_size = Vector2(132, 82 if compact_phone_landscape else 68)
-					page_back_buttons[page_name].add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 20)
-					page_titles[page_name].add_theme_font_size_override("font_size", 22)
-				else:
-					page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
-					page_titles[page_name].add_theme_font_size_override("font_size", 19)
-		for label in [trade_gold_label, armor_value_label, settings_note_label, settings_zoom_label]:
+	if is_phone:
+		for page_name in page_back_buttons.keys():
+			if str(page_name) == "town":
+				page_back_buttons[page_name].custom_minimum_size = Vector2(132, 82 if compact_phone_landscape else 68)
+				page_back_buttons[page_name].add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 20)
+				page_titles[page_name].add_theme_font_size_override("font_size", 22)
+			else:
+				page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
+				page_titles[page_name].add_theme_font_size_override("font_size", 19)
+		for label in [trade_gold_label, armor_value_label, settings_note_label, settings_speed_label, settings_zoom_label]:
 			if label != null:
 				label.add_theme_font_size_override("font_size", 15)
 		if settings_locale_button != null:
@@ -630,12 +645,16 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 			settings_reset_button.add_theme_font_size_override("font_size", 16)
 		if settings_zoom_slider != null:
 			settings_zoom_slider.custom_minimum_size.y = 42
+		if settings_speed_slider != null:
+			settings_speed_slider.custom_minimum_size.y = 42
 	else:
 		for page_name in page_back_buttons.keys():
 			page_back_buttons[page_name].custom_minimum_size = Vector2(124, 56) if str(page_name) == "town" else Vector2(104, 42)
 			page_back_buttons[page_name].add_theme_font_size_override("font_size", 20 if str(page_name) == "town" else 23)
 		if settings_zoom_slider != null:
 			settings_zoom_slider.custom_minimum_size.y = 48
+		if settings_speed_slider != null:
+			settings_speed_slider.custom_minimum_size.y = 48
 	if layout_mode_changed and current_state != null:
 		_refresh_trade_and_equipment_lists()
 
@@ -993,10 +1012,23 @@ func _on_settings_zoom_changed(value: float) -> void:
 	_update_settings_labels()
 	camera_zoom_changed.emit(value)
 
+func _on_settings_speed_changed(value: float) -> void:
+	current_simulation_speed = value
+	_update_settings_labels()
+	simulation_speed_changed.emit(value)
+
+func set_simulation_speed(value: float) -> void:
+	current_simulation_speed = clampf(value, 0.5, 2.0)
+	if settings_speed_slider != null:
+		settings_speed_slider.set_value_no_signal(current_simulation_speed)
+	_update_settings_labels()
+
 func _update_settings_labels() -> void:
 	if settings_locale_button != null:
 		var locale := TranslationServer.get_locale().substr(0, 2)
 		settings_locale_button.text = "%s: %s" % [tr("ui.language"), "EN/RU" if locale == "en" else "RU/EN"]
+	if settings_speed_label != null:
+		settings_speed_label.text = tr("ui.simulation_speed") % [String.num(current_simulation_speed, 1)]
 	if settings_zoom_label != null:
 		settings_zoom_label.text = tr("ui.camera_zoom") % current_zoom
 	if settings_note_label != null:

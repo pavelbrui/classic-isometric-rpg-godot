@@ -21,6 +21,8 @@ const CAMERA_ZOOM_MIN := 0.42
 const CAMERA_ZOOM_MAX := 1.15
 const RESPONSIVE_LAYOUT_POLL_SECONDS := 0.25
 const LOW_HEALTH_AUTO_PAUSE_FRACTION := 0.35
+const SIMULATION_SPEED_MIN := 0.5
+const SIMULATION_SPEED_MAX := 2.0
 const MISSION_CATALOG := [
 	{"id": "green_march_01", "path": "res://content/fixtures/mission_01.json", "title_key": "quest.green_march.title"},
 	{"id": "last_lantern_02", "path": "res://content/fixtures/mission_02.json", "title_key": "quest.last_lantern.title"},
@@ -72,7 +74,6 @@ var mission_switch_dialog: ConfirmationDialog
 var selected_mission_id: String = "green_march_01"
 var pending_mission_id: String = ""
 var save_row: HBoxContainer
-var language_button: Button
 var quest_title_label: Label
 var subtitle_label: Label
 var help_label: Label
@@ -109,6 +110,7 @@ var save_button: Button
 var load_button: Button
 var has_started: bool = false
 var settings_camera_zoom: float = BASE_CAMERA_ZOOM.x
+var settings_simulation_speed: float = 1.0
 const USER_SETTINGS_PATH := "user://classic_isometric_rpg_settings.cfg"
 const ACTIVE_MISSION_PATH := "user://classic_isometric_rpg_active_mission.cfg"
 
@@ -243,12 +245,12 @@ func _process(delta: float) -> void:
 		_poll_responsive_layout()
 	if simulation != null:
 		if is_simulation_running:
-			simulation.advance(delta)
+			simulation.advance(delta * settings_simulation_speed)
 		else:
 			simulation.resolve_paused_commands()
-		if mission_view != null:
-			mission_view.sync_view(delta, is_simulation_running)
-		_refresh_party_status()
+	if mission_view != null:
+		mission_view.sync_view(delta, is_simulation_running)
+	_refresh_party_status()
 
 func _poll_responsive_layout() -> void:
 	var viewport_size := get_viewport_rect().size
@@ -290,18 +292,32 @@ func _build_mission_ui() -> void:
 	quest_title_label.add_theme_color_override("font_color", Color8(66, 45, 26))
 	quest_title_label.add_theme_font_size_override("font_size", 22)
 	header.add_child(quest_title_label)
-	language_button = Button.new()
-	language_button.custom_minimum_size = Vector2(58, 60)
-	language_button.add_theme_font_size_override("font_size", 17)
-	_style_classic_button(language_button, true)
-	language_button.pressed.connect(_toggle_locale)
-	header.add_child(language_button)
 	menu_button = Button.new()
-	menu_button.custom_minimum_size = Vector2(70, 60)
-	menu_button.add_theme_font_size_override("font_size", 19)
+	menu_button.name = "SettingsMenuEntry"
+	menu_button.text = "≡"
+	menu_button.tooltip_text = tr("ui.menu")
+	menu_button.custom_minimum_size = Vector2(48, 48)
 	_style_classic_button(menu_button, true)
+	var menu_normal := StyleBoxFlat.new()
+	menu_normal.bg_color = Color8(242, 222, 178, 255)
+	menu_normal.border_color = Color8(83, 57, 35, 255)
+	menu_normal.set_border_width_all(2)
+	menu_normal.set_corner_radius_all(4)
+	menu_button.add_theme_stylebox_override("normal", menu_normal)
+	var menu_hover: StyleBoxFlat = menu_normal.duplicate()
+	menu_hover.bg_color = Color8(255, 237, 195, 255)
+	menu_button.add_theme_stylebox_override("hover", menu_hover)
+	var menu_pressed: StyleBoxFlat = menu_normal.duplicate()
+	menu_pressed.bg_color = Color8(216, 184, 125, 255)
+	menu_button.add_theme_stylebox_override("pressed", menu_pressed)
+	var menu_focus: StyleBoxFlat = menu_normal.duplicate()
+	menu_focus.border_color = Color8(255, 221, 95, 255)
+	menu_focus.set_border_width_all(3)
+	menu_button.add_theme_stylebox_override("focus", menu_focus)
+	menu_button.add_theme_font_size_override("font_size", 28)
+	menu_button.z_index = 2
 	menu_button.pressed.connect(_toggle_menu)
-	header.add_child(menu_button)
+	canvas.add_child(menu_button)
 	portrait_hud_button = Button.new()
 	portrait_hud_button.name = "PortraitHudToggle"
 	portrait_hud_button.text = "+"
@@ -485,6 +501,7 @@ func _build_mission_ui() -> void:
 	menu_content.add_child(event_log_label)
 	private_classic_ui = PrivateLocalOriginalUIScript.new()
 	private_classic_ui.setup(ui_theme)
+	private_classic_ui.set_simulation_speed(settings_simulation_speed)
 	private_classic_ui.close_requested.connect(_toggle_menu)
 	private_classic_ui.save_requested.connect(_save_game)
 	private_classic_ui.load_requested.connect(_load_game)
@@ -498,6 +515,7 @@ func _build_mission_ui() -> void:
 	private_classic_ui.armor_upgrade_requested.connect(_upgrade_armor)
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
+	private_classic_ui.simulation_speed_changed.connect(_set_simulation_speed)
 	canvas.add_child(private_classic_ui)
 	_build_spellbook(canvas, ui_theme)
 	mission_briefing_screen = MissionBriefingScreenScript.new()
@@ -856,7 +874,7 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	var panel_width := 314.0 if short_desktop else 355.0 if compact_landscape else minf(550.0, maxf(220.0, effective_size.x - 36.0)) if is_phone else 332.0
 	var content_width := panel_width - 36.0 if is_phone or short_desktop else 320.0
 	mission_panel.custom_minimum_size.x = panel_width
-	portrait_hud_button.visible = portrait_phone
+	portrait_hud_button.visible = portrait_phone and not has_started
 	portrait_hud_button.custom_minimum_size = Vector2(44, 44) if portrait_phone else Vector2(54, 50)
 	private_map_button.visible = private_original_world != null and private_original_world.map_count() > 1 and not portrait_compact and not compact_landscape_hud
 	# Keep portrait HUD within the viewport: the mission title/status already carry the key context.
@@ -873,16 +891,13 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	event_log_label.custom_minimum_size.x = content_width
 	quest_title_label.clip_text = portrait_phone
 	quest_title_label.add_theme_font_size_override("font_size", 17 if portrait_phone else 18 if compact_landscape_hud else 20 if is_phone else 22)
-	language_button.custom_minimum_size = Vector2(48, 44) if portrait_phone else Vector2(54, 48) if compact_landscape_hud else Vector2(56, 54) if is_phone else Vector2(58, 60)
-	language_button.add_theme_font_size_override("font_size", 14 if portrait_phone else 15 if compact_landscape_hud else 17)
-	menu_button.custom_minimum_size = Vector2(54, 44) if portrait_phone else Vector2(66, 48) if compact_landscape_hud else Vector2(66, 54) if is_phone else Vector2(70, 60)
-	menu_button.add_theme_font_size_override("font_size", 15 if portrait_phone else 16 if compact_landscape_hud else 18 if is_phone else 19)
 	portrait_hud_button.add_theme_font_size_override("font_size", 20 if portrait_phone else 18)
 	_refresh_portrait_hud_button()
 	subtitle_label.add_theme_font_size_override("font_size", 17 if is_phone else 16)
 	private_map_button.custom_minimum_size.y = 42 if compact_landscape_hud else 48 if is_phone else 42
 	private_map_button.add_theme_font_size_override("font_size", 16 if compact_landscape_hud else 17 if is_phone else 15)
 	mission_select_row.visible = not portrait_compact
+	mission_panel.visible = not has_started
 	party_panel.visible = true
 	party_heading.visible = true
 	party_row.visible = true
@@ -907,9 +922,10 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	frost_button.custom_minimum_size.y = mobile_action_height
 	frost_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
 	health_bar.custom_minimum_size.y = 10 if portrait_compact or short_desktop else 12
-	main_action_row.visible = true
-	ability_row.visible = true
-	save_row.visible = not compact_landscape_hud and not portrait_compact
+	start_pause_button.visible = not has_started
+	main_action_row.visible = not has_started
+	ability_row.visible = not has_started
+	save_row.visible = not has_started and not compact_landscape_hud and not portrait_compact
 	status_label.add_theme_font_size_override("font_size", 13 if portrait_compact else 14 if short_desktop else 17 if compact_landscape else 18 if is_phone else 15)
 	event_log_label.add_theme_font_size_override("font_size", 14 if is_phone else 12)
 	menu_content.add_theme_constant_override("separation", 3 if portrait_compact or short_desktop else 4 if compact_landscape else 5)
@@ -925,6 +941,7 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
 	_layout_spellbook(effective_size)
+	_layout_menu_button(effective_size)
 	if portrait_phone:
 		_center_battlefield_in_portrait(effective_size)
 	else:
@@ -955,6 +972,25 @@ func _layout_spellbook(effective_size: Vector2) -> void:
 	var x := maxf(safe_margin, effective_size.x - spellbook_panel.size.x - safe_margin)
 	spellbook_panel.position = Vector2(x, safe_margin)
 
+func _layout_menu_button(effective_size: Vector2) -> void:
+	if menu_button == null or party_panel == null or spellbook_panel == null:
+		return
+	menu_button.size = Vector2(48, 48)
+	var party_right := party_panel.position.x + party_panel.size.x
+	var spellbook_left := spellbook_panel.position.x
+	var gap := spellbook_left - party_right
+	var x := 0.0
+	var y := 12.0
+	if gap >= menu_button.size.x + 12.0:
+		x = party_right + (gap - menu_button.size.x) * 0.5
+	else:
+		x = effective_size.x - menu_button.size.x - 12.0
+		y = maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 8.0
+		if y + menu_button.size.y > effective_size.y - 8.0:
+			y = maxf(8.0, effective_size.y - menu_button.size.y - 8.0)
+	var maximum_x := maxf(8.0, effective_size.x - menu_button.size.x - 8.0)
+	menu_button.position = Vector2(clampf(x, 8.0, maximum_x), y)
+
 func _battlefield_world_bounds() -> Rect2:
 	if mission_state == null:
 		return Rect2()
@@ -971,8 +1007,9 @@ func _battlefield_world_bounds() -> Rect2:
 func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
 	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
 		return
-	var safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
-	var safe_bottom := mission_panel.position.y - 16.0
+	var top_controls_bottom := maxf(maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y), menu_button.position.y + menu_button.size.y)
+	var safe_top := top_controls_bottom + 16.0
+	var safe_bottom := effective_size.y - 12.0 if has_started else mission_panel.position.y - 16.0
 	if safe_bottom <= safe_top:
 		return
 	var safe_center_y := (safe_top + safe_bottom) * 0.5
@@ -1002,6 +1039,12 @@ func _toggle_locale() -> void:
 	_save_user_settings()
 	_refresh_localized_ui()
 
+func _set_simulation_speed(value: float) -> void:
+	settings_simulation_speed = clampf(value, SIMULATION_SPEED_MIN, SIMULATION_SPEED_MAX)
+	if private_classic_ui != null:
+		private_classic_ui.set_simulation_speed(settings_simulation_speed)
+	_save_user_settings()
+
 func _toggle_portrait_hud() -> void:
 	portrait_hud_expanded = not portrait_hud_expanded
 	_refresh_portrait_hud_button()
@@ -1023,11 +1066,15 @@ func _load_user_settings() -> void:
 	var saved_zoom := float(config.get_value("display", "camera_zoom", BASE_CAMERA_ZOOM.x))
 	if is_finite(saved_zoom):
 		settings_camera_zoom = clampf(saved_zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+	var saved_speed := float(config.get_value("display", "simulation_speed", 1.0))
+	if is_finite(saved_speed):
+		settings_simulation_speed = clampf(saved_speed, SIMULATION_SPEED_MIN, SIMULATION_SPEED_MAX)
 
 func _save_user_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("display", "locale", TranslationServer.get_locale().substr(0, 2))
 	config.set_value("display", "camera_zoom", settings_camera_zoom)
+	config.set_value("display", "simulation_speed", settings_simulation_speed)
 	var error := config.save(USER_SETTINGS_PATH)
 	if error != OK:
 		push_warning("Local display settings could not be saved: %s" % error_string(error))
@@ -1048,7 +1095,7 @@ func _set_town_hub_active(active: bool) -> void:
 	town_hub_active = active
 	if active:
 		town_hub_saved_visibility.clear()
-		for item in [mission_view, mission_panel, party_panel, spellbook_panel]:
+		for item in [mission_view, mission_panel, party_panel, spellbook_panel, menu_button]:
 			if item is CanvasItem:
 				town_hub_saved_visibility.append({"item": item, "visible": item.visible})
 				item.visible = false
@@ -1340,7 +1387,8 @@ func _refresh_localized_ui() -> void:
 	if quest_title_label == null:
 		return
 	quest_title_label.text = _mission_title_for_id(selected_mission_id)
-	menu_button.text = tr("ui.menu")
+	menu_button.text = "≡"
+	menu_button.tooltip_text = tr("ui.menu")
 	var mission_index := _mission_index_for_id(selected_mission_id)
 	subtitle_label.text = tr("ui.mission_subtitle") % [mission_index + 1, MISSION_CATALOG.size()]
 	_refresh_mission_selector()
@@ -1366,16 +1414,15 @@ func _refresh_localized_ui() -> void:
 	focus_button.text = tr("ui.focus_hero")
 	save_button.text = tr("ui.save")
 	load_button.text = tr("ui.load")
-	var locale := TranslationServer.get_locale().substr(0, 2)
-	language_button.text = "EN/RU" if locale == "en" else "RU/EN"
 	_refresh_portrait_hud_button()
 	party_heading.text = tr("ui.party")
 	_refresh_party_status()
 	if mission_view != null:
 		mission_view.refresh_localized_view()
 		_on_selection_changed(str(mission_view.selected_unit_id))
-	if private_classic_ui != null:
-		private_classic_ui.refresh_localized_ui(mission_state, mission_view)
+		if private_classic_ui != null:
+			private_classic_ui.refresh_localized_ui(mission_state, mission_view)
+			private_classic_ui.set_simulation_speed(settings_simulation_speed)
 	if not status_record.is_empty() and status_label != null:
 		status_label.text = _format_message(status_record)
 	_refresh_event_log()
@@ -1463,6 +1510,7 @@ func _start_briefing_mission() -> void:
 		mission_briefing_screen.hide_briefing()
 	start_pause_button.text = tr("ui.pause")
 	_on_feedback_changed("ui.simulation_running", [])
+	_apply_responsive_layout()
 
 func _on_selection_changed(unit_id: String) -> void:
 	_refresh_spellbook()
