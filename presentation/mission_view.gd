@@ -336,6 +336,8 @@ func _spell_flash_color(ability_id: String) -> Color:
 			return Color8(122, 224, 255, 245)
 		"stone_curse":
 			return Color8(188, 202, 207, 245)
+		"lightning":
+			return Color8(184, 138, 255, 245)
 		_:
 			return Color8(74, 216, 255, 230)
 
@@ -480,6 +482,11 @@ func _spawn_spell_hit_visual(event: Dictionary) -> void:
 				_spawn_spark_visual(actor_marker.position, target_marker.position)
 		"frost_nova":
 			_spawn_frost_hit_visual(target_marker.position)
+		"lightning":
+			var source_id := str(event.get("visual_source_id", actor_id))
+			var source_marker: Node2D = markers_by_id.get(source_id) as Node2D
+			if source_marker != null:
+				_spawn_lightning_arc_visual(source_marker.position, target_marker.position, source_id != actor_id)
 
 func _spawn_spark_visual(start_position: Vector2, target_position: Vector2) -> void:
 	spell_effect_sequence += 1
@@ -601,6 +608,64 @@ func _spawn_stone_curse_visual(target_position: Vector2) -> void:
 		shard.color = Color8(209, 219, 222, 240)
 		root.add_child(shard)
 	active_spell_effects.append({"kind": "stone_curse", "root": root, "duration": 0.62, "elapsed": 0.0})
+func _spawn_lightning_arc_visual(start_position: Vector2, target_position: Vector2, is_chain: bool) -> void:
+	spell_effect_sequence += 1
+	var effect_kind := "lightning_chain" if is_chain else "lightning_primary"
+	var root := Node2D.new()
+	root.name = "SpellEffectLightningChain_%d" % spell_effect_sequence if is_chain else "SpellEffectLightningPrimary_%d" % spell_effect_sequence
+	spell_effects_root.add_child(root)
+	var bolt_points := _lightning_points(start_position, target_position)
+	var glow := Line2D.new()
+	glow.name = "LightningArcGlow"
+	glow.points = bolt_points
+	glow.width = 7.0 if is_chain else 9.0
+	glow.default_color = Color8(133, 101, 255, 210)
+	glow.antialiased = false
+	root.add_child(glow)
+	var core := Line2D.new()
+	core.name = "LightningArcCore"
+	core.points = bolt_points
+	core.width = 2.4 if is_chain else 3.2
+	core.default_color = Color8(235, 245, 255, 255)
+	core.antialiased = false
+	root.add_child(core)
+	if is_chain:
+		var origin_spark := Polygon2D.new()
+		origin_spark.name = "ChainOriginSpark"
+		origin_spark.polygon = _diamond_points(4.5)
+		origin_spark.position = start_position
+		origin_spark.color = Color8(188, 151, 255, 250)
+		root.add_child(origin_spark)
+		var fork := Line2D.new()
+		fork.name = "ChainFork"
+		var midpoint := start_position.lerp(target_position, 0.48)
+		var perpendicular := (target_position - start_position).normalized().orthogonal()
+		fork.points = PackedVector2Array([midpoint, midpoint + perpendicular * 10.0, midpoint + perpendicular * 3.0])
+		fork.width = 1.5
+		fork.default_color = Color8(214, 204, 255, 230)
+		fork.antialiased = false
+		root.add_child(fork)
+	else:
+		var source_spark := Polygon2D.new()
+		source_spark.name = "LightningSourceSpark"
+		source_spark.polygon = _diamond_points(5.0)
+		source_spark.position = start_position
+		source_spark.color = Color8(223, 231, 255, 250)
+		root.add_child(source_spark)
+	var impact := Line2D.new()
+	impact.name = "LightningImpactRing"
+	impact.points = _circle_points(11.0, 20)
+	impact.closed = true
+	impact.position = target_position
+	impact.width = 1.8
+	impact.default_color = Color8(197, 172, 255, 230)
+	root.add_child(impact)
+	active_spell_effects.append({
+		"kind": effect_kind,
+		"root": root,
+		"duration": 0.28 if is_chain else 0.32,
+		"elapsed": 0.0
+	})
 
 func _update_spell_effects(delta: float) -> void:
 	var frame_delta := maxf(delta, 0.0)
@@ -640,6 +705,9 @@ func _update_spell_effects(delta: float) -> void:
 			"stone_curse":
 				root.scale = Vector2.ONE * (0.32 + eased_progress * 0.48)
 				root.rotation = -0.18 + progress * 0.24
+				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
+			"lightning_primary", "lightning_chain":
+				root.scale = Vector2.ONE * (0.92 + 0.14 * sin(progress * PI))
 				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
 		effect["elapsed"] = elapsed
 		if progress >= 1.0:

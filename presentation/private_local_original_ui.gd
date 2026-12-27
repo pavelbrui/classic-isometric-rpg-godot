@@ -896,7 +896,9 @@ func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
 	if spellbook_summary_label != null:
 		var spark = state.abilities_by_id.get("spark")
 		var frost = state.abilities_by_id.get("frost_nova")
+		var lightning = state.abilities_by_id.get("lightning")
 		var spark_cost := int(spark.resource_cost) if spark != null else 0
 		var frost_cost := int(frost.resource_cost) if frost != null else 0
-		spellbook_summary_label.text = tr("ui.spellbook.contents") % [tr("ability.spark.name"), spark_cost, tr("ability.frost_nova.name"), frost_cost]
+		var lightning_cost := int(lightning.resource_cost) if lightning != null else 0
+		spellbook_summary_label.text = tr("ui.spellbook.contents") % [tr("ability.spark.name"), spark_cost, tr("ability.frost_nova.name"), frost_cost, tr("ability.lightning.name"), lightning_cost]
 	refresh_gameplay_windows(state, mission_view, current_gold, current_zoom)

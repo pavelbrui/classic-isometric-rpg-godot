@@ -60,7 +60,7 @@
       "range": 4,
       "resource": 80,
       "max_resource": 80,
-      "abilities": ["spark", "frost_nova"],
+      "abilities": ["spark", "frost_nova", "lightning"],
       "name_key": "unit.hero_lyra.name"
     },
     {
@@ -143,11 +143,32 @@
       "aoe_radius": 1,
       "requires_line_of_sight": true,
       "target_mode": "enemy_unit"
+    },
+    {
+      "id": "lightning",
+      "name_key": "ability.lightning.name",
+      "name": "Lightning",
+      "effect_id": "effect_lightning",
+      "range": 7,
+      "resource_cost": 18,
+      "cooldown_ticks": 68,
+      "aoe_radius": 0,
+      "chain_radius_cells": 3.6,
+      "chain_damage_percent": 65,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
     }
   ],
   "effects": [
     {"id": "effect_spark", "damage": 18, "status_id": "", "status_duration_ticks": 0, "status_magnitude": 0},
-    {"id": "effect_frost_nova", "damage": 8, "status_id": "chilled", "status_duration_ticks": 40, "status_magnitude": 1}
+    {"id": "effect_frost_nova", "damage": 8, "status_id": "chilled", "status_duration_ticks": 40, "status_magnitude": 1},
+    {
+      "id": "effect_lightning",
+      "damage": 48,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    }
   ],
   "dialogues": [
     {
@@ -208,6 +229,7 @@
     "ability.error.unknown_ability",
     "ability.error.unsupported_target_mode",
     "ability.frost_nova.name",
+    "ability.lightning.name",
     "ability.spark.name",
     "dialogue.renn.lantern",
     "event.ability_hit",

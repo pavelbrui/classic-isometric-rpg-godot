@@ -2,6 +2,7 @@ keys,en,ru
 ability.spark.name,Spark,Искра
 ability.frost_nova.name,Frost Nova,Ледяная волна
 ability.stone_curse.name,Stone Curse,Окаменение
+ability.lightning.name,Lightning,Молния
 ability.error.invalid_target,Invalid ability target.,Неверная цель способности.
 ability.error.living_hero_required,A living hero is required.,Нужен живой герой.
 ability.error.unknown_ability,The hero does not know this ability.,Герой не знает эту способность.
@@ -59,7 +60,7 @@ ui.menu_continue,Continue game,Продолжить игру
 ui.language,Language,Язык
 ui.inventory.contents,Pack: %s,Сумка: %s
 ui.inventory.empty,Empty,Пусто
-ui.spellbook.contents,Spells: %s · %d · %s · %d,Заклинания: %s · %d · %s · %d
+ui.spellbook.contents,Spells: %s · %d · %s · %d · %s · %d,Заклинания: %s · %d · %s · %d · %s · %d
 ui.talk,Talk,Говорить
 ui.load,Load,Загрузить
 ui.focus_hero,Hero,Герой
