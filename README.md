@@ -6,7 +6,7 @@ A self-contained 2D tactical-RPG prototype using original synthetic game data an
 
 Godot **4.7.2 stable**, GDScript and the Compatibility renderer are required. Run `godot --path .` to open the project and `./tools/check.sh` for project import, regression checks, localization tests, GUT tests and headless scene smoke.
 
-The latest full check with private local references present passed **127 regression checks**, **57 localization checks**, and **14 GUT tests with 590 assertions**, followed by a headless scene smoke. The localization catalog contains 184 required keys and 203 bilingual entries. The checks include a touch routed through the input layer to a selected hero's exact destination and arrival, plus a real enemy AI step using an extracted walking frame. Native viewport smoke tests also covered 390×844 and 844×390 layouts. Real iPhone/Safari and Android-device tests remain open. See [P2 status](docs/P2_STATUS.md).
+The latest full check with private local references present passed **127 regression checks**, **57 localization checks**, and **17 GUT tests with 614 assertions**, followed by a headless scene smoke. The localization catalog contains 193 required keys and 212 bilingual entries. The checks include a touch routed through the input layer to a selected hero's exact destination and arrival, plus a real enemy AI step using an extracted walking frame. Native viewport smoke tests also covered 390×844 and 844×390 layouts. Real iPhone/Safari and Android-device tests remain open. See [P2 status](docs/P2_STATUS.md).
 
 ## Web prototype
 
@@ -19,6 +19,10 @@ python3 -m http.server 8000 --directory export/iphone-web
 ```
 
 Open the served URL in a compatible browser. PWA/service-worker features require a secure HTTPS origin or localhost; a local file URL is insufficient. The Web preset emits a manifest, service worker, offline page and icons, but a custom versioned cache/update policy is not implemented. Saves stay in that browser’s local storage; they may be removed when site data is cleared or evicted and do not sync across devices. This is a prototype, not a native iOS app. The game starts paused so the player can examine the map before pressing Start.
+
+## Web-main town and armor port
+
+The pause menu now opens a Plagat town hub using the panorama from [AllodisWorld main at `aacc426`](https://github.com/pavelbrui/AllodisWorld/blob/aacc42693a8ef0991bea50a86a53641fff9ffdb2/src/assets/images/plagat_town_panorama_1798314818861.jpg). Its Market and Blacksmith actions reuse the existing trade and equipment screens. Equipped armor can be improved three times for 25, 50, and 75 gold; each rank adds one armor point and is saved on that item instance. This is a small 2D hub slice, not a port of the web React/Three.js runtime, and combat remains 2D.
 
 ## Controls
 

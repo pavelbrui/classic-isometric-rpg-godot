@@ -169,7 +169,7 @@ func armor_bonus_for(owner_id: String) -> int:
 		var item_record: Dictionary = items_by_id.get(str(instance_id_value), {})
 		var definition = item_defs_by_id.get(str(item_record.get("item_def_id", "")))
 		if definition != null:
-			total += int(definition.armor_bonus)
+			total += int(definition.armor_bonus) + int(item_record.get("upgrade_level", 0))
 	return total
 
 func apply_triggers(event: Dictionary) -> Array[Dictionary]:

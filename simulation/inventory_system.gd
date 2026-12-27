@@ -85,6 +85,19 @@ func equip(owner_id: String, instance_id: String) -> bool:
 	_emit_changed(owner_id, {"type": "item_equipped", "instance_id": instance_id, "slot": slot, "replaced_instance_id": previous})
 	return true
 
+func upgrade_armor(owner_id: String, instance_id: String, max_level: int = 3) -> Dictionary:
+	var instance = _find_instance(owner_id, instance_id)
+	if instance == null or not item_defs.has(instance.item_def_id):
+		return {"ok": false, "reason": "item_missing"}
+	var definition = item_defs[instance.item_def_id]
+	if str(definition.equip_slot) != "armor":
+		return {"ok": false, "reason": "not_armor"}
+	if instance.upgrade_level >= max_level:
+		return {"ok": false, "reason": "max_level"}
+	instance.upgrade_level += 1
+	_emit_changed(owner_id, {"type": "armor_upgraded", "instance_id": instance_id, "upgrade_level": instance.upgrade_level})
+	return {"ok": true, "upgrade_level": instance.upgrade_level}
+
 func unequip(owner_id: String, slot: String) -> bool:
 	if slot.is_empty() or not equipped_by_owner.has(owner_id) or not equipped_by_owner[owner_id].has(slot):
 		return false
@@ -122,6 +135,13 @@ func restore(data: Dictionary) -> Array[String]:
 			var result := add_item(owner_id, str(item_data.get("item_def_id", "")), str(item_data.get("id", "")), int(item_data.get("quantity", 1)), false)
 			if not bool(result.get("ok", false)):
 				errors.append(str(result.get("reason", "Invalid saved inventory item.")))
+				continue
+			var upgrade_level := int(item_data.get("upgrade_level", 0))
+			var item_instance = _find_instance(owner_id, str(item_data.get("id", "")))
+			if upgrade_level < 0 or upgrade_level > 3 or (upgrade_level > 0 and str(item_defs[item_instance.item_def_id].equip_slot) != "armor"):
+				errors.append("Saved item '%s' has an invalid armor upgrade level." % str(item_data.get("id", "")))
+			else:
+				item_instance.upgrade_level = upgrade_level
 		for slot_value in owner_data.get("equipped", {}).keys():
 			var instance_id := str(owner_data.equipped[slot_value])
 			if not equip(owner_id, instance_id):
