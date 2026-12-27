@@ -81,6 +81,13 @@ ui.save_failed,Save failed: %s,Не удалось сохранить: %s
 ui.load_failed,Load failed: %s,Не удалось загрузить: %s
 ui.select_hero_first,Select a hero first.,Сначала выберите героя.
 ui.select_hero_before_ability,Select a hero before casting.,Выберите героя перед применением заклинания.
+ui.select_spell_first,Select a spell then tap a target tile.,Сначала выберите заклинание затем коснитесь клетки цели.
+ui.spellbook.title,Spellbook,Книга заклинаний
+ui.spellbook.select_prompt,Choose a spell then tap a target tile.,Выберите заклинание затем коснитесь клетки цели.
+ui.spellbook.no_selected_spells,No spells for the selected heroes.,У выбранных героев нет заклинаний.
+ui.spell_target_hint,%s selected. Tap a target tile.,Выбрано заклинание «%s». Коснитесь клетки цели.
+ui.spell_target_queued,%s queued for the chosen tile.,«%s» выбрано для применения в отмеченной клетке.
+ui.spell_target_cancelled,Spell targeting cancelled.,Выбор цели заклинания отменён.
 ui.no_hostile_in_range,No hostile target is in range. Move closer.,Нет противников в радиусе. Подойдите ближе.
 ui.select_hero_before_interaction,Select a hero before interacting.,Выберите героя для взаимодействия.
 ui.move_next_to_npc,Move next to an NPC and tap Talk.,Подойдите к персонажу и нажмите «Говорить».

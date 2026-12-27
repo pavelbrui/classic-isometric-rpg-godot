@@ -356,6 +356,8 @@ func _test_ability_resolver(data: Dictionary) -> void:
 	actor.cell = Vector2i(14, 10)
 	var spark_preview: Dictionary = AbilityResolverScript.preview(mission, actor.id, "spark", target.cell)
 	_check(bool(spark_preview.get("ok", false)) and spark_preview.affected_unit_ids == ["enemy_ashfang"], "Spark preview validates range and identifies its single target")
+	var empty_spark_preview: Dictionary = AbilityResolverScript.preview(mission, actor.id, "spark", Vector2i(15, 9))
+	_check(not bool(empty_spark_preview.get("ok", true)) and empty_spark_preview.get("reason_key") == "ability.error.choose_hostile", "single-target Spark rejects an empty target cell")
 	var resource_before: int = actor.resource_points
 	var spark_result: Dictionary = AbilityResolverScript.resolve(mission, actor.id, "spark", target.cell, 10)
 	_check(bool(spark_result.get("ok", false)) and actor.resource_points == resource_before - 5, "Spark consumes its declared resource cost")
@@ -366,7 +368,7 @@ func _test_ability_resolver(data: Dictionary) -> void:
 	_check(preview_rejection.get("reason_key") == "ability.error.on_cooldown" and resolve_rejection.get("reason_key") == "ability.error.on_cooldown", "ability rejection exposes a stable localization reason in preview and execution")
 
 	var aoe_data: Dictionary = data.duplicate(true)
-	aoe_data.units[6].cell = [18, 10]
+	aoe_data.units[6].cell = [16, 11]
 	var aoe_mission = MissionStateScript.new()
 	var aoe_errors: Array[String] = aoe_mission.configure(aoe_data)
 	_check(aoe_errors.is_empty(), "AoE fixture places two hostiles within the synthetic blast")
@@ -374,9 +376,10 @@ func _test_ability_resolver(data: Dictionary) -> void:
 	var aoe_target = aoe_mission.units_by_id["enemy_ashfang"]
 	aoe_mission.grid.move_unit(aoe_actor.id, aoe_actor.cell, Vector2i(14, 10))
 	aoe_actor.cell = Vector2i(14, 10)
-	var nova_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "frost_nova", aoe_target.cell)
-	_check(bool(nova_preview.get("ok", false)) and nova_preview.affected_unit_ids.has("enemy_ashfang") and nova_preview.affected_unit_ids.has("enemy_mossling"), "Frost Nova preview includes all hostile units in its AoE")
-	var nova_result: Dictionary = AbilityResolverScript.resolve(aoe_mission, aoe_actor.id, "frost_nova", aoe_target.cell, 11)
+	var empty_center := Vector2i(16, 10)
+	var nova_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "frost_nova", empty_center)
+	_check(bool(nova_preview.get("ok", false)) and nova_preview.affected_cells.has(empty_center) and nova_preview.affected_unit_ids.has("enemy_ashfang") and nova_preview.affected_unit_ids.has("enemy_mossling"), "Frost Nova accepts an empty center tile and previews every hostile in its AoE")
+	var nova_result: Dictionary = AbilityResolverScript.resolve(aoe_mission, aoe_actor.id, "frost_nova", empty_center, 11)
 	var nova_target = aoe_mission.units_by_id["enemy_ashfang"]
 	_check(bool(nova_result.get("ok", false)) and int(nova_target.statuses_by_id.get("chilled", {}).get("remaining_ticks", 0)) == 40, "Frost Nova applies its timed status effect")
 	_check(aoe_actor.resource_points == 88 and int(aoe_actor.cooldowns_by_ability.get("frost_nova", 0)) == 60, "Frost Nova consumes resource and starts its longer cooldown")

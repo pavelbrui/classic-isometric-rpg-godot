@@ -81,6 +81,11 @@ var spark_button: Button
 var talk_button: Button
 var focus_button: Button
 var frost_button: Button
+var spellbook_panel: PanelContainer
+var spellbook_title: Label
+var spellbook_hint: Label
+var spellbook_grid: GridContainer
+var spellbook_cancel_button: Button
 var ability_row: HBoxContainer
 var main_action_row: HBoxContainer
 var portrait_hud_button: Button
@@ -184,6 +189,7 @@ func _ready() -> void:
 	add_child(mission_view)
 	mission_view.setup(mission_state, simulation, private_original_world)
 	mission_view.selection_changed.connect(_on_selection_changed)
+	mission_view.spell_selection_changed.connect(_refresh_spellbook)
 	mission_view.feedback_changed.connect(_on_feedback_changed)
 	mission_view.preview_changed.connect(_on_preview_changed)
 	mission_view.simulation_event.connect(_on_simulation_event)
@@ -486,6 +492,7 @@ func _build_mission_ui() -> void:
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
 	canvas.add_child(private_classic_ui)
+	_build_spellbook(canvas, ui_theme)
 	mission_briefing_screen = MissionBriefingScreenScript.new()
 	mission_briefing_screen.name = "MissionBriefingScreen"
 	mission_briefing_screen.setup(mission_state, mission_fixture_data, ui_theme, not has_started)
@@ -499,6 +506,84 @@ func _build_mission_ui() -> void:
 	mission_summary_screen.dismiss_requested.connect(_close_mission_summary)
 	canvas.add_child(mission_summary_screen)
 	_refresh_localized_ui()
+
+func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
+	spellbook_panel = PanelContainer.new()
+	spellbook_panel.name = "CornerSpellbook"
+	spellbook_panel.custom_minimum_size = Vector2(224, 0)
+	spellbook_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	spellbook_panel.theme = ui_theme
+	spellbook_panel.theme_type_variation = &"WindowPanel"
+	spellbook_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canvas.add_child(spellbook_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	spellbook_panel.add_child(column)
+	spellbook_title = Label.new()
+	spellbook_title.name = "SpellbookTitle"
+	spellbook_title.theme_type_variation = &"Ink"
+	spellbook_title.add_theme_font_size_override("font_size", 15)
+	column.add_child(spellbook_title)
+	spellbook_hint = Label.new()
+	spellbook_hint.name = "SpellbookHint"
+	spellbook_hint.theme_type_variation = &"Ink"
+	spellbook_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spellbook_hint.custom_minimum_size = Vector2(192, 30)
+	spellbook_hint.add_theme_font_size_override("font_size", 13)
+	column.add_child(spellbook_hint)
+	spellbook_grid = GridContainer.new()
+	spellbook_grid.name = "SpellbookChoices"
+	spellbook_grid.columns = 2
+	spellbook_grid.add_theme_constant_override("h_separation", 4)
+	spellbook_grid.add_theme_constant_override("v_separation", 4)
+	column.add_child(spellbook_grid)
+	spellbook_cancel_button = Button.new()
+	spellbook_cancel_button.name = "CancelSpellTargeting"
+	spellbook_cancel_button.custom_minimum_size = Vector2(0, 46)
+	spellbook_cancel_button.add_theme_font_size_override("font_size", 15)
+	_style_classic_button(spellbook_cancel_button)
+	spellbook_cancel_button.pressed.connect(mission_view.cancel_spell_targeting)
+	column.add_child(spellbook_cancel_button)
+	_refresh_spellbook()
+
+func _refresh_spellbook(_ability_id: String = "") -> void:
+	if spellbook_panel == null or mission_view == null:
+		return
+	spellbook_title.text = tr("ui.spellbook.title")
+	spellbook_cancel_button.text = tr("ui.cancel")
+	var spell_ids: Array[String] = mission_view.available_spell_ids()
+	var existing_ids: Array[String] = []
+	for child in spellbook_grid.get_children():
+		existing_ids.append(str(child.get_meta("ability_id", "")))
+	if existing_ids != spell_ids:
+		for child in spellbook_grid.get_children():
+			spellbook_grid.remove_child(child)
+			child.free()
+		for ability_id in spell_ids:
+			var button := Button.new()
+			button.name = "Spell_%s" % ability_id
+			button.set_meta("ability_id", ability_id)
+			button.text = mission_view.localized_ability_name(ability_id)
+			button.toggle_mode = true
+			button.custom_minimum_size = Vector2(102, 48)
+			button.add_theme_font_size_override("font_size", 15)
+			_style_classic_button(button)
+			button.pressed.connect(mission_view.select_spell.bind(ability_id))
+			spellbook_grid.add_child(button)
+	for child in spellbook_grid.get_children():
+		var spell_button := child as Button
+		if spell_button != null:
+			spell_button.button_pressed = str(spell_button.get_meta("ability_id", "")) == mission_view.selected_ability_id
+	var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
+	spellbook_cancel_button.visible = targeting
+	if targeting:
+		var selected_name: String = mission_view.localized_ability_name(mission_view.selected_ability_id)
+		spellbook_hint.text = tr("ui.spell_target_hint") % [selected_name]
+	elif spell_ids.is_empty():
+		spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
+	else:
+		spellbook_hint.text = tr("ui.spellbook.select_prompt")
+	spellbook_panel.visible = true
 
 func _style_classic_button(button: Button, featured: bool = false) -> void:
 	# The shared theme supplies textured normal/hover/pressed states and keeps icons crisp.
@@ -817,6 +902,17 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	else:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
+	_layout_spellbook(effective_size, portrait_phone)
+
+func _layout_spellbook(effective_size: Vector2, portrait_phone: bool) -> void:
+	if spellbook_panel == null:
+		return
+	spellbook_panel.custom_minimum_size.x = minf(232.0, maxf(190.0, effective_size.x - 24.0))
+	spellbook_panel.reset_size()
+	spellbook_panel.size = spellbook_panel.get_combined_minimum_size()
+	var x := maxf(8.0, effective_size.x - spellbook_panel.size.x - 12.0)
+	var y := 12.0 if portrait_phone else maxf(8.0, effective_size.y - spellbook_panel.size.y - 12.0)
+	spellbook_panel.position = Vector2(x, y)
 
 func _toggle_locale() -> void:
 	var current := TranslationServer.get_locale().substr(0, 2)
@@ -1257,6 +1353,7 @@ func _start_briefing_mission() -> void:
 	_on_feedback_changed("ui.simulation_running", [])
 
 func _on_selection_changed(unit_id: String) -> void:
+	_refresh_spellbook()
 	var unit = mission_state.units_by_id.get(unit_id)
 	if unit == null:
 		selected_label.text = tr("ui.no_active_heroes")
