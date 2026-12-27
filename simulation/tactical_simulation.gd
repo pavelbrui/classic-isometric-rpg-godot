@@ -17,6 +17,8 @@ var pending_paths: Dictionary = {}
 var moved_this_action: Dictionary = {}
 var enemy_ai: RefCounted
 var party_ai: RefCounted
+var active_party_ids: Array[String] = []
+var active_party_selection_initialized: bool = false
 var last_ai_path_queries: int = 0
 var halt_after_current_advance_requested: bool = false
 
@@ -27,6 +29,30 @@ func _init(state: Variant = null) -> void:
 
 func queue_command(command: Dictionary) -> void:
 	queued_commands.append(command.duplicate(true))
+
+func set_active_party(unit_ids: Array) -> void:
+	var next_active_ids: Array[String] = []
+	if mission_state != null:
+		for unit_id_value in unit_ids:
+			var unit_id := str(unit_id_value)
+			var unit = mission_state.units_by_id.get(unit_id)
+			if unit != null and unit.kind == "hero" and unit.is_alive() and mission_state.party_ids.has(unit_id) and not next_active_ids.has(unit_id):
+				next_active_ids.append(unit_id)
+	for previous_id in active_party_ids:
+		if next_active_ids.has(previous_id):
+			continue
+		pending_paths.erase(previous_id)
+		for command_index in range(queued_commands.size() - 1, -1, -1):
+			var queued: Dictionary = queued_commands[command_index]
+			if str(queued.get("type", "")) == "move" and str(queued.get("unit_id", "")) == previous_id:
+				queued_commands.remove_at(command_index)
+	active_party_ids = next_active_ids
+	active_party_selection_initialized = true
+
+func is_party_active(unit_id: String) -> bool:
+	if not active_party_selection_initialized:
+		return true
+	return active_party_ids.has(unit_id)
 
 func request_halt_after_current_advance() -> void:
 	halt_after_current_advance_requested = true
@@ -98,6 +124,9 @@ func _handle_move(unit_id: String, target_value: Variant) -> void:
 	if unit == null or unit.kind != "hero" or not unit.is_alive():
 		_emit("command_rejected", "event.move_select_hero")
 		return
+	if not is_party_active(unit_id):
+		_emit("command_rejected", "event.command_inactive_hero", {"unit_id": unit_id})
+		return
 	var target_cell := Vector2i.ZERO
 	if typeof(target_value) == TYPE_VECTOR2I:
 		target_cell = target_value
@@ -125,6 +154,9 @@ func _handle_ability(unit_id: String, target_unit_id: String) -> void:
 	_handle_cast_ability(unit_id, "spark", target_cell)
 
 func _handle_cast_ability(unit_id: String, ability_id: String, target_value: Variant) -> void:
+	if not is_party_active(unit_id):
+		_emit("command_rejected", "event.command_inactive_hero", {"unit_id": unit_id})
+		return
 	var target_cell := Vector2i(-1, -1)
 	if typeof(target_value) == TYPE_VECTOR2I:
 		target_cell = target_value
@@ -147,6 +179,9 @@ func _handle_interaction(unit_id: String, target_unit_id: String) -> void:
 	if actor == null or actor.kind != "hero" or not actor.is_alive():
 		_emit("command_rejected", "event.interaction_requires_hero")
 		return
+	if not is_party_active(unit_id):
+		_emit("command_rejected", "event.command_inactive_hero", {"unit_id": unit_id})
+		return
 	if target == null or target.kind != "npc" or not target.is_alive():
 		_emit("command_rejected", "event.interaction_choose_npc")
 		return
@@ -167,7 +202,7 @@ func _advance_pending_paths() -> void:
 	for unit_id_value in unit_ids:
 		var unit_id := str(unit_id_value)
 		var unit = mission_state.units_by_id.get(unit_id)
-		if unit == null or not unit.is_alive():
+		if unit == null or not unit.is_alive() or (unit.kind == "hero" and not is_party_active(unit_id)):
 			pending_paths.erase(unit_id)
 			continue
 		var path: Array = pending_paths[unit_id]

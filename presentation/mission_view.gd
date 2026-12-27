@@ -17,6 +17,7 @@ const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICK
 var mission_state: Variant
 var simulation: Variant
 var selected_unit_id: String = ""
+var selected_unit_ids: Array[String] = []
 var ground_layer: TileMapLayer
 var decor_layer: TileMapLayer
 var collision_layer: TileMapLayer
@@ -175,6 +176,7 @@ func _make_marker(unit: Variant) -> Node2D:
 	selection.name = "SelectionRing"
 	selection.polygon = _circle_points(15.0, 24)
 	selection.color = Color(0.92, 0.69, 0.24, 0.16)
+	selection.visible = false
 	marker.add_child(selection)
 
 	var selection_edge := Line2D.new()
@@ -328,6 +330,7 @@ func _tile_for_terrain(kind: String) -> int:
 			return 0
 
 func sync_view(delta: float = 0.0, simulation_is_running: bool = false) -> void:
+	_reconcile_defeated_party_selection()
 	_sync_markers(delta, simulation_is_running)
 	_refresh_command_preview()
 	_update_spell_effects(delta)
@@ -392,8 +395,8 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 			var sprite: Sprite2D = original_sprites_by_id[unit_id]
 			var direction := int(actor_directions_by_id.get(actor_id, 8))
 			if is_walking:
-				var eased_progress := _ease_movement_progress(movement_progress)
-				var phase := mini(floori(eased_progress * float(phase_count)), phase_count - 1)
+				var walk_eased_progress := _ease_movement_progress(movement_progress)
+				var phase := mini(floori(walk_eased_progress * float(phase_count)), phase_count - 1)
 				if not _apply_original_actor_walk_frame(sprite, actor_id, direction, phase):
 					_apply_original_actor_frame(sprite, actor_id, direction)
 				actor_walking_by_id[actor_id] = true
@@ -403,10 +406,16 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 				actor_walking_by_id[actor_id] = false
 		var name_label: Label = marker.get_node("NameLabel")
 		name_label.text = "%s  %d/%d" % [localized_unit_name(unit), unit.hp, unit.max_hp]
-		name_label.modulate = Color(1.0, 1.0, 1.0, 1.0 if str(unit_id) == selected_unit_id else 0.78)
-		name_label.add_theme_font_size_override("font_size", 9 if str(unit_id) == selected_unit_id else 8)
+		var is_active: bool = selected_unit_ids.has(actor_id)
+		var is_focus: bool = actor_id == selected_unit_id
+		name_label.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_active else 0.72)
+		name_label.add_theme_font_size_override("font_size", 9 if is_focus else 8)
 		var ring: Polygon2D = marker.get_node("SelectionRing")
-		ring.visible = str(unit_id) == selected_unit_id
+		ring.visible = is_active
+		ring.color = Color(0.98, 0.76, 0.25, 0.23) if is_focus else Color(0.27, 0.83, 0.72, 0.18)
+		var ring_edge: Line2D = ring.get_node("SelectionEdge") as Line2D
+		ring_edge.default_color = Color8(255, 218, 120) if is_focus else Color8(104, 235, 205)
+		ring_edge.width = 2.5 if is_focus else 1.75
 
 func _ease_movement_progress(progress: float) -> float:
 	var clamped_progress := clampf(progress, 0.0, 1.0)
@@ -564,14 +573,80 @@ func select_unit(unit_id: String) -> void:
 	var unit = mission_state.units_by_id.get(unit_id)
 	if unit == null or unit.kind != "hero" or not unit.is_alive():
 		return
-	if unit_id != selected_unit_id:
-		destination_marker.visible = false
-		destination_unit_id = ""
+	destination_marker.visible = false
+	destination_unit_id = ""
 	selected_unit_id = unit_id
+	selected_unit_ids = [unit_id]
+	simulation.set_active_party(selected_unit_ids)
 	_clear_command_preview()
 	_sync_markers()
 	selection_changed.emit(unit_id)
 	feedback_changed.emit("ui.selected_message", [{"unit_id": unit_id}])
+
+func toggle_unit_selection(unit_id: String) -> void:
+	var unit = mission_state.units_by_id.get(unit_id)
+	if unit == null or unit.kind != "hero" or not unit.is_alive():
+		return
+	if selected_unit_ids.has(unit_id):
+		selected_unit_ids.erase(unit_id)
+		if selected_unit_id == unit_id:
+			selected_unit_id = selected_unit_ids.back() if not selected_unit_ids.is_empty() else ""
+	else:
+		selected_unit_ids.append(unit_id)
+		selected_unit_id = unit_id
+	_apply_party_selection("ui.selected_message" if not selected_unit_id.is_empty() else "ui.select_hero_first")
+
+func toggle_all_party_selection() -> void:
+	var living_party: Array[String] = []
+	for hero_id_value in mission_state.party_ids:
+		var hero_id := str(hero_id_value)
+		var hero = mission_state.units_by_id.get(hero_id)
+		if hero != null and hero.kind == "hero" and hero.is_alive():
+			living_party.append(hero_id)
+	var all_selected := not living_party.is_empty()
+	for hero_id in living_party:
+		if not selected_unit_ids.has(hero_id):
+			all_selected = false
+	if all_selected:
+		selected_unit_ids.clear()
+		selected_unit_id = ""
+	else:
+		selected_unit_ids = living_party
+		if not selected_unit_ids.has(selected_unit_id):
+			selected_unit_id = selected_unit_ids[0] if not selected_unit_ids.is_empty() else ""
+	_apply_party_selection("ui.party_selected_all" if not selected_unit_ids.is_empty() else "ui.select_hero_first")
+
+func _apply_party_selection(feedback_key: String) -> void:
+	if simulation != null:
+		simulation.set_active_party(selected_unit_ids)
+	destination_marker.visible = false
+	destination_unit_id = ""
+	_clear_command_preview()
+	_sync_markers()
+	selection_changed.emit(selected_unit_id)
+	if feedback_key == "ui.selected_message" and not selected_unit_id.is_empty():
+		feedback_changed.emit(feedback_key, [{"unit_id": selected_unit_id}])
+	else:
+		feedback_changed.emit(feedback_key, [])
+
+func _reconcile_defeated_party_selection() -> void:
+	var surviving_selection: Array[String] = []
+	for hero_id in selected_unit_ids:
+		var hero = mission_state.units_by_id.get(hero_id)
+		if hero != null and hero.kind == "hero" and hero.is_alive():
+			surviving_selection.append(hero_id)
+	if surviving_selection == selected_unit_ids:
+		return
+	selected_unit_ids = surviving_selection
+	if not selected_unit_ids.has(selected_unit_id):
+		selected_unit_id = selected_unit_ids.back() if not selected_unit_ids.is_empty() else ""
+	if simulation != null:
+		simulation.set_active_party(selected_unit_ids)
+	destination_marker.visible = false
+	destination_unit_id = ""
+	_clear_command_preview()
+	_sync_markers()
+	selection_changed.emit(selected_unit_id)
 
 func localized_unit_name(unit: Variant) -> String:
 	if unit == null:
@@ -614,7 +689,7 @@ func _preview_state_signature(cell: Vector2i) -> String:
 	var occupants := []
 	for unit in mission_state.all_units_sorted():
 		occupants.append([str(unit.id), unit.cell, int(unit.hp), int(unit.resource_points), unit.cooldowns_by_ability.duplicate(true)])
-	return JSON.stringify([selected_unit_id, cell, mission_state.grid.blocking_revision, actor.cell if actor != null else Vector2i(-1, -1), occupants])
+	return JSON.stringify([selected_unit_id, selected_unit_ids, cell, mission_state.grid.blocking_revision, actor.cell if actor != null else Vector2i(-1, -1), occupants])
 
 func _clear_command_preview() -> void:
 	command_preview = {}
@@ -664,15 +739,62 @@ func _handle_world_click(local_position: Vector2) -> void:
 		elif target.kind == "enemy":
 			_queue_ability(target.id)
 		return
-	if selected_unit_id.is_empty():
+	var active_hero_ids := _living_selected_hero_ids()
+	if active_hero_ids.is_empty():
 		feedback_changed.emit("ui.select_hero_first", [])
 		return
-	if mission_state.grid.is_walkable(cell, selected_unit_id):
-		destination_cell = cell
-		destination_unit_id = selected_unit_id
-		destination_marker.position = GridMathScript.cell_to_local(cell)
-		destination_marker.visible = true
-	simulation.queue_command({"type": "move", "unit_id": selected_unit_id, "target": cell})
+	var destinations := _formation_destinations(cell, active_hero_ids)
+	if destinations.is_empty():
+		feedback_changed.emit("event.move_no_path", [cell])
+		return
+	var focus_destination: Vector2i = destinations.get(selected_unit_id, destinations[active_hero_ids[0]])
+	destination_cell = focus_destination
+	destination_unit_id = selected_unit_id if destinations.has(selected_unit_id) else active_hero_ids[0]
+	destination_marker.position = GridMathScript.cell_to_local(focus_destination)
+	destination_marker.visible = true
+	for hero_id in active_hero_ids:
+		if destinations.has(hero_id):
+			simulation.queue_command({"type": "move", "unit_id": hero_id, "target": destinations[hero_id]})
+
+func _living_selected_hero_ids() -> Array[String]:
+	var result: Array[String] = []
+	for hero_id_value in mission_state.party_ids:
+		var hero_id := str(hero_id_value)
+		var hero = mission_state.units_by_id.get(hero_id)
+		if selected_unit_ids.has(hero_id) and hero != null and hero.kind == "hero" and hero.is_alive():
+			result.append(hero_id)
+	return result
+
+func _formation_destinations(target_cell: Vector2i, hero_ids: Array[String]) -> Dictionary:
+	var candidates: Array[Vector2i] = []
+	for y in range(mission_state.height):
+		for x in range(mission_state.width):
+			candidates.append(Vector2i(x, y))
+	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var distance_a := absi(a.x - target_cell.x) + absi(a.y - target_cell.y)
+		var distance_b := absi(b.x - target_cell.x) + absi(b.y - target_cell.y)
+		if distance_a == distance_b:
+			if a.y == b.y:
+				return a.x < b.x
+			return a.y < b.y
+		return distance_a < distance_b
+	)
+	var destinations: Dictionary = {}
+	var reserved_cells: Dictionary = {}
+	for hero_id in hero_ids:
+		var hero = mission_state.units_by_id.get(hero_id)
+		if hero == null:
+			continue
+		for candidate in candidates:
+			if reserved_cells.has(candidate):
+				continue
+			var path: Array[Vector2i] = mission_state.grid.find_path(hero.cell, candidate, hero_id)
+			if path.is_empty():
+				continue
+			reserved_cells[candidate] = hero_id
+			destinations[hero_id] = candidate
+			break
+	return destinations
 
 func try_cast_nearest_enemy() -> void:
 	var actor = mission_state.units_by_id.get(selected_unit_id)

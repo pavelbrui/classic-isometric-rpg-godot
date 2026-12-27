@@ -43,6 +43,15 @@ ui.pause,Pause,Пауза
 ui.party,Party,Отряд
 ui.party_health,HP,Здоровье
 ui.party_resource,MP,Энергия
+ui.party_active,Active,Активен
+ui.party_inactive,Inactive,Неактивен
+ui.party_select_all,All,Все
+ui.party_select_all_tooltip,Select all living heroes,Выбрать всех живых героев
+ui.party_clear_all_tooltip,Deselect all heroes,Снять выделение со всех героев
+ui.party_selected_all,All living heroes are active.,Все живые герои активны.
+ui.hero_inspect,Inspect,Осмотр
+ui.hero_inspect_tooltip,Open the selected hero's details and equipment,Открыть сведения и экипировку выбранного героя
+ui.no_active_heroes,No active heroes,Нет активных героев
 ui.resume,Resume,Продолжить
 ui.menu_continue,Continue game,Продолжить игру
 ui.language,Language,Язык
@@ -77,6 +86,7 @@ ui.select_hero_before_interaction,Select a hero before interacting.,Выбери
 ui.move_next_to_npc,Move next to an NPC and tap Talk.,Подойдите к персонажу и нажмите «Говорить».
 ui.select_hero_before_speaking,Select a hero before speaking.,Выберите героя для разговора.
 event.command_unknown,Unknown command type: %s,Неизвестная команда: %s
+event.command_inactive_hero,Only active heroes can act.,Действовать могут только активные герои.
 event.move_select_hero,Select a living hero before moving.,Для движения выберите живого героя.
 event.move_target_invalid,Move target is not a grid cell.,Цель перемещения задана неверно.
 event.move_no_path,No open path to %s.,Нет свободного пути к клетке %s.

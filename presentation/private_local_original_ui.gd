@@ -562,6 +562,17 @@ func _on_equipment_owner_selected(index: int) -> void:
 		selected_owner_id = str(equipment_owner_picker.get_item_metadata(index))
 		_refresh_trade_and_equipment_lists()
 
+func set_equipment_owner(owner_id: String) -> void:
+	if current_state == null or not current_state.party_ids.has(owner_id):
+		return
+	selected_owner_id = owner_id
+	if equipment_owner_picker != null:
+		for index in equipment_owner_picker.item_count:
+			if str(equipment_owner_picker.get_item_metadata(index)) == owner_id:
+				equipment_owner_picker.select(index)
+				break
+	_refresh_trade_and_equipment_lists()
+
 func _refresh_trade_and_equipment_lists() -> void:
 	if current_state == null:
 		return

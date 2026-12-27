@@ -55,7 +55,10 @@ func advance_party(simulation: Variant) -> Array[Dictionary]:
 	for hero_id_value in mission_state.party_ids:
 		if budget <= 0:
 			break
-		var hero = mission_state.units_by_id.get(str(hero_id_value))
+		var hero_id := str(hero_id_value)
+		if not simulation.is_party_active(hero_id):
+			continue
+		var hero = mission_state.units_by_id.get(hero_id)
 		if hero == null or hero.kind != "hero" or not hero.is_alive():
 			continue
 		var target = _nearest_living_enemy_in_range(mission_state, hero)

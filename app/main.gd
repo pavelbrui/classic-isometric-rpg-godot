@@ -8,6 +8,7 @@ const GridMathScript = preload("res://simulation/grid_math.gd")
 const InputRouterScript = preload("res://input/input_router.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 const TradeSystemScript = preload("res://simulation/trade_system.gd")
+const OriginalActorScript = preload("res://presentation/original_actor.gd")
 const PrivateLocalOriginalUIScript = preload("res://presentation/private_local_original_ui.gd")
 const PrivateLocalOriginalWorldScript = preload("res://presentation/private_local_original_world.gd")
 const MissionBriefingScreenScript = preload("res://presentation/mission_briefing_screen.gd")
@@ -36,7 +37,11 @@ var selected_label: Label
 var health_bar: ProgressBar
 var party_heading: Label
 var party_row: HBoxContainer
+var party_panel: PanelContainer
+var party_select_all_button: Button
+var party_inspect_button: Button
 var party_buttons: Dictionary = {}
+var party_name_labels: Dictionary = {}
 var party_stat_labels: Dictionary = {}
 var party_health_bars: Dictionary = {}
 var party_resource_bars: Dictionary = {}
@@ -243,6 +248,7 @@ func _build_mission_ui() -> void:
 	mission_panel.theme_type_variation = &"WindowPanel"
 	mission_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	canvas.add_child(mission_panel)
+	_build_party_panel(canvas, ui_theme)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
@@ -346,16 +352,6 @@ func _build_mission_ui() -> void:
 	health_bar.show_percentage = false
 	health_bar.theme_type_variation = &"RedBar"
 	menu_content.add_child(health_bar)
-	party_heading = Label.new()
-	party_heading.name = "PartyHeading"
-	party_heading.text = tr("ui.party")
-	party_heading.theme_type_variation = &"Ink"
-	party_heading.add_theme_font_size_override("font_size", 12)
-	menu_content.add_child(party_heading)
-	party_row = HBoxContainer.new()
-	party_row.name = "PartyStatus"
-	party_row.add_theme_constant_override("separation", 4)
-	menu_content.add_child(party_row)
 	_build_party_status()
 
 	start_pause_button = Button.new()
@@ -498,8 +494,52 @@ func _style_classic_button(button: Button, featured: bool = false) -> void:
 	if featured:
 		button.add_theme_font_size_override("font_size", 19)
 
+func _build_party_panel(canvas: CanvasLayer, ui_theme: Theme) -> void:
+	party_panel = PanelContainer.new()
+	party_panel.name = "PartyPortraitPanel"
+	party_panel.position = Vector2(18, 18)
+	party_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	party_panel.theme = ui_theme
+	party_panel.theme_type_variation = &"WindowPanel"
+	party_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canvas.add_child(party_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	party_panel.add_child(column)
+	var toolbar := HBoxContainer.new()
+	toolbar.add_theme_constant_override("separation", 4)
+	column.add_child(toolbar)
+	party_heading = Label.new()
+	party_heading.name = "PartyHeading"
+	party_heading.text = tr("ui.party")
+	party_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	party_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	party_heading.theme_type_variation = &"Ink"
+	party_heading.add_theme_font_size_override("font_size", 14)
+	toolbar.add_child(party_heading)
+	party_select_all_button = Button.new()
+	party_select_all_button.name = "SelectAllParty"
+	party_select_all_button.custom_minimum_size = Vector2(52, 34)
+	party_select_all_button.add_theme_font_size_override("font_size", 14)
+	_style_classic_button(party_select_all_button)
+	party_select_all_button.pressed.connect(_on_party_select_all_pressed)
+	toolbar.add_child(party_select_all_button)
+	party_inspect_button = Button.new()
+	party_inspect_button.name = "InspectSelectedHero"
+	party_inspect_button.custom_minimum_size = Vector2(82, 34)
+	party_inspect_button.add_theme_font_size_override("font_size", 13)
+	_style_classic_button(party_inspect_button)
+	party_inspect_button.pressed.connect(_open_selected_hero_equipment)
+	toolbar.add_child(party_inspect_button)
+	party_row = HBoxContainer.new()
+	party_row.name = "PartyStatus"
+	party_row.add_theme_constant_override("separation", 4)
+	column.add_child(party_row)
+	_refresh_party_toolbar()
+
 func _build_party_status() -> void:
 	party_buttons.clear()
+	party_name_labels.clear()
 	party_stat_labels.clear()
 	party_health_bars.clear()
 	party_resource_bars.clear()
@@ -509,23 +549,39 @@ func _build_party_status() -> void:
 		var hero_id := str(unit.id)
 		var card := VBoxContainer.new()
 		card.name = "PartyCard_%s" % hero_id
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size.x = 58
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card.add_theme_constant_override("separation", 1)
 		party_row.add_child(card)
 		var hero_button := Button.new()
 		hero_button.name = "Select_%s" % hero_id
-		hero_button.text = mission_view.localized_unit_name(unit)
-		hero_button.tooltip_text = hero_button.text
-		hero_button.custom_minimum_size = Vector2(0, 40)
-		hero_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hero_button.add_theme_font_size_override("font_size", 13)
+		hero_button.text = ""
+		hero_button.tooltip_text = mission_view.localized_unit_name(unit)
+		hero_button.custom_minimum_size = Vector2(54, 54)
+		hero_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		hero_button.clip_contents = true
 		_style_classic_button(hero_button)
+		var portrait := OriginalActorScript.new()
+		portrait.name = "PortraitArt"
+		portrait.configure(unit)
+		portrait.position = Vector2(27, 31)
+		portrait.scale = Vector2(2.0, 2.0)
+		hero_button.add_child(portrait)
 		hero_button.pressed.connect(_on_party_hero_pressed.bind(hero_id))
 		card.add_child(hero_button)
+		var name_label := Label.new()
+		name_label.name = "HeroName"
+		name_label.text = mission_view.localized_unit_name(unit)
+		name_label.clip_text = true
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.add_theme_font_size_override("font_size", 9)
+		name_label.add_theme_color_override("font_color", Color8(239, 225, 199))
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(name_label)
 		var stats := Label.new()
 		stats.name = "Vitals"
 		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stats.add_theme_font_size_override("font_size", 10)
+		stats.add_theme_font_size_override("font_size", 8)
 		stats.add_theme_color_override("font_color", Color8(224, 213, 190))
 		stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(stats)
@@ -536,6 +592,7 @@ func _build_party_status() -> void:
 		resource.name = "Resource"
 		card.add_child(resource)
 		party_buttons[hero_id] = hero_button
+		party_name_labels[hero_id] = name_label
 		party_stat_labels[hero_id] = stats
 		party_health_bars[hero_id] = health
 		party_resource_bars[hero_id] = resource
@@ -557,7 +614,68 @@ func _make_party_meter(fill_color: Color) -> ProgressBar:
 
 func _on_party_hero_pressed(hero_id: String) -> void:
 	if mission_view != null:
-		mission_view.select_unit(hero_id)
+		mission_view.toggle_unit_selection(hero_id)
+
+func _on_party_select_all_pressed() -> void:
+	if mission_view != null:
+		mission_view.toggle_all_party_selection()
+
+func _refresh_party_toolbar() -> void:
+	if party_select_all_button == null or party_inspect_button == null:
+		return
+	party_select_all_button.text = tr("ui.party_select_all")
+	party_select_all_button.tooltip_text = tr("ui.party_select_all_tooltip")
+	party_inspect_button.text = tr("ui.hero_inspect")
+	party_inspect_button.tooltip_text = tr("ui.hero_inspect_tooltip")
+	var selected_id := str(mission_view.selected_unit_id) if mission_view != null else ""
+	var selected = mission_state.units_by_id.get(selected_id) if mission_state != null else null
+	party_inspect_button.disabled = selected == null or not selected.is_alive()
+	var active_ids: Array = mission_view.selected_unit_ids if mission_view != null else []
+	var all_living_active: bool = not mission_state.party_ids.is_empty() if mission_state != null else false
+	if mission_state != null:
+		for hero_id_value in mission_state.party_ids:
+			var hero = mission_state.units_by_id.get(str(hero_id_value))
+			if hero != null and hero.is_alive() and not active_ids.has(str(hero_id_value)):
+				all_living_active = false
+		party_select_all_button.add_theme_color_override("font_color", Color8(255, 230, 160) if all_living_active else Color8(56, 38, 23))
+	party_select_all_button.tooltip_text = tr("ui.party_clear_all_tooltip") if all_living_active else tr("ui.party_select_all_tooltip")
+
+func _apply_party_portrait_style(button: Button, is_active: bool, is_focus: bool) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color8(54, 43, 32, 248) if is_active else Color8(31, 29, 27, 238)
+	style.border_width_left = 3 if is_active else 1
+	style.border_width_top = 3 if is_active else 1
+	style.border_width_right = 3 if is_active else 1
+	style.border_width_bottom = 3 if is_active else 1
+	style.border_color = Color8(255, 218, 120) if is_focus else Color8(104, 235, 205) if is_active else Color8(99, 82, 62)
+	style.corner_radius_top_left = 3
+	style.corner_radius_top_right = 3
+	style.corner_radius_bottom_left = 3
+	style.corner_radius_bottom_right = 3
+	style.content_margin_left = 1.0
+	style.content_margin_top = 1.0
+	style.content_margin_right = 1.0
+	style.content_margin_bottom = 1.0
+	button.add_theme_stylebox_override("normal", style)
+	button.add_theme_stylebox_override("pressed", style)
+	button.add_theme_stylebox_override("focus", style)
+	var hover_style := style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = hover_style.bg_color.lightened(0.16)
+	button.add_theme_stylebox_override("hover", hover_style)
+	button.add_theme_stylebox_override("disabled", style)
+
+func _open_selected_hero_equipment() -> void:
+	if private_classic_ui == null or mission_view == null or mission_view.selected_unit_id.is_empty():
+		return
+	var hero = mission_state.units_by_id.get(str(mission_view.selected_unit_id))
+	if hero == null or not hero.is_alive():
+		return
+	if not private_classic_ui.is_menu_open():
+		_toggle_menu()
+	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
+	private_classic_ui.set_equipment_owner(str(hero.id))
+	private_classic_ui.show_page("equipment")
+	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
 
 func _refresh_party_status() -> void:
 	if party_buttons.is_empty() or mission_state == null:
@@ -575,18 +693,23 @@ func _refresh_party_status() -> void:
 		var maximum_resource := int(unit.max_resource_points)
 		var hero_name: String = mission_view.localized_unit_name(unit)
 		var hero_button: Button = party_buttons[hero_id]
-		hero_button.text = hero_name
+		var is_active: bool = mission_view.selected_unit_ids.has(hero_id) and unit.is_alive()
+		var is_focus: bool = hero_id == str(mission_view.selected_unit_id)
 		hero_button.disabled = not unit.is_alive()
-		hero_button.add_theme_color_override("font_color", Color8(255, 230, 160) if hero_id == str(mission_view.selected_unit_id) else Color8(56, 38, 23))
-		hero_button.tooltip_text = "%s\n%s %d/%d · %s %d/%d" % [hero_name, tr("ui.party_health"), current_hp, maximum_hp, tr("ui.party_resource"), current_resource, maximum_resource]
+		_apply_party_portrait_style(hero_button, is_active, is_focus)
+		hero_button.tooltip_text = "%s · %s\n%s %d/%d · %s %d/%d" % [hero_name, tr("ui.party_active" if is_active else "ui.party_inactive"), tr("ui.party_health"), current_hp, maximum_hp, tr("ui.party_resource"), current_resource, maximum_resource]
+		var name_label: Label = party_name_labels[hero_id]
+		name_label.text = hero_name
+		name_label.add_theme_color_override("font_color", Color8(255, 230, 160) if is_focus else Color8(239, 225, 199) if is_active else Color8(162, 151, 137))
 		var stats: Label = party_stat_labels[hero_id]
-		stats.text = "%d/%d · %d/%d" % [current_hp, maximum_hp, current_resource, maximum_resource]
+		stats.text = "%d/%d" % [current_hp, maximum_hp]
 		var health: ProgressBar = party_health_bars[hero_id]
 		health.max_value = maximum_hp
 		health.value = current_hp
 		var resource: ProgressBar = party_resource_bars[hero_id]
 		resource.max_value = maxi(maximum_resource, 1)
 		resource.value = current_resource
+	_refresh_party_toolbar()
 
 func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	if mission_panel == null:
@@ -636,8 +759,9 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	private_map_button.custom_minimum_size.y = 42 if compact_landscape else 48 if is_phone else 42
 	private_map_button.add_theme_font_size_override("font_size", 16 if compact_landscape else 17 if is_phone else 15)
 	mission_select_row.visible = not portrait_compact
-	party_heading.visible = not portrait_compact and not compact_landscape
-	party_row.visible = not portrait_compact and not compact_landscape
+	party_panel.visible = true
+	party_heading.visible = true
+	party_row.visible = true
 	mission_selector.custom_minimum_size.y = 48 if is_phone else 42
 	mission_selector.add_theme_font_size_override("font_size", 17 if is_phone else 15)
 	mission_select_label.add_theme_font_size_override("font_size", 15 if is_phone else 14)
@@ -666,10 +790,15 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	event_log_label.add_theme_font_size_override("font_size", 14 if is_phone else 12)
 	menu_content.add_theme_constant_override("separation", 3 if portrait_compact else 4 if compact_landscape else 5)
 	mission_panel.reset_size()
+	party_panel.reset_size()
+	party_panel.size = party_panel.get_combined_minimum_size()
+	party_panel.position = Vector2(12.0, 12.0)
 	if portrait_phone:
 		mission_panel.position = Vector2(18.0, maxf(8.0, effective_size.y - mission_panel.get_combined_minimum_size().y - 8.0))
+	elif effective_size.x >= party_panel.size.x + panel_width + 48.0:
+		mission_panel.position = Vector2(party_panel.position.x + party_panel.size.x + 10.0, 18.0)
 	else:
-		mission_panel.position = Vector2(18.0, 18.0)
+		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
 
 func _toggle_locale() -> void:
@@ -1052,13 +1181,20 @@ func _start_briefing_mission() -> void:
 
 func _on_selection_changed(unit_id: String) -> void:
 	var unit = mission_state.units_by_id.get(unit_id)
-	if unit != null and selected_label != null:
-		selected_label.text = tr("ui.selected") % [mission_view.localized_unit_name(unit), unit.hp, unit.max_hp]
-		health_bar.max_value = maxf(float(unit.max_hp), 1.0)
-		health_bar.value = float(unit.hp)
-		_refresh_party_status()
+	if unit == null:
+		selected_label.text = tr("ui.no_active_heroes")
+		health_bar.max_value = 1.0
+		health_bar.value = 0.0
 		if frost_button != null:
-			frost_button.disabled = not unit.ability_ids.has("frost_nova")
+			frost_button.disabled = true
+		_refresh_party_status()
+		return
+	selected_label.text = tr("ui.selected") % [mission_view.localized_unit_name(unit), unit.hp, unit.max_hp]
+	health_bar.max_value = maxf(float(unit.max_hp), 1.0)
+	health_bar.value = float(unit.hp)
+	_refresh_party_status()
+	if frost_button != null:
+		frost_button.disabled = not unit.ability_ids.has("frost_nova")
 
 func _on_preview_changed(message_key: String, message_args: Array) -> void:
 	if status_label == null or message_key.is_empty():

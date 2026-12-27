@@ -319,11 +319,33 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("health_bar").get_theme_stylebox("fill") is StyleBoxTexture, "the health meter uses the licensed pixel bar art")
 	var party_row: HBoxContainer = main.get("party_row") as HBoxContainer
 	var party_buttons: Dictionary = main.get("party_buttons")
+	var party_panel: PanelContainer = main.get("party_panel") as PanelContainer
 	assert_eq(party_row.get_child_count(), 3, "the mission party status strip has one card per hero")
 	assert_true(party_buttons.has("hero_lyra") and party_buttons.has("hero_bram") and party_buttons.has("hero_nyx"), "the strip exposes every playable hero for quick selection")
+	assert_true(party_panel.visible, "the compact portrait panel is a separate persistent HUD element")
+	assert_eq(party_panel.position, Vector2(12, 12), "the party panel stays in the upper-left corner")
+	assert_not_null(party_buttons["hero_lyra"].get_node_or_null("PortraitArt"), "each square touch target contains a visible hero illustration")
 	party_buttons["hero_bram"].pressed.emit()
 	assert_eq(main.get("mission_view").selected_unit_id, "hero_bram", "tapping a party card selects that hero")
-	assert_true(main.get("mission_view").markers_by_id["hero_bram"].get_node("SelectionRing").visible, "the selected hero's world marker updates with the party strip")
+	assert_true(main.get("mission_view").selected_unit_ids.has("hero_lyra") and main.get("mission_view").selected_unit_ids.has("hero_bram"), "tapping another portrait adds that hero without clearing the active party")
+	assert_true(main.get("mission_view").markers_by_id["hero_lyra"].get_node("SelectionRing").visible, "the original active hero keeps a map ring")
+	assert_true(main.get("mission_view").markers_by_id["hero_bram"].get_node("SelectionRing").visible, "the newly active hero also receives a map ring")
+	party_buttons["hero_bram"].pressed.emit()
+	assert_false(main.get("mission_view").selected_unit_ids.has("hero_bram"), "tapping an active portrait a second time deactivates it")
+	assert_false(main.get("mission_view").markers_by_id["hero_bram"].get_node("SelectionRing").visible, "deactivated heroes lose their map ring")
+	main.get("party_select_all_button").pressed.emit()
+	assert_eq(main.get("mission_view").selected_unit_ids.size(), 3, "All activates every living party member")
+	for hero_id in ["hero_lyra", "hero_bram", "hero_nyx"]:
+		assert_true(main.get("mission_view").markers_by_id[hero_id].get_node("SelectionRing").visible, "%s shows its active map ring" % hero_id)
+	main.get("party_select_all_button").pressed.emit()
+	assert_true(main.get("mission_view").selected_unit_ids.is_empty(), "All toggles off when the full party is already active")
+	for hero_id in ["hero_lyra", "hero_bram", "hero_nyx"]:
+		assert_false(main.get("mission_view").markers_by_id[hero_id].get_node("SelectionRing").visible, "%s loses its map ring when cleared" % hero_id)
+	main.get("mission_view").select_unit("hero_nyx")
+	main.get("party_inspect_button").pressed.emit()
+	assert_true(private_ui.pages["equipment"].visible, "the separate Inspect action opens the existing equipment page")
+	assert_eq(private_ui.selected_owner_id, "hero_nyx", "equipment opens for the hero whose portrait has focus")
+	main.call("_toggle_menu")
 	main.get("mission_view").select_unit("hero_lyra")
 	main.call("_on_feedback_changed", "ui.mission_ready", [])
 	assert_eq(main.get("party_health_bars")["hero_bram"].max_value, float(main.get("mission_state").units_by_id["hero_bram"].max_hp), "each party card scales health to its own hero")
@@ -379,9 +401,10 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("main_action_row").visible, "landscape phone HUD keeps movement and interaction buttons visible")
 	assert_false(main.get("portrait_hud_button").visible, "portrait HUD toggle stays hidden in landscape")
 	assert_false(main.get("save_row").visible, "landscape phone HUD hides secondary save controls to preserve map space")
-	assert_false(party_row.visible, "compact landscape HUD hides the optional party strip to preserve map space")
+	assert_true(party_row.visible, "compact landscape HUD keeps the party portraits available")
+	assert_true(party_panel.visible, "compact landscape keeps the party panel visible")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 355.0, "landscape phone panel uses a compact width")
-	assert_eq(main.get("mission_panel").position, Vector2(18.0, 18.0), "landscape HUD keeps its existing top-left position")
+	assert_gt(main.get("mission_panel").position.x, party_panel.position.x, "landscape mission controls sit beside, not over, the party panel")
 	main.call("_apply_responsive_layout", Vector2(390, 844))
 	assert_true(main.get("portrait_hud_button").visible, "portrait phone HUD exposes a details toggle")
 	assert_false(main.get("help_label").visible, "portrait phone HUD starts compact without long help text")
@@ -390,7 +413,8 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("main_action_row").visible, "portrait HUD keeps Spark, Talk, and Hero controls available")
 	assert_true(main.get("start_pause_button").visible, "portrait HUD keeps Start/Pause reachable")
 	assert_false(main.get("save_row").visible, "portrait HUD hides secondary save controls until expanded")
-	assert_false(party_row.visible, "compact portrait HUD hides the optional party strip")
+	assert_true(party_row.visible, "compact portrait HUD keeps all party portraits touch-accessible")
+	assert_eq(party_panel.position, Vector2(12.0, 12.0), "the party portraits remain at the top-left in portrait orientation")
 	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 420.0, "compact portrait HUD leaves most of the map visible")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 354.0, "portrait phone panel stays within the 390 px viewport")
 	assert_gte(main.get("mission_panel").position.y, 8.0, "portrait HUD docks above the viewport bottom margin")
@@ -401,7 +425,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("help_label").visible, "expanded portrait HUD restores the help text")
 	assert_false(main.get("event_log_label").visible, "portrait HUD keeps only the latest status instead of a duplicate event log")
 	assert_true(main.get("save_row").visible, "expanded portrait HUD restores save and load controls")
-	assert_true(party_row.visible, "expanded portrait HUD restores touch access to the full party")
+	assert_true(party_row.visible, "expanded portrait HUD keeps touch access to the full party")
 	assert_lte(main.get("mission_panel").position.y + main.get("mission_panel").get_combined_minimum_size().y, 844.0, "expanded portrait HUD with the party strip stays inside the phone viewport")
 	assert_true(main.get("main_action_row").visible and main.get("ability_row").visible, "expansion preserves essential action and magic buttons")
 	main.get("portrait_hud_button").pressed.emit()
@@ -430,12 +454,14 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var view: Variant = main.get("mission_view")
 	var feedback_keys: Array[String] = []
 	view.feedback_changed.connect(func(key: String, _args: Array): feedback_keys.append(key))
+	var simulation = main.get("simulation")
 	view.selected_unit_id = ""
+	view.selected_unit_ids.clear()
+	simulation.set_active_party([])
 	view.call("_handle_world_click", GridMathScript.cell_to_local(Vector2i(0, 0)))
 	assert_true(feedback_keys.has("ui.select_hero_first"), "open-cell tap without a selected hero produces feedback")
 	view.select_unit("hero_lyra")
 	assert_eq(view.markers_by_id["hero_lyra"].get_node("SelectionRing").polygon.size(), 24, "selected hero uses a circular overhead selection ring")
-	var simulation = main.get("simulation")
 	var private_world: Variant = view.get("private_original_world")
 	if private_world != null and private_world.is_available():
 		var visual_test_mission = main.get("mission_state")
@@ -1004,6 +1030,94 @@ func test_adapted_missions_04_to_08_have_playable_routes_and_objective_flows() -
 			defeat_mission.grid.remove_unit(defeat_hero.id, defeat_hero.cell)
 		defeat_simulation.step()
 		assert_eq(defeat_mission.terminal_state, "defeat", "%s ends in defeat when every party hero falls" % mission.id)
+
+func test_party_commands_and_party_ai_only_use_active_heroes() -> void:
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	assert_true(bool(loaded.get("ok", false)), "the mission fixture validates for active-party commands")
+	if not bool(loaded.get("ok", false)):
+		return
+	var mission = MissionStateScript.new()
+	assert_true(mission.configure(loaded.data).is_empty(), "the active-party scenario configures")
+	var simulation = TacticalSimulationScript.new(mission)
+	var view = MissionViewScript.new()
+	get_tree().root.add_child(view)
+	view.setup(mission, simulation)
+	view.select_unit("hero_lyra")
+	view.toggle_unit_selection("hero_bram")
+	assert_eq(view.selected_unit_ids.size(), 2, "two portraits form a two-hero active group")
+	var click_cell := Vector2i(-1, -1)
+	for y in range(mission.height):
+		for x in range(mission.width):
+			var candidate := Vector2i(x, y)
+			if mission.unit_at(candidate) != null:
+				continue
+			if not mission.grid.is_walkable(candidate, "hero_lyra"):
+				continue
+			if view._formation_destinations(candidate, view._living_selected_hero_ids()).size() == 2:
+				click_cell = candidate
+				break
+		if click_cell != Vector2i(-1, -1):
+			break
+	assert_ne(click_cell, Vector2i(-1, -1), "the active heroes can receive distinct reachable formation cells")
+	if click_cell == Vector2i(-1, -1):
+		view.queue_free()
+		await get_tree().process_frame
+		return
+	view._handle_world_click(GridMathScript.cell_to_local(click_cell))
+	assert_eq(simulation.queued_commands.size(), 2, "one empty-cell tap queues movement for both active heroes")
+	var queued_ids: Array[String] = []
+	for command in simulation.queued_commands:
+		queued_ids.append(str(command.get("unit_id", "")))
+	assert_true(queued_ids.has("hero_lyra") and queued_ids.has("hero_bram"), "the group movement targets the two selected heroes")
+	view.toggle_unit_selection("hero_bram")
+	assert_eq(simulation.queued_commands.size(), 1, "deactivating a hero cancels that hero's queued movement")
+	assert_eq(str(simulation.queued_commands[0].get("unit_id", "")), "hero_lyra", "the remaining active hero keeps its movement command")
+	var rejected_inactive_events: Array[Dictionary] = []
+	simulation.event_emitted.connect(func(event: Dictionary):
+		rejected_inactive_events.append(event.duplicate(true))
+	)
+	simulation.queue_command({"type": "move", "unit_id": "hero_bram", "target": click_cell})
+	simulation.step()
+	assert_true(simulation.pending_paths.has("hero_lyra"), "the active hero starts its path")
+	assert_false(simulation.pending_paths.has("hero_bram"), "the simulation rejects a move command from an inactive hero")
+	var rejected_inactive_command := false
+	for event in rejected_inactive_events:
+		if str(event.get("message_key", "")) == "event.command_inactive_hero":
+			rejected_inactive_command = true
+	assert_true(rejected_inactive_command, "the rejected command explains that only active heroes can act")
+	view.queue_free()
+	await get_tree().process_frame
+
+	var ai_mission = MissionStateScript.new()
+	assert_true(ai_mission.configure(loaded.data).is_empty(), "the autonomous-party scenario configures independently")
+	var lyra = ai_mission.units_by_id["hero_lyra"]
+	var bram = ai_mission.units_by_id["hero_bram"]
+	var ashfang = ai_mission.units_by_id["enemy_ashfang"]
+	for hostile in ai_mission.units_by_id.values():
+		if hostile.kind == "enemy" and hostile.id != ashfang.id:
+			hostile.hp = 0
+			ai_mission.grid.remove_unit(hostile.id, hostile.cell)
+	var moved_enemy := false
+	for offset in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var adjacent_cell: Vector2i = lyra.cell + offset
+		if ai_mission.grid.move_unit(ashfang.id, ashfang.cell, adjacent_cell):
+			ashfang.cell = adjacent_cell
+			moved_enemy = true
+			break
+	assert_true(moved_enemy, "the test places one enemy beside the inactive hero")
+	if not moved_enemy:
+		return
+	var ai_simulation = TacticalSimulationScript.new(ai_mission)
+	ai_simulation.set_active_party(["hero_bram"])
+	var ashfang_hp_before: int = ashfang.hp
+	var party_actions: Array[Dictionary] = ai_simulation.party_ai.advance_party(ai_simulation)
+	assert_gt(party_actions.size(), 0, "the active hero performs an autonomous tactical action")
+	var active_damage := 0
+	for action in party_actions:
+		assert_eq(str(action.get("actor_id", "")), bram.id, "autonomous party actions are limited to the active hero")
+		if str(action.get("action", "")) == "attack":
+			active_damage += int(action.get("damage", 0))
+	assert_eq(ashfang.hp, ashfang_hp_before - active_damage, "enemy damage is exactly the damage dealt by active-hero actions")
 
 func _path_to_adjacent_unit(mission: Variant, start_cell: Vector2i, target_cell: Vector2i, moving_unit_id: String) -> Array[Vector2i]:
 	for offset in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
