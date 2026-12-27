@@ -5,12 +5,17 @@ var action_budget_per_tick: int = 4
 var path_cache: Dictionary = {}
 var last_path_queries: int = 0
 var last_actions: int = 0
+var lethal_attack_warnings: Dictionary = {}
+
+const PARTY_ENGAGEMENT_RANGE_CELLS := 8
+const MAX_HOSTILE_ATTACKS_PER_ACTION := 1
 
 func advance(simulation: Variant) -> Array[Dictionary]:
 	var mission_state = simulation.mission_state
 	var events: Array[Dictionary] = []
 	last_path_queries = 0
 	last_actions = 0
+	var attacks_this_action := 0
 	var budget := maxi(action_budget_per_tick, 0)
 	for enemy in mission_state.all_units_sorted():
 		if budget <= 0:
@@ -22,9 +27,48 @@ func advance(simulation: Variant) -> Array[Dictionary]:
 			break
 		var action_event: Dictionary
 		if GridMath.manhattan_distance(enemy.cell, target.cell) <= enemy.range_cells and GridMath.has_line_of_sight(enemy.cell, target.cell, mission_state.grid.blocked_cells):
+			if attacks_this_action >= MAX_HOSTILE_ATTACKS_PER_ACTION:
+				continue
+			var warning_event := _lethal_attack_warning(enemy, target, mission_state, simulation.tick_count)
+			if not warning_event.is_empty():
+				events.append(warning_event)
+				last_actions += 1
+				return events
 			action_event = _attack(enemy, target, mission_state, simulation.tick_count)
+			if str(action_event.get("action", "")) == "attack":
+				attacks_this_action += 1
+				lethal_attack_warnings.erase(_lethal_attack_warning_key(enemy, target))
 		else:
 			action_event = _move_toward(enemy, target, mission_state, simulation.tick_count)
+		if not action_event.is_empty():
+			events.append(action_event)
+			last_actions += 1
+		budget -= 1
+	return events
+
+func advance_party(simulation: Variant) -> Array[Dictionary]:
+	var mission_state = simulation.mission_state
+	var events: Array[Dictionary] = []
+	last_path_queries = 0
+	last_actions = 0
+	var budget := mini(maxi(action_budget_per_tick, 0), mission_state.party_ids.size())
+	for hero_id_value in mission_state.party_ids:
+		if budget <= 0:
+			break
+		var hero = mission_state.units_by_id.get(str(hero_id_value))
+		if hero == null or hero.kind != "hero" or not hero.is_alive():
+			continue
+		var target = _nearest_living_enemy_in_range(mission_state, hero)
+		if target == null:
+			path_cache.erase(hero.id)
+			continue
+		var action_event: Dictionary
+		if GridMath.manhattan_distance(hero.cell, target.cell) <= hero.range_cells and GridMath.has_line_of_sight(hero.cell, target.cell, mission_state.grid.blocked_cells):
+			action_event = _attack(hero, target, mission_state, simulation.tick_count)
+		elif simulation.pending_paths.has(hero.id) or simulation.moved_this_action.has(hero.id):
+			continue
+		else:
+			action_event = _move_toward(hero, target, mission_state, simulation.tick_count)
 		if not action_event.is_empty():
 			events.append(action_event)
 			last_actions += 1
@@ -42,6 +86,44 @@ func _nearest_living_hero(mission_state: Variant, enemy: Variant) -> Variant:
 			best = unit
 			best_distance = distance
 	return best
+
+func _nearest_living_enemy_in_range(mission_state: Variant, hero: Variant) -> Variant:
+	var best: Variant = null
+	var best_distance := PARTY_ENGAGEMENT_RANGE_CELLS + 1
+	for unit in mission_state.all_units_sorted():
+		if unit.kind != "enemy" or not unit.is_alive():
+			continue
+		var distance := GridMath.manhattan_distance(hero.cell, unit.cell)
+		if distance > PARTY_ENGAGEMENT_RANGE_CELLS:
+			continue
+		if distance < best_distance or (distance == best_distance and (best == null or unit.id < best.id)):
+			best = unit
+			best_distance = distance
+	return best
+
+func _lethal_attack_warning(enemy: Variant, target: Variant, mission_state: Variant, tick: int) -> Dictionary:
+	if target.kind != "hero" or int(enemy.cooldowns_by_ability.get("basic_attack", 0)) > 0:
+		return {}
+	var armor_bonus: int = mission_state.armor_bonus_for(target.id)
+	var incoming_damage := maxi(enemy.damage - armor_bonus, 1)
+	var warning_key := _lethal_attack_warning_key(enemy, target)
+	if incoming_damage < target.hp:
+		lethal_attack_warnings.erase(warning_key)
+		return {}
+	if lethal_attack_warnings.has(warning_key):
+		return {}
+	lethal_attack_warnings[warning_key] = true
+	return {
+		"type": "ai_action",
+		"action": "lethal_warning",
+		"actor_id": enemy.id,
+		"target_id": target.id,
+		"damage": mini(incoming_damage, target.hp),
+		"tick": tick
+	}
+
+func _lethal_attack_warning_key(enemy: Variant, target: Variant) -> String:
+	return "%s:%s" % [str(enemy.id), str(target.id)]
 
 func _attack(enemy: Variant, target: Variant, mission_state: Variant, tick: int) -> Dictionary:
 	var cooldown_key := "basic_attack"
@@ -102,7 +184,7 @@ func _nearest_open_attack_cell(enemy: Variant, target: Variant, grid: Variant) -
 			if x_offset == 0 and y_offset == 0:
 				continue
 			var cell: Vector2i = target.cell + Vector2i(x_offset, y_offset)
-			if grid.is_walkable(cell, enemy.id):
+			if grid.is_walkable(cell, enemy.id) and GridMath.has_line_of_sight(cell, target.cell, grid.blocked_cells):
 				candidates.append(cell)
 	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		var distance_a := GridMath.manhattan_distance(enemy.cell, a)

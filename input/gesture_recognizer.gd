@@ -3,6 +3,7 @@ extends RefCounted
 
 const TAP_MAX_DISTANCE := 10.0
 const TAP_MAX_DURATION := 0.35
+const LONG_PRESS_MIN_DURATION := 0.45
 
 var pointers: Dictionary = {}
 var previous_pinch_distance: float = 0.0
@@ -19,7 +20,7 @@ func feed(sample: Dictionary) -> Array[Dictionary]:
 		"down":
 			if pointers.has(pointer_id):
 				return gestures
-			pointers[pointer_id] = {"start": position, "position": position, "down_time": time_seconds, "tap_allowed": pointers.is_empty(), "moved": false}
+			pointers[pointer_id] = {"start": position, "position": position, "down_time": time_seconds, "tap_allowed": pointers.is_empty(), "moved": false, "source": str(sample.get("source", "touch"))}
 			if pointers.size() >= 2:
 				for active_id in pointers.keys():
 					pointers[active_id].tap_allowed = false
@@ -57,8 +58,11 @@ func feed(sample: Dictionary) -> Array[Dictionary]:
 				return gestures
 			var pointer_up: Dictionary = pointers[pointer_id]
 			if pointers.size() == 1 and bool(pointer_up.tap_allowed) and not bool(pointer_up.moved):
-				if time_seconds - float(pointer_up.down_time) <= TAP_MAX_DURATION:
+				var duration := time_seconds - float(pointer_up.down_time)
+				if duration <= TAP_MAX_DURATION:
 					gestures.append({"type": "tap", "position": position})
+				elif duration >= LONG_PRESS_MIN_DURATION and str(pointer_up.get("source", "touch")) == "touch":
+					gestures.append({"type": "long_press", "position": position})
 			pointers.erase(pointer_id)
 			if pointers.size() < 2:
 				_reset_pinch()

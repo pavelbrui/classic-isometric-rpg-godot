@@ -3,6 +3,12 @@ extends GutTest
 const GridMathScript = preload("res://simulation/grid_math.gd")
 const MissionLoaderScript = preload("res://content/mission_loader.gd")
 const MissionStateScript = preload("res://content/mission_state.gd")
+const TacticalSimulationScript = preload("res://simulation/tactical_simulation.gd")
+const MissionViewScript = preload("res://presentation/mission_view.gd")
+const PrivateOriginalWorldScript = preload("res://presentation/private_local_original_world.gd")
+const MissionBriefingMapScript = preload("res://presentation/mission_briefing_map.gd")
+const MissionBriefingScreenScript = preload("res://presentation/mission_briefing_screen.gd")
+const MissionSummaryScreenScript = preload("res://presentation/mission_summary_screen.gd")
 
 func test_unit_grid_math_round_trip() -> void:
 	var cell := Vector2i(7, 13)
@@ -21,6 +27,212 @@ func test_integration_fixture_builds_mission_state() -> void:
 	assert_eq(mission.units_by_id.size(), 9)
 	assert_eq(mission.grid.occupied_cells.size(), 9)
 	assert_false(mission.grid.is_walkable(Vector2i(10, 10)))
+
+func test_last_lantern_fixture_builds_short_playable_scenario() -> void:
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_02.json")
+	assert_true(bool(loaded.get("ok", false)), "The Last Lantern fixture validates")
+	if not bool(loaded.get("ok", false)):
+		return
+	var mission = MissionStateScript.new()
+	var errors: Array[String] = mission.configure(loaded.data)
+	assert_true(errors.is_empty(), "The Last Lantern configures into a playable mission state")
+	if not errors.is_empty():
+		return
+	assert_eq(mission.id, "last_lantern_02", "scenario keeps its stable mission ID")
+	assert_eq(mission.units_by_id.size(), 5, "the short scenario has a two-hero party, courier, and two enemies")
+	assert_eq(mission.quests_by_id["quest_last_lantern"].get("title_key", ""), "quest.last_lantern.title", "the new quest uses a localized title key")
+	assert_eq(mission.quests_by_id["quest_last_lantern"].get("initial_stage", ""), "find_renn", "the story begins by finding the courier")
+	assert_eq(loaded.data.get("triggers", []).size(), 3, "the short story has three interaction/defeat progression triggers")
+
+func test_two_crossings_fixture_has_passable_bridges_and_playable_mission_flow() -> void:
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_03.json")
+	assert_true(bool(loaded.get("ok", false)), "The Two Crossings fixture validates")
+	if not bool(loaded.get("ok", false)):
+		return
+	var mission = MissionStateScript.new()
+	var errors: Array[String] = mission.configure(loaded.data)
+	assert_true(errors.is_empty(), "The Two Crossings configures into a playable mission state")
+	if not errors.is_empty():
+		return
+	assert_eq(mission.id, "riverwatch_03", "the adaptation keeps its own stable scenario ID")
+	assert_eq(mission.units_by_id.size(), 10, "the adapted mission has three heroes, one guide, and six enemies")
+	assert_false(mission.grid.is_walkable(Vector2i(15, 12)), "river water is explicitly blocked")
+	assert_true(mission.grid.is_walkable(Vector2i(15, 7)), "the northern bridge remains passable")
+	assert_true(mission.grid.is_walkable(Vector2i(16, 20)), "the southern bridge remains passable")
+	var path: Array[Vector2i] = mission.grid.find_path(Vector2i(4, 12), Vector2i(18, 12), "hero_lyra")
+	assert_false(path.is_empty(), "the party can reach the east bank through a bridge")
+	var uses_bridge := false
+	for cell in path:
+		if cell.x in [15, 16] and ((cell.y >= 6 and cell.y <= 8) or (cell.y >= 19 and cell.y <= 21)):
+			uses_bridge = true
+	assert_true(uses_bridge, "the route between banks crosses a designated bridge cell")
+	var started: Array[Dictionary] = mission.apply_triggers({"type":"interaction", "target_unit_id":"npc_tamsin"})
+	assert_eq(started.size(), 1, "speaking to the guide starts the crossing objective")
+	var completed: Array[Dictionary] = mission.apply_triggers({"type":"enemy_defeated", "target_id":"enemy_orc_chief"})
+	assert_eq(completed.size(), 1, "defeating the chief completes the story objective")
+	assert_true(mission.quest_states_by_id["quest_riverwatch"].complete, "the adapted quest reaches its completed state")
+	var simulation = TacticalSimulationScript.new(mission)
+	var defeated := 0
+	for unit in mission.units_by_id.values():
+		if unit.kind == "enemy":
+			unit.hp = 0
+			defeated += 1
+	simulation.call("_evaluate_mission_state")
+	assert_eq(defeated, 6, "the full encounter is represented in simulation state")
+	assert_eq(mission.terminal_state, "victory", "eliminating all adapted encounter enemies produces a mission victory")
+
+func test_briefing_map_uses_fixture_markers_without_inventing_chests() -> void:
+	for fixture_path in ["res://content/fixtures/mission_01.json", "res://content/fixtures/mission_02.json", "res://content/fixtures/mission_03.json"]:
+		var loaded := MissionLoaderScript.load_fixture(fixture_path)
+		assert_true(bool(loaded.get("ok", false)), "%s validates for briefing preview" % fixture_path)
+		if not bool(loaded.get("ok", false)):
+			continue
+		var mission = MissionStateScript.new()
+		var errors: Array[String] = mission.configure(loaded.data)
+		assert_true(errors.is_empty(), "%s configures for briefing preview" % fixture_path)
+		if not errors.is_empty():
+			continue
+		var map_preview = MissionBriefingMapScript.new()
+		map_preview.configure(mission, loaded.data)
+		var counts: Dictionary = map_preview.get_marker_counts()
+		if mission.id == "green_march_01":
+			assert_eq(counts.get("starts", -1), 3, "first scenario marks each party starting point")
+			assert_eq(counts.get("enemies", -1), 4, "first scenario reads all enemies from its fixture")
+			assert_eq(counts.get("bosses", -1), 1, "first scenario highlights the final enemy quest target")
+		elif mission.id == "last_lantern_02":
+			assert_eq(counts.get("starts", -1), 2, "second scenario marks each party starting point")
+			assert_eq(counts.get("enemies", -1), 2, "second scenario reads both enemies from its fixture")
+			assert_eq(counts.get("bosses", -1), 1, "second scenario highlights the final enemy quest target")
+		elif mission.id == "riverwatch_03":
+			assert_eq(counts.get("starts", -1), 3, "third scenario marks each party starting point")
+			assert_eq(counts.get("enemies", -1), 6, "third scenario reads every river-crossing enemy")
+			assert_eq(counts.get("bosses", -1), 1, "third scenario highlights the orc chief as its boss")
+		assert_eq(counts.get("chests", -1), 0, "fixture with no chest locations shows no invented treasure markers")
+		map_preview.free()
+
+func test_spell_hit_feedback_is_distinct_and_visual_only() -> void:
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	assert_true(bool(loaded.get("ok", false)), "the mission fixture validates for spell feedback")
+	if not bool(loaded.get("ok", false)):
+		return
+	var mission = MissionStateScript.new()
+	var errors: Array[String] = mission.configure(loaded.data)
+	assert_true(errors.is_empty(), "mission state configures for spell feedback")
+	if not errors.is_empty():
+		return
+	var simulation = TacticalSimulationScript.new(mission)
+	var hero = mission.units_by_id["hero_lyra"]
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	var enemy_hp_before: int = enemy.hp
+	var hero_resource_before: int = hero.resource_points
+	var tick_before: int = simulation.tick_count
+	var view = MissionViewScript.new()
+	get_tree().root.add_child(view)
+	view.setup(mission, simulation)
+	var actor_position: Vector2 = view.markers_by_id[hero.id].position
+	var target_position: Vector2 = view.markers_by_id[enemy.id].position
+	view.call("_on_simulation_event", {
+		"type": "ability_hit",
+		"actor_id": hero.id,
+		"target_id": enemy.id,
+		"ability_id": "spark"
+	})
+	assert_eq(view.active_spell_effects.size(), 1, "Spark hit creates one short-lived visual effect")
+	var spark_effect: Dictionary = view.active_spell_effects[0]
+	assert_eq(str(spark_effect.get("kind", "")), "spark", "Spark uses its electrical bolt effect")
+	var spark_root: Node2D = spark_effect.get("root") as Node2D
+	assert_true(spark_root != null and spark_root.has_node("SparkOrb") and spark_root.has_node("ImpactRing"), "Spark effect contains a moving bolt core and impact ring")
+	view.sync_view(0.12, false)
+	var spark_orb: Polygon2D = spark_root.get_node("SparkOrb") as Polygon2D
+	assert_ne(spark_orb.position, actor_position, "Spark projectile moves away from its caster")
+	assert_ne(spark_orb.position, target_position, "Spark projectile travels toward, rather than appearing only on, its target")
+	var target_flash: Line2D = view.markers_by_id[enemy.id].get_node("AbilityHitFlash") as Line2D
+	assert_eq(target_flash.default_color, Color8(255, 211, 91, 245), "Spark outlines its target in warm gold")
+	view.call("_on_simulation_event", {
+		"type": "ability_hit",
+		"actor_id": hero.id,
+		"target_id": enemy.id,
+		"ability_id": "frost_nova"
+	})
+	assert_eq(view.active_spell_effects.size(), 2, "a Frost Nova hit adds an independent effect")
+	var frost_effect: Dictionary = view.active_spell_effects[1]
+	assert_eq(str(frost_effect.get("kind", "")), "frost_nova", "Frost Nova uses its own ice burst")
+	var frost_root: Node2D = frost_effect.get("root") as Node2D
+	assert_true(frost_root != null and frost_root.has_node("OuterIceRing") and frost_root.has_node("IceShard_0"), "Frost Nova shows expanding ice rings and shards")
+	view.sync_view(0.12, false)
+	assert_eq(target_flash.default_color, Color8(122, 224, 255, 245), "Frost Nova outlines its target in icy cyan")
+	assert_gt(frost_root.scale.x, 0.22, "Frost Nova rings expand over time")
+	view.sync_view(0.18, false)
+	assert_eq(view.active_spell_effects.size(), 1, "the faster Spark effect cleans itself up independently")
+	assert_eq(str(view.active_spell_effects[0].get("kind", "")), "frost_nova", "Frost Nova remains visible after Spark ends")
+	view.sync_view(0.22, false)
+	assert_eq(view.active_spell_effects.size(), 0, "the Frost Nova burst also removes itself after its animation")
+	assert_eq(enemy.hp, enemy_hp_before, "visual feedback does not change target HP")
+	assert_eq(hero.resource_points, hero_resource_before, "visual feedback does not spend resources")
+	assert_eq(simulation.tick_count, tick_before, "visual feedback does not advance simulation ticks")
+	view.queue_free()
+	await get_tree().process_frame
+
+func test_enemy_ai_step_uses_private_walk_cycle() -> void:
+	var private_world = PrivateOriginalWorldScript.new()
+	if not private_world.is_available():
+		pending("private original frames are not installed on this computer")
+		return
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	assert_true(bool(loaded.get("ok", false)), "the mission fixture validates")
+	if not bool(loaded.get("ok", false)):
+		return
+	var mission = MissionStateScript.new()
+	var errors: Array[String] = mission.configure(loaded.data)
+	assert_true(errors.is_empty(), "the independent mission state configures")
+	if not errors.is_empty():
+		return
+	var simulation = TacticalSimulationScript.new(mission)
+	var view = MissionViewScript.new()
+	get_tree().root.add_child(view)
+	view.setup(mission, simulation, private_world)
+	var moves: Array[Dictionary] = []
+	simulation.event_emitted.connect(func(event: Dictionary):
+		if event.get("type") == "ai_action" and event.get("action") == "move":
+			moves.append(event.duplicate(true))
+	)
+	var initial_cells_by_id: Dictionary = {}
+	for initial_actor_id in mission.units_by_id.keys():
+		initial_cells_by_id[initial_actor_id] = mission.units_by_id[initial_actor_id].cell
+	for tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS):
+		simulation.step()
+	assert_gt(moves.size(), 0, "EnemyAI made at least one real movement step")
+	if not moves.is_empty():
+		var actor_id := str(moves[0].get("actor_id", ""))
+		var unit = mission.units_by_id.get(actor_id)
+		var start_cell: Vector2i = initial_cells_by_id.get(actor_id, unit.cell)
+		var target_cell: Vector2i = unit.cell
+		var sprite: Sprite2D = view.original_sprites_by_id.get(actor_id) as Sprite2D
+		assert_not_null(sprite, "the moved enemy has a private sprite")
+		assert_false(simulation.pending_paths.has(actor_id), "the AI did not use the hero pending path")
+		assert_ne(start_cell, target_cell, "the AI changed its canonical grid cell")
+		var tick_before_visual_sync: int = int(simulation.tick_count)
+		view.sync_view(0.0, true)
+		assert_true(bool(view.actor_walking_by_id.get(actor_id, false)), "a real AI cell step starts its walk animation")
+		assert_eq(view.markers_by_id[actor_id].position, GridMathScript.cell_to_local(start_cell), "the marker begins at the previous cell")
+		view.sync_view(0.15, true)
+		assert_eq(float(view.movement_progress_by_id.get(actor_id, 0.0)), 0.5, "visual progress is halfway through the existing step interval")
+		assert_eq(view.markers_by_id[actor_id].position, GridMathScript.cell_to_local(start_cell).lerp(GridMathScript.cell_to_local(target_cell), 0.5), "the marker is visibly between the two grid cells")
+		var direction: int = int(view.actor_directions_by_id.get(actor_id, 8))
+		var phase_count: int = private_world.walk_phase_count(actor_id)
+		var phase := mini(floori(0.5 * float(phase_count)), phase_count - 1)
+		var frame: Dictionary = private_world.get_actor_walk_frame(actor_id, direction, phase)
+		if sprite != null:
+			assert_eq(sprite.texture, frame.get("texture"), "the walk frame phase is synchronized to the same halfway progress")
+		assert_eq(unit.cell, target_cell, "visual interpolation leaves the canonical cell unchanged")
+		assert_eq(str(mission.grid.occupied_cells.get(target_cell, "")), actor_id, "grid occupancy remains at the canonical destination during interpolation")
+		assert_false(mission.grid.occupied_cells.has(start_cell), "visual interpolation does not reoccupy the source cell")
+		view.sync_view(0.15, true)
+		assert_eq(view.markers_by_id[actor_id].position, GridMathScript.cell_to_local(target_cell), "the marker reaches the target cell at the end of the step interval")
+		assert_false(bool(view.actor_walking_by_id.get(actor_id, true)), "the enemy returns to idle when no new step occurs")
+		assert_eq(simulation.tick_count, tick_before_visual_sync, "view interpolation does not advance simulation ticks")
+	view.queue_free()
+	await get_tree().process_frame
 
 func test_scene_smoke_main_scene_initializes() -> void:
 	var original_locale := TranslationServer.get_locale()
@@ -47,6 +259,40 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	await get_tree().process_frame
 	assert_not_null(main.get("mission_state"), "main scene initializes mission state")
 	assert_not_null(main.get("mission_view"), "main scene creates mission view")
+	var mission_selector: OptionButton = main.get("mission_selector") as OptionButton
+	assert_not_null(mission_selector, "HUD creates a mission selector")
+	var briefing: Variant = main.get("mission_briefing_screen")
+	assert_not_null(briefing, "main scene creates the mission briefing screen")
+	assert_true(briefing.visible, "a fresh mission opens on its briefing before simulation starts")
+	assert_eq(briefing.briefing_title_label.text, "MISSION BRIEFING", "briefing heading is localized")
+	assert_true(briefing.description_label.text.contains("Ashfang"), "briefing summary comes from the initial quest dialogue")
+	assert_eq(briefing.objective_labels.size(), 2, "briefing lists every objective stage from the mission fixture")
+	assert_true(briefing.objective_labels[0].text.contains("Tamsin"), "first objective resolves the NPC from the fixture")
+	assert_true(briefing.objective_labels[1].text.contains("Ashfang"), "final objective resolves the enemy from the fixture")
+	assert_eq(briefing.map_preview.get_marker_counts(), {"starts": 3, "enemies": 4, "bosses": 1, "npcs": 2, "chests": 0}, "tactical map markers match mission one fixture data")
+	assert_eq(briefing.chest_count_label.text, "Chests in this mission: 0", "preview reports absent chest data instead of inventing locations")
+	main.call("_close_briefing")
+	assert_false(briefing.visible, "Back closes the briefing without starting combat")
+	main.call("_open_briefing")
+	assert_true(briefing.visible, "the pre-start HUD action reopens the briefing")
+	assert_eq(mission_selector.item_count, 8, "mission selector offers the demo and seven adapted campaign scenarios")
+	assert_eq(mission_selector.get_item_metadata(0), "green_march_01", "the demo remains the first mission")
+	assert_eq(mission_selector.get_item_metadata(1), "last_lantern_02", "The Last Lantern is available as mission two")
+	assert_eq(mission_selector.get_item_metadata(2), "riverwatch_03", "The Two Crossings is available as mission three")
+	assert_eq(mission_selector.get_item_metadata(3), "stonegate_04", "The Stonegate Assault follows the existing third mission")
+	assert_eq(mission_selector.get_item_metadata(4), "three_spans_05", "Three Spans is available as mission five")
+	assert_eq(mission_selector.get_item_metadata(5), "reedbed_06", "Whispers in the Reedbed is available as mission six")
+	assert_eq(mission_selector.get_item_metadata(6), "hollow_watch_07", "Watchers of the Hollow is available as mission seven")
+	assert_eq(mission_selector.get_item_metadata(7), "cinderward_08", "The Cinderward Spire is available as mission eight")
+	main.call("_on_mission_selected", 1)
+	assert_eq(main.get("pending_mission_id"), "last_lantern_02", "choosing another mission opens a pending confirmation")
+	assert_eq(main.get("mission_switch_dialog").dialog_text, tr("ui.mission_switch_confirm") % ["The Last Lantern"], "confirmation names the selected scenario and warns about unsaved progress")
+	main.call("_cancel_mission_switch")
+	main.get("mission_switch_dialog").hide()
+	assert_eq(main.get("pending_mission_id"), "", "cancel clears the pending mission change")
+	assert_eq(mission_selector.get_selected_id(), 0, "cancel restores the current mission in the selector")
+	assert_eq(main.call("_mission_save_path", "green_march_01"), "user://classic_isometric_rpg_save.json", "the demo keeps its existing save path")
+	assert_ne(main.call("_mission_save_path", "last_lantern_02"), main.call("_mission_save_path", "green_march_01"), "each scenario has an isolated save file")
 	assert_not_null(main.get_node_or_null("Camera2D"), "main scene creates camera")
 	assert_eq(main.get("mission_panel").theme_type_variation, &"WindowPanel", "HUD uses the textured RPG window frame")
 	assert_true(main.get("mission_panel").theme.get_stylebox("panel", "WindowPanel") is StyleBoxTexture, "the RPG window frame resolves to its pixel texture")
@@ -71,13 +317,39 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_eq(main.get("health_bar").value, float(selected_hero.hp), "the selected-unit health bar reflects current HP")
 	assert_eq(main.get("health_bar").max_value, float(selected_hero.max_hp), "the health bar scales to the selected hero's maximum HP")
 	assert_true(main.get("health_bar").get_theme_stylebox("fill") is StyleBoxTexture, "the health meter uses the licensed pixel bar art")
+	var party_row: HBoxContainer = main.get("party_row") as HBoxContainer
+	var party_buttons: Dictionary = main.get("party_buttons")
+	assert_eq(party_row.get_child_count(), 3, "the mission party status strip has one card per hero")
+	assert_true(party_buttons.has("hero_lyra") and party_buttons.has("hero_bram") and party_buttons.has("hero_nyx"), "the strip exposes every playable hero for quick selection")
+	party_buttons["hero_bram"].pressed.emit()
+	assert_eq(main.get("mission_view").selected_unit_id, "hero_bram", "tapping a party card selects that hero")
+	assert_true(main.get("mission_view").markers_by_id["hero_bram"].get_node("SelectionRing").visible, "the selected hero's world marker updates with the party strip")
+	main.get("mission_view").select_unit("hero_lyra")
+	main.call("_on_feedback_changed", "ui.mission_ready", [])
+	assert_eq(main.get("party_health_bars")["hero_bram"].max_value, float(main.get("mission_state").units_by_id["hero_bram"].max_hp), "each party card scales health to its own hero")
+	assert_eq(main.get("party_resource_bars")["hero_nyx"].value, float(main.get("mission_state").units_by_id["hero_nyx"].resource_points), "each party card shows current magic resource")
 	main.get("focus_button").pressed.emit()
 	assert_eq(camera.position, GridMathScript.cell_to_local(selected_hero.cell), "touch focus button centers the selected hero")
 	main.call("_reset_camera_to_overview")
 	assert_false(main.get("is_simulation_running"), "the game starts paused so the player can prepare")
+	assert_false(main.get("has_started"), "opening the briefing does not mark the mission as running")
+	assert_true(briefing.visible, "the briefing stays open until the player starts or backs out")
+	main.call("_toggle_simulation")
+	assert_false(main.get("has_started"), "the HUD start action does not bypass the briefing")
+	assert_true(briefing.visible, "the HUD start action keeps the briefing available until its Begin button is pressed")
+	assert_eq(main.get("status_record").get("key", ""), "ui.mission_ready", "the start instruction remains visible in the status line")
+	var startup_instruction_in_event_log := false
+	for event_record in main.get("event_messages"):
+		if str(event_record.get("key", "")) == "ui.mission_ready":
+			startup_instruction_in_event_log = true
+	assert_false(startup_instruction_in_event_log, "the start instruction is not duplicated in the event log")
 	assert_eq(main.get("language_button").text, "EN/RU", "phone HUD exposes the locale switch")
 	main.call("_toggle_locale")
 	assert_eq(TranslationServer.get_locale(), "ru", "locale switch selects Russian in place")
+	assert_eq(briefing.briefing_title_label.text, "ПОДГОТОВКА К МИССИИ", "briefing heading follows the selected locale")
+	assert_true(briefing.description_label.text.contains("Пепельный клык"), "briefing description relocalizes without reloading")
+	assert_true(briefing.objective_labels[1].text.contains("Пепельный клык"), "fixture-derived objectives relocalize without reloading")
+	assert_eq(main.get("party_heading").text, "Отряд", "the party strip heading follows the selected locale")
 	assert_eq(main.get("quest_title_label").text, "Зелёный поход", "quest title updates without reloading")
 	assert_eq(private_ui.menu_title_label.text, "Меню", "the private menu title relocalizes to Russian")
 	assert_eq(private_ui.continue_button.text, "Продолжить игру", "menu actions relocalize to Russian")
@@ -89,6 +361,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("status_label").text.contains("Пепельный клык"), "combat event renders the localized enemy name")
 	main.call("_toggle_locale")
 	assert_eq(TranslationServer.get_locale(), "en", "locale switch returns to English")
+	assert_eq(briefing.briefing_title_label.text, "MISSION BRIEFING", "briefing returns to English in place")
 	assert_eq(private_ui.menu_title_label.text, "Menu", "private menu switches back to English")
 	assert_true(main.get("status_label").text.contains("Ashfang"), "existing combat event relocalizes its actor names")
 	assert_false(main.get("status_label").text.contains("Пепельный клык"), "old language does not persist in formatted combat event")
@@ -102,13 +375,58 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	main.call("_apply_responsive_layout", Vector2(1298, 600))
 	assert_false(main.get("help_label").visible, "landscape phone HUD hides long help text by default")
 	assert_false(main.get("event_log_label").visible, "landscape phone HUD hides the redundant event log by default")
+	assert_true(main.get("ability_row").visible, "landscape phone HUD keeps spell controls visible after rotation")
+	assert_true(main.get("main_action_row").visible, "landscape phone HUD keeps movement and interaction buttons visible")
+	assert_false(main.get("portrait_hud_button").visible, "portrait HUD toggle stays hidden in landscape")
+	assert_false(main.get("save_row").visible, "landscape phone HUD hides secondary save controls to preserve map space")
+	assert_false(party_row.visible, "compact landscape HUD hides the optional party strip to preserve map space")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 355.0, "landscape phone panel uses a compact width")
+	assert_eq(main.get("mission_panel").position, Vector2(18.0, 18.0), "landscape HUD keeps its existing top-left position")
 	main.call("_apply_responsive_layout", Vector2(390, 844))
-	assert_true(main.get("help_label").visible, "portrait phone HUD restores the help text")
-	assert_true(main.get("event_log_label").visible, "portrait phone HUD restores the event log")
+	assert_true(main.get("portrait_hud_button").visible, "portrait phone HUD exposes a details toggle")
+	assert_false(main.get("help_label").visible, "portrait phone HUD starts compact without long help text")
+	assert_false(main.get("event_log_label").visible, "portrait phone HUD starts compact without the event log")
+	assert_true(main.get("ability_row").visible, "portrait HUD keeps spell buttons available")
+	assert_true(main.get("main_action_row").visible, "portrait HUD keeps Spark, Talk, and Hero controls available")
+	assert_true(main.get("start_pause_button").visible, "portrait HUD keeps Start/Pause reachable")
+	assert_false(main.get("save_row").visible, "portrait HUD hides secondary save controls until expanded")
+	assert_false(party_row.visible, "compact portrait HUD hides the optional party strip")
+	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 420.0, "compact portrait HUD leaves most of the map visible")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 354.0, "portrait phone panel stays within the 390 px viewport")
+	assert_gte(main.get("mission_panel").position.y, 8.0, "portrait HUD docks above the viewport bottom margin")
+	assert_lte(main.get("mission_panel").position.y + main.get("mission_panel").get_combined_minimum_size().y, 844.0, "portrait HUD remains inside the viewport")
+	main.get("portrait_hud_button").pressed.emit()
+	main.call("_apply_responsive_layout", Vector2(390, 844))
+	assert_true(main.get("portrait_hud_expanded"), "portrait details toggle expands the secondary controls")
+	assert_true(main.get("help_label").visible, "expanded portrait HUD restores the help text")
+	assert_false(main.get("event_log_label").visible, "portrait HUD keeps only the latest status instead of a duplicate event log")
+	assert_true(main.get("save_row").visible, "expanded portrait HUD restores save and load controls")
+	assert_true(party_row.visible, "expanded portrait HUD restores touch access to the full party")
+	assert_lte(main.get("mission_panel").position.y + main.get("mission_panel").get_combined_minimum_size().y, 844.0, "expanded portrait HUD with the party strip stays inside the phone viewport")
+	assert_true(main.get("main_action_row").visible and main.get("ability_row").visible, "expansion preserves essential action and magic buttons")
+	main.get("portrait_hud_button").pressed.emit()
+	main.call("_apply_responsive_layout", Vector2(390, 844))
+	assert_false(main.get("portrait_hud_expanded"), "portrait details toggle collapses back to the map-first HUD")
+	assert_false(main.get("help_label").visible, "re-collapsing hides secondary portrait details")
 	main.call("_apply_responsive_layout", Vector2(1280, 713))
+	await get_tree().process_frame
+	assert_true(party_row.visible, "short desktop HUD keeps the party strip available")
+	assert_false(main.get("event_log_label").visible, "short desktop HUD hides the secondary event log")
+	assert_false(main.get("private_map_button").visible, "short desktop HUD hides the secondary local map switch")
+	assert_lte(main.get("mission_panel").position.y + main.get("mission_panel").get_combined_minimum_size().y, 713.0, "short desktop HUD keeps the party and essential controls inside the viewport")
 	assert_true(private_ui.original_ui_dock.visible, "wide desktop layout shows the optional inventory and spellbook strips")
+	assert_eq(private_ui.inventory_dock_button.visible, private_ui.original_inventory_texture != null, "the inventory interaction is hidden without the private texture")
+	assert_eq(private_ui.inventory_summary_label.visible, private_ui.original_inventory_texture != null, "the inventory summary is hidden without the private texture")
+	assert_eq(private_ui.spellbook_summary_label.visible, private_ui.original_spellbook_texture != null, "the spell summary is hidden without the private texture")
+	if private_ui.original_inventory_texture != null:
+		briefing.start_button.pressed.emit()
+		private_ui.inventory_dock_button.pressed.emit()
+		assert_true(private_ui.is_menu_open(), "clicking the private inventory opens the menu")
+		assert_true(private_ui.pages["equipment"].visible, "clicking the private inventory opens equipment")
+		assert_false(main.get("is_simulation_running"), "opening equipment from the dock pauses the game")
+		main.call("_toggle_menu")
+		assert_true(main.get("is_simulation_running"), "closing equipment resumes the previously running game")
+		main.call("_toggle_simulation")
 	var view: Variant = main.get("mission_view")
 	var feedback_keys: Array[String] = []
 	view.feedback_changed.connect(func(key: String, _args: Array): feedback_keys.append(key))
@@ -118,17 +436,74 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	view.select_unit("hero_lyra")
 	assert_eq(view.markers_by_id["hero_lyra"].get_node("SelectionRing").polygon.size(), 24, "selected hero uses a circular overhead selection ring")
 	var simulation = main.get("simulation")
+	var private_world: Variant = view.get("private_original_world")
+	if private_world != null and private_world.is_available():
+		var visual_test_mission = main.get("mission_state")
+		var visual_test_offsets: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+		for walking_actor_id in ["npc_tamsin", "enemy_ashfang"]:
+			var phase_count: int = private_world.walk_phase_count(walking_actor_id)
+			assert_gt(phase_count, 0, "%s exposes extracted walk phases" % walking_actor_id)
+			var walking_actor = visual_test_mission.units_by_id.get(walking_actor_id)
+			var walking_sprite: Sprite2D = view.original_sprites_by_id.get(walking_actor_id) as Sprite2D
+			if phase_count <= 0 or walking_actor == null or walking_sprite == null:
+				continue
+			var visual_start_cell: Vector2i = walking_actor.cell
+			var visual_target_cell := visual_start_cell
+			var found_visual_target := false
+			for offset in visual_test_offsets:
+				var candidate_cell: Vector2i = visual_start_cell + offset
+				if visual_test_mission.grid.is_walkable(candidate_cell, walking_actor_id):
+					visual_target_cell = candidate_cell
+					found_visual_target = true
+					break
+			assert_true(found_visual_target, "%s has a walkable adjacent test cell" % walking_actor_id)
+			if not found_visual_target:
+				continue
+			var grid_move_succeeded: bool = visual_test_mission.grid.move_unit(walking_actor_id, visual_start_cell, visual_target_cell)
+			assert_true(grid_move_succeeded, "%s test movement keeps grid occupancy coherent" % walking_actor_id)
+			if not grid_move_succeeded:
+				continue
+			walking_actor.cell = visual_target_cell
+			var visual_step_duration := float(TacticalSimulationScript.ACTION_INTERVAL_TICKS) / TacticalSimulationScript.TICK_RATE
+			view.sync_view(0.0, true)
+			view.sync_view(visual_step_duration * 0.5, true)
+			assert_true(bool(view.actor_walking_by_id.get(walking_actor_id, false)), "%s walks while its marker is interpolating" % walking_actor_id)
+			assert_eq(float(view.movement_progress_by_id.get(walking_actor_id, 0.0)), 0.5, "%s movement has halfway visual progress" % walking_actor_id)
+			assert_eq(view.markers_by_id[walking_actor_id].position, GridMathScript.cell_to_local(visual_start_cell).lerp(GridMathScript.cell_to_local(visual_target_cell), 0.5), "%s marker interpolates between cells" % walking_actor_id)
+			var direction: int = int(view.actor_directions_by_id.get(walking_actor_id, 8))
+			var phase := mini(floori(0.5 * float(phase_count)), phase_count - 1)
+			var expected_frame: Dictionary = private_world.get_actor_walk_frame(walking_actor_id, direction, phase)
+			assert_true(expected_frame.get("texture") is Texture2D, "%s has a real texture for its current walk phase" % walking_actor_id)
+			assert_eq(walking_sprite.texture, expected_frame.get("texture"), "%s sprite phase matches its visual movement progress" % walking_actor_id)
+			view.sync_view(visual_step_duration * 0.5, true)
+			assert_eq(view.markers_by_id[walking_actor_id].position, GridMathScript.cell_to_local(visual_target_cell), "%s marker arrives at the canonical grid cell" % walking_actor_id)
+			assert_false(bool(view.actor_walking_by_id.get(walking_actor_id, true)), "%s returns to idle when the step interpolation completes" % walking_actor_id)
+			var grid_restore_succeeded: bool = visual_test_mission.grid.move_unit(walking_actor_id, visual_target_cell, visual_start_cell)
+			assert_true(grid_restore_succeeded, "%s test restores original grid occupancy" % walking_actor_id)
+			if grid_restore_succeeded:
+				walking_actor.cell = visual_start_cell
+			view.sync_view(0.0, false)
 	var frost_actor = main.get("mission_state").units_by_id["hero_lyra"]
 	var frost_enemy = main.get("mission_state").units_by_id["enemy_ashfang"]
 	var actor_cell_before_frost: Vector2i = frost_actor.cell
 	var enemy_hp_before_frost: int = frost_enemy.hp
+	var tick_before_frost: int = simulation.tick_count
 	frost_actor.cell = Vector2i(15, 10)
 	view.sync_view()
 	main.get("frost_button").pressed.emit()
 	assert_eq(simulation.queued_commands.size(), 1, "Frost Nova queues a cast when an enemy is in range")
 	assert_eq(str(simulation.queued_commands[0].get("ability_id", "")), "frost_nova", "the action dispatches the Frost Nova ability ID")
-	simulation.step()
-	assert_lt(frost_enemy.hp, enemy_hp_before_frost, "the queued Frost Nova resolves against the selected nearby enemy")
+	main.call("_process", 0.0)
+	assert_true(simulation.queued_commands.is_empty(), "a paused frame resolves the queued spell instead of leaving it pending")
+	assert_eq(simulation.tick_count, tick_before_frost, "a paused spell cast does not advance the simulation clock")
+	assert_lt(frost_enemy.hp, enemy_hp_before_frost, "Frost Nova damages the selected nearby enemy while paused")
+	assert_true(view.markers_by_id["enemy_ashfang"].get_node("AbilityHitFlash").visible, "a successful spell briefly outlines its target")
+	assert_eq(view.markers_by_id["enemy_ashfang"].get_node("AbilityHitFlash").default_color, Color8(122, 224, 255, 245), "a real Frost Nova cast displays its icy hit color")
+	var frost_visual_found: bool = false
+	for spell_effect in view.active_spell_effects:
+		if str(spell_effect.get("kind", "")) == "frost_nova":
+			frost_visual_found = true
+	assert_true(frost_visual_found, "the real Frost Nova ability_hit event creates an ice burst")
 	frost_actor.cell = actor_cell_before_frost
 	view.sync_view()
 	main.call("_on_selection_changed", "hero_lyra")
@@ -136,7 +511,12 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var initial_tick: int = simulation.tick_count
 	main.call("_process", 1.0)
 	assert_eq(simulation.tick_count, initial_tick, "paused simulation does not advance")
-	main.call("_toggle_simulation")
+	if main.get("has_started"):
+		main.call("_toggle_simulation")
+	else:
+		briefing.start_button.pressed.emit()
+	assert_true(main.get("has_started"), "Begin action records that the mission has started")
+	assert_false(briefing.visible, "Begin action dismisses the pre-mission screen")
 	assert_true(main.get("is_simulation_running"), "start button resumes the simulation")
 	main.call("_process", 0.1)
 	assert_gt(simulation.tick_count, initial_tick, "the running simulation advances")
@@ -161,6 +541,19 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("is_simulation_running"), "Continue resumes a simulation that was running before the menu opened")
 	main.call("_toggle_simulation")
 	assert_false(main.get("is_simulation_running"), "the simulation can be paused again after Continue")
+	assert_eq(main.call("_next_mission_entry", "green_march_01").get("id", ""), "last_lantern_02", "the next action resolves through the existing campaign catalog")
+	assert_eq(main.call("_next_mission_entry", "last_lantern_02").get("id", ""), "riverwatch_03", "the campaign catalog advances to The Two Crossings")
+	assert_eq(main.call("_next_mission_entry", "riverwatch_03").get("id", ""), "stonegate_04", "the adapted missions continue the campaign after The Two Crossings")
+	var summary: Variant = main.get("mission_summary_screen")
+	main.get("mission_state").terminal_state = "victory"
+	main.call("_on_simulation_event", {"type": "mission_victory", "message_key": "event.mission_victory"})
+	assert_true(summary.visible, "the connected mission victory event opens the summary overlay")
+	assert_eq(summary.action_kind, "next", "first mission summary offers the existing next scenario")
+	main.call("_close_mission_summary")
+	assert_false(summary.visible, "summary dismiss action closes the overlay")
+	main.get("start_pause_button").pressed.emit()
+	assert_true(summary.visible, "the outcome control reopens the summary after dismissal")
+	assert_false(main.get("is_simulation_running"), "a terminal mission cannot be resumed from the HUD")
 	main.queue_free()
 	await get_tree().process_frame
 	if had_settings:
@@ -171,3 +564,453 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 	TranslationServer.set_locale(original_locale)
+
+func test_mission_summary_uses_fixture_state_and_catalog_for_both_scenarios() -> void:
+	var original_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	for fixture_path in ["res://content/fixtures/mission_01.json", "res://content/fixtures/mission_02.json", "res://content/fixtures/mission_03.json"]:
+		var loaded := MissionLoaderScript.load_fixture(fixture_path)
+		assert_true(bool(loaded.get("ok", false)), "%s validates for mission summary" % fixture_path)
+		if not bool(loaded.get("ok", false)):
+			continue
+		var mission = MissionStateScript.new()
+		var errors: Array[String] = mission.configure(loaded.data)
+		assert_true(errors.is_empty(), "%s configures for mission summary" % fixture_path)
+		if not errors.is_empty():
+			continue
+		var expected_enemies := 4 if mission.id == "green_march_01" else (2 if mission.id == "last_lantern_02" else 6)
+		var expected_objectives := 3 if mission.id == "last_lantern_02" else 2
+		var briefing = MissionBriefingScreenScript.new()
+		briefing.setup(mission, loaded.data, Theme.new(), true)
+		assert_true(briefing.visible, "%s briefing opens before the mission" % mission.id)
+		assert_eq(briefing.objective_labels.size(), expected_objectives, "%s briefing shows fixture objectives" % mission.id)
+		var begin_events: Array[bool] = []
+		briefing.start_requested.connect(func(): begin_events.append(true))
+		briefing.start_button.pressed.emit()
+		assert_eq(begin_events.size(), 1, "%s Begin button emits its start request" % mission.id)
+		briefing.free()
+
+		var first_enemy: Variant = null
+		var enemy_total := 0
+		for unit in mission.units_by_id.values():
+			if str(unit.kind) == "enemy":
+				enemy_total += 1
+				if first_enemy == null:
+					first_enemy = unit
+		assert_eq(enemy_total, expected_enemies, "%s enemy total comes from its fixture" % mission.id)
+		if first_enemy != null:
+			first_enemy.hp = 0
+		for quest in mission.quest_states_by_id.values():
+			quest.complete = true
+
+		var summary = MissionSummaryScreenScript.new()
+		get_tree().root.add_child(summary)
+		summary.setup(Theme.new())
+		var next_id := "last_lantern_02" if mission.id == "green_march_01" else ("riverwatch_03" if mission.id == "last_lantern_02" else ("stonegate_04" if mission.id == "riverwatch_03" else ""))
+		var next_title := "The Last Lantern" if next_id == "last_lantern_02" else ("The Two Crossings" if next_id == "riverwatch_03" else ("The Stonegate Assault" if next_id == "stonegate_04" else ""))
+		summary.show_summary(mission, mission.id, mission.id, "victory", next_id, next_title)
+		assert_eq(summary.enemy_count_label.text, "Enemies defeated: 1/%d" % expected_enemies, "%s summary reads defeated count from unit HP" % mission.id)
+		var statistics: Dictionary = summary._mission_statistics()
+		assert_eq(summary.quest_count_label.text, tr("ui.summary.quests") % [int(statistics.get("quests_complete", 0)), int(statistics.get("quests_total", 0))], "%s summary reads objective completion from quest state" % mission.id)
+		assert_eq(summary.quest_count_label.text, "Objectives completed: 1/1", "%s reflects the completed quest in mission state" % mission.id)
+		var expected_action := "next" if not next_id.is_empty() else "finish"
+		assert_eq(summary.action_kind, expected_action, "%s summary follows the existing campaign order" % mission.id)
+		assert_eq(summary.campaign_note_label.visible, next_id.is_empty(), "%s only marks the catalog's final scenario as campaign complete" % mission.id)
+		var actions: Array[String] = []
+		summary.action_requested.connect(func(action: String): actions.append(action))
+		summary.primary_button.pressed.emit()
+		assert_eq(actions, [expected_action], "%s primary action emits the selected next/finish operation" % mission.id)
+		summary.show_summary(mission, mission.id, mission.id, "defeat")
+		assert_eq(summary.action_kind, "retry", "%s defeat summary offers replay rather than a reward" % mission.id)
+		assert_true(summary.close_button.visible, "%s defeat summary can be dismissed" % mission.id)
+		actions.clear()
+		summary.primary_button.pressed.emit()
+		assert_eq(actions, ["retry"], "%s retry button emits the retry action" % mission.id)
+		summary.queue_free()
+		await get_tree().process_frame
+	TranslationServer.set_locale(original_locale)
+
+func test_paused_lethal_ability_immediately_emits_mission_victory() -> void:
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	assert_true(bool(loaded.get("ok", false)), "mission validates for paused victory")
+	if not bool(loaded.get("ok", false)):
+		return
+	var mission = MissionStateScript.new()
+	assert_true(mission.configure(loaded.data).is_empty(), "mission configures for paused victory")
+	var hero = mission.units_by_id["hero_lyra"]
+	var target = mission.units_by_id["enemy_ashfang"]
+	for unit in mission.units_by_id.values():
+		if unit.kind == "enemy":
+			unit.hp = 0
+	target.hp = 1
+	hero.cell = target.cell + Vector2i(-1, 0)
+	var simulation = TacticalSimulationScript.new(mission)
+	var events: Array[String] = []
+	simulation.event_emitted.connect(func(event: Dictionary): events.append(str(event.get("type", ""))))
+	simulation.queue_command({"type": "use_ability", "unit_id": hero.id, "target_unit_id": target.id})
+	simulation.resolve_paused_commands()
+	assert_false(target.is_alive(), "paused ability defeats the last enemy")
+	assert_eq(mission.terminal_state, "victory", "victory is evaluated immediately while paused")
+	assert_true(events.has("mission_victory"), "paused last hit emits the summary-triggering victory event")
+	assert_eq(simulation.tick_count, 0, "resolving the paused hit does not advance time")
+
+func test_hostile_ai_limits_burst_to_one_attack_per_action() -> void:
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	assert_true(bool(loaded.get("ok", false)), "mission validates for hostile burst pacing")
+	if not bool(loaded.get("ok", false)):
+		return
+	var fixture: Dictionary = loaded.data.duplicate(true)
+	fixture.units = []
+	for source_unit in loaded.data.units:
+		if str(source_unit.id) in ["hero_lyra", "enemy_ashfang", "enemy_briar"]:
+			fixture.units.append(source_unit.duplicate(true))
+	fixture.party = ["hero_lyra"]
+	fixture.starting_inventory = []
+	var mission = MissionStateScript.new()
+	assert_true(mission.configure(fixture).is_empty(), "one-hero, two-enemy burst fixture configures")
+	var hero = mission.units_by_id["hero_lyra"]
+	var ashfang = mission.units_by_id["enemy_ashfang"]
+	var briar = mission.units_by_id["enemy_briar"]
+	for enemy_data in [[ashfang, hero.cell + Vector2i(1, 0)], [briar, hero.cell + Vector2i(0, 1)]]:
+		var enemy = enemy_data[0]
+		var destination: Vector2i = enemy_data[1]
+		mission.grid.set_blocked(destination, false)
+		assert_true(mission.grid.move_unit(enemy.id, enemy.cell, destination), "%s moves next to the test hero" % enemy.id)
+		enemy.cell = destination
+	var simulation = TacticalSimulationScript.new(mission)
+	simulation.party_ai.action_budget_per_tick = 0
+	var hostile_attacks: Array[Dictionary] = []
+	simulation.event_emitted.connect(func(event: Dictionary):
+		if str(event.get("type", "")) == "ai_action" and str(event.get("action", "")) == "attack":
+			hostile_attacks.append(event.duplicate(true))
+	)
+	var hp_before: int = hero.hp
+	for _tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS):
+		simulation.step()
+	assert_eq(hostile_attacks.size(), 1, "only one hostile strike resolves in a tactical action even when two enemies are adjacent")
+	if not hostile_attacks.is_empty():
+			assert_eq(str(hostile_attacks[0].get("target_id", "")), hero.id, "the single incoming strike is directed at the test hero")
+			assert_eq(hero.hp, hp_before - int(hostile_attacks[0].get("damage", 0)), "the first hit applies its real damage without a same-action follow-up burst")
+
+func test_lethal_enemy_strike_pauses_before_damage_and_allows_response() -> void:
+	var original_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	var scene := load("res://scenes/main.tscn") as PackedScene
+	assert_not_null(scene, "main scene is loadable for lethal-strike response")
+	if scene == null:
+		TranslationServer.set_locale(original_locale)
+		return
+	var main := scene.instantiate()
+	get_tree().root.add_child(main)
+	await get_tree().process_frame
+	var mission = main.get("mission_state")
+	var hero = mission.units_by_id["hero_lyra"]
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	main.get("mission_view").select_unit("hero_bram")
+	hero.hp = 40
+	for hero_id_value in mission.party_ids:
+		var party_hero = mission.units_by_id[str(hero_id_value)]
+		if party_hero.id != hero.id:
+			mission.grid.remove_unit(party_hero.id, party_hero.cell)
+			party_hero.hp = 0
+	for unit in mission.units_by_id.values():
+		if unit.kind == "enemy" and unit.id != enemy.id:
+			mission.grid.remove_unit(unit.id, unit.cell)
+			unit.hp = 0
+	enemy.hp = 1
+	enemy.damage = 1000
+	var found_adjacent_cell := false
+	for offset in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var adjacent_cell: Vector2i = hero.cell + offset
+		if not mission.grid.is_walkable(adjacent_cell, enemy.id):
+			continue
+		if not GridMathScript.has_line_of_sight(adjacent_cell, hero.cell, mission.grid.blocked_cells):
+			continue
+		if mission.grid.move_unit(enemy.id, enemy.cell, adjacent_cell):
+			enemy.cell = adjacent_cell
+			found_adjacent_cell = true
+			break
+	assert_true(found_adjacent_cell, "the threatened hero has an adjacent attack cell on the active map")
+	if not found_adjacent_cell:
+		main.queue_free()
+		await get_tree().process_frame
+		TranslationServer.set_locale(original_locale)
+		return
+	var simulation = main.get("simulation")
+	var lethal_warnings: Array[Dictionary] = []
+	var hostile_attacks: Array[Dictionary] = []
+	simulation.event_emitted.connect(func(event: Dictionary):
+		if str(event.get("type", "")) != "ai_action" or str(event.get("target_id", "")) != hero.id:
+			return
+		if str(event.get("action", "")) == "lethal_warning":
+			lethal_warnings.append(event.duplicate(true))
+		elif str(event.get("action", "")) == "attack":
+			hostile_attacks.append(event.duplicate(true))
+	)
+	main.set("has_started", true)
+	main.set("is_simulation_running", true)
+	main.get("mission_briefing_screen").hide_briefing()
+	var hp_before: int = hero.hp
+	simulation.advance(0.5)
+	assert_eq(lethal_warnings.size(), 1, "the hostile AI telegraphs the first potentially fatal strike")
+	assert_true(hostile_attacks.is_empty(), "the warning arrives before any hostile damage event")
+	assert_eq(hero.hp, hp_before, "hero HP remains unchanged until the player has a chance to respond")
+	assert_true(hero.is_alive(), "the endangered hero stays alive during the warning pause")
+	assert_false(main.get("is_simulation_running"), "a predicted lethal hit pauses combat")
+	assert_eq(main.get("mission_view").selected_unit_id, hero.id, "the pause switches focus from another party card to the threatened hero")
+	assert_eq(main.get("start_pause_button").text, "Resume", "the touch pause control reflects the automatic pause")
+	assert_eq(simulation.tick_count, TacticalSimulationScript.ACTION_INTERVAL_TICKS, "the warning halts catch-up before another tactical action")
+	var english_status: String = main.get("status_label").text
+	assert_true(english_status.contains("Lethal strike") and english_status.contains("Lyra"), "the English status explains the threat: %s" % english_status)
+	TranslationServer.set_locale("ru")
+	main.call("_refresh_localized_ui")
+	var russian_status: String = main.get("status_label").text
+	assert_true(russian_status.contains("Смертельный удар") and russian_status.contains("Лира"), "the Russian status explains the threat: %s" % russian_status)
+	TranslationServer.set_locale("en")
+	main.call("_refresh_localized_ui")
+	simulation.queue_command({"type": "use_ability", "unit_id": hero.id, "target_unit_id": enemy.id, "ability_id": "spark"})
+	main.call("_process", 0.0)
+	assert_false(enemy.is_alive(), "the player can defeat the threatening enemy with a spell while combat is paused")
+	assert_true(hero.is_alive(), "responding during the pause prevents the threatened hero from taking fatal damage")
+	assert_eq(mission.terminal_state, "victory", "resolving the response while paused evaluates mission victory immediately")
+	main.queue_free()
+	await get_tree().process_frame
+	TranslationServer.set_locale(original_locale)
+
+func test_critical_health_pause_halts_catch_up_and_focuses_hero() -> void:
+	var original_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	var scene := load("res://scenes/main.tscn") as PackedScene
+	assert_not_null(scene, "main scene is loadable for critical-health response")
+	if scene == null:
+		TranslationServer.set_locale(original_locale)
+		return
+	var main := scene.instantiate()
+	get_tree().root.add_child(main)
+	await get_tree().process_frame
+	var mission = main.get("mission_state")
+	var hero = mission.units_by_id["hero_lyra"]
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	hero.hp = 31
+	for hero_id_value in mission.party_ids:
+		var party_hero = mission.units_by_id[str(hero_id_value)]
+		if party_hero.id != hero.id:
+			mission.grid.remove_unit(party_hero.id, party_hero.cell)
+			party_hero.hp = 0
+	var enemy_old_cell: Vector2i = enemy.cell
+	var found_adjacent_cell := false
+	for offset in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var adjacent_cell: Vector2i = hero.cell + offset
+		if not mission.grid.is_walkable(adjacent_cell, enemy.id):
+			continue
+		if not GridMathScript.has_line_of_sight(adjacent_cell, hero.cell, mission.grid.blocked_cells):
+			continue
+		if mission.grid.move_unit(enemy.id, enemy.cell, adjacent_cell):
+			enemy.cell = adjacent_cell
+			found_adjacent_cell = true
+			break
+	assert_true(found_adjacent_cell, "the threatened hero has an adjacent attack cell on the active map")
+	if not found_adjacent_cell:
+		main.queue_free()
+		await get_tree().process_frame
+		TranslationServer.set_locale(original_locale)
+		return
+	var simulation = main.get("simulation")
+	var hostile_attacks: Array[Dictionary] = []
+	simulation.event_emitted.connect(func(event: Dictionary):
+		if str(event.get("type", "")) == "ai_action" and str(event.get("action", "")) == "attack" and str(event.get("target_id", "")) == hero.id:
+			hostile_attacks.append(event.duplicate(true))
+	)
+	main.set("has_started", true)
+	main.set("is_simulation_running", true)
+	main.get("mission_briefing_screen").hide_briefing()
+	var hp_before: int = hero.hp
+	simulation.advance(0.5)
+	assert_eq(hostile_attacks.size(), 1, "a large frame catch-up cannot deliver a second hostile strike in the same action window")
+	assert_true(hero.is_alive(), "the first incoming hit leaves the hero alive for a response")
+	assert_lt(hero.hp, hp_before, "hostile damage is applied before the warning pause")
+	assert_false(main.get("is_simulation_running"), "critical health automatically pauses combat")
+	assert_eq(main.get("mission_view").selected_unit_id, hero.id, "the pause focuses the endangered hero")
+	assert_eq(main.get("start_pause_button").text, "Resume", "the mobile-accessible control reflects the pause")
+	var low_health_status: String = main.get("status_label").text
+	assert_true(low_health_status.contains("Low HP") and low_health_status.contains("Lyra"), "the localized status identifies the low-health hero: %s" % low_health_status)
+	assert_eq(simulation.tick_count, TacticalSimulationScript.ACTION_INTERVAL_TICKS, "the pause halts catch-up ticks immediately after the first attack")
+	main.queue_free()
+	await get_tree().process_frame
+	TranslationServer.set_locale(original_locale)
+
+func test_adapted_missions_04_to_08_have_playable_routes_and_objective_flows() -> void:
+	var fixture_ids := {
+		"res://content/fixtures/mission_04.json": "stonegate_04",
+		"res://content/fixtures/mission_05.json": "three_spans_05",
+		"res://content/fixtures/mission_06.json": "reedbed_06",
+		"res://content/fixtures/mission_07.json": "hollow_watch_07",
+		"res://content/fixtures/mission_08.json": "cinderward_08"
+	}
+	for fixture_path in fixture_ids.keys():
+		var loaded := MissionLoaderScript.load_fixture(str(fixture_path))
+		assert_true(bool(loaded.get("ok", false)), "%s validates as an adapted fixture" % fixture_path)
+		if not bool(loaded.get("ok", false)):
+			continue
+		var mission = MissionStateScript.new()
+		var configure_errors: Array[String] = mission.configure(loaded.data)
+		assert_true(configure_errors.is_empty(), "%s configures without spawn or content errors" % fixture_path)
+		if not configure_errors.is_empty():
+			continue
+		assert_eq(mission.id, str(fixture_ids[fixture_path]), "%s retains its stable campaign ID" % fixture_path)
+		assert_eq(mission.victory_rule, "eliminate_all_enemies", "%s defines the supported eliminate-all victory rule" % mission.id)
+		assert_eq(mission.defeat_rule, "no_living_heroes", "%s defines the supported no-living-heroes defeat rule" % mission.id)
+		assert_eq(mission.party_ids.size(), 3, "%s provides all three playable heroes" % mission.id)
+
+		var interaction_trigger: Dictionary = {}
+		var boss_trigger: Dictionary = {}
+		for trigger in mission.triggers:
+			var event_name := str(trigger.get("event", ""))
+			assert_true(event_name in ["interaction", "enemy_defeated"], "%s only uses supported quest events" % mission.id)
+			var quest_id := str(trigger.get("quest_id", ""))
+			assert_true(mission.quest_states_by_id.has(quest_id), "%s trigger points to a defined quest" % mission.id)
+			if event_name == "interaction":
+				interaction_trigger = trigger
+			elif event_name == "enemy_defeated":
+				boss_trigger = trigger
+		assert_false(interaction_trigger.is_empty(), "%s has a guide interaction to start its objective" % mission.id)
+		assert_false(boss_trigger.is_empty(), "%s has a boss-defeat objective trigger" % mission.id)
+		if interaction_trigger.is_empty() or boss_trigger.is_empty():
+			continue
+		assert_eq(str(interaction_trigger.get("from_stage", "")), "briefing", "%s begins with the briefing objective" % mission.id)
+		assert_eq(str(boss_trigger.get("to_stage", "")), "complete", "%s boss trigger completes the quest" % mission.id)
+		var npc_id := str(interaction_trigger.get("source_id", ""))
+		var npc = mission.units_by_id.get(npc_id)
+		var boss_id := str(boss_trigger.get("target_id", ""))
+		var boss = mission.units_by_id.get(boss_id)
+		assert_true(npc != null and npc.kind == "npc", "%s interaction source is a real NPC" % mission.id)
+		assert_true(boss != null and boss.kind == "enemy", "%s objective target is a real enemy" % mission.id)
+		if npc == null or boss == null:
+			continue
+
+		for hero_id in mission.party_ids:
+			var hero = mission.units_by_id.get(hero_id)
+			assert_not_null(hero, "%s party member resolves to a unit" % mission.id)
+			if hero == null:
+				continue
+			var npc_path: Array[Vector2i] = _path_to_adjacent_unit(mission, hero.cell, npc.cell, hero.id)
+			assert_false(npc_path.is_empty(), "%s %s can reach an interaction cell beside the guide" % [mission.id, hero.id])
+			for target in mission.units_by_id.values():
+				if str(target.kind) not in ["npc", "enemy"]:
+					continue
+				var target_path: Array[Vector2i] = _path_to_adjacent_unit(mission, hero.cell, target.cell, hero.id)
+				assert_false(target_path.is_empty(), "%s %s can reach a free cell beside %s" % [mission.id, hero.id, target.id])
+
+		if mission.id == "stonegate_04":
+			var stonegate_start: Vector2i = mission.units_by_id[mission.party_ids[0]].cell
+			for crossing in [[5, 7], [16, 18]]:
+				var crossing_start := int(crossing[0])
+				var crossing_end := int(crossing[1])
+				for y in range(5, 19):
+					if y >= crossing_start and y <= crossing_end:
+						continue
+					for x in range(12, 15):
+						if not mission.grid.blocked_cells.has(Vector2i(x, y)):
+							mission.grid.set_blocked(Vector2i(x, y), true)
+				var crossing_path: Array[Vector2i] = _path_to_adjacent_unit(mission, stonegate_start, boss.cell, str(mission.party_ids[0]))
+				var used_this_crossing := false
+				for cell in crossing_path:
+					if cell.x in range(12, 15) and cell.y >= crossing_start and cell.y <= crossing_end:
+						used_this_crossing = true
+				assert_false(crossing_path.is_empty(), "Stonegate remains reachable through crossing rows %d-%d" % [crossing_start, crossing_end])
+				assert_true(used_this_crossing, "Stonegate route actually crosses the isolated causeway at rows %d-%d" % [crossing_start, crossing_end])
+				for y in range(5, 19):
+					if y >= crossing_start and y <= crossing_end:
+						continue
+					for x in range(12, 15):
+						mission.grid.set_blocked(Vector2i(x, y), false)
+
+		if mission.id == "three_spans_05":
+			var three_spans_start: Vector2i = mission.units_by_id[mission.party_ids[0]].cell
+			var spans := [[4, 5, 6], [13, 14, 15], [24, 25, 26]]
+			for span_index in range(spans.size()):
+				for other_index in range(spans.size()):
+					if other_index == span_index:
+						continue
+					for x in spans[other_index]:
+						for y in range(11, 15):
+							mission.grid.set_blocked(Vector2i(int(x), y), true)
+				var span_path: Array[Vector2i] = _path_to_adjacent_unit(mission, three_spans_start, boss.cell, str(mission.party_ids[0]))
+				var used_selected_span := false
+				for cell in span_path:
+					if cell.y in range(11, 15) and spans[span_index].has(cell.x):
+						used_selected_span = true
+				assert_false(span_path.is_empty(), "Three Spans remains reachable while span %d is the only open crossing" % (span_index + 1))
+				assert_true(used_selected_span, "the route to the ogre crosses the selected span %d" % (span_index + 1))
+				for other_index in range(spans.size()):
+					if other_index == span_index:
+						continue
+					for x in spans[other_index]:
+						for y in range(11, 15):
+							mission.grid.set_blocked(Vector2i(int(x), y), false)
+
+		if mission.id == "cinderward_08":
+			var cinder_start: Vector2i = mission.units_by_id[mission.party_ids[0]].cell
+			var cinder_path: Array[Vector2i] = _path_to_adjacent_unit(mission, cinder_start, boss.cell, str(mission.party_ids[0]))
+			var crossed_lower_band := false
+			var crossed_upper_band := false
+			for cell in cinder_path:
+				if cell.x in range(13, 16) and cell.y in [16, 17]:
+					crossed_lower_band = true
+				if cell.x in range(13, 16) and cell.y in [7, 8]:
+					crossed_upper_band = true
+			assert_true(crossed_lower_band, "Cinderward boss route crosses the lower sealed band at its central causeway")
+			assert_true(crossed_upper_band, "Cinderward boss route also crosses the upper sealed band at its central causeway")
+
+		var adjacent_hero_id := ""
+		for hero_id in mission.party_ids:
+			var hero = mission.units_by_id.get(hero_id)
+			if GridMathScript.manhattan_distance(hero.cell, npc.cell) <= 1:
+				adjacent_hero_id = hero.id
+				break
+		assert_false(adjacent_hero_id.is_empty(), "%s begins with at least one hero beside the guide" % mission.id)
+		if adjacent_hero_id.is_empty():
+			continue
+		var simulation = TacticalSimulationScript.new(mission)
+		var interaction_events: Array[Dictionary] = []
+		simulation.event_emitted.connect(func(event: Dictionary): interaction_events.append(event.duplicate(true)))
+		simulation.queue_command({"type": "interact", "unit_id": adjacent_hero_id, "target_unit_id": npc_id})
+		assert_eq(simulation.resolve_paused_commands(), 1, "%s resolves the guide interaction without advancing combat time" % mission.id)
+		var saw_dialogue := false
+		for event in interaction_events:
+			if str(event.get("type", "")) == "interaction" and str(event.get("dialogue_id", "")).begins_with("dialogue_tamsin"):
+				saw_dialogue = true
+		assert_true(saw_dialogue, "%s guide interaction presents fixture dialogue" % mission.id)
+		var quest_id := str(interaction_trigger.get("quest_id", ""))
+		assert_eq(str(mission.quest_states_by_id[quest_id].stage_id), str(interaction_trigger.get("to_stage", "")), "%s talking to the guide advances the quest stage" % mission.id)
+		boss.hp = 0
+		mission.grid.remove_unit(boss.id, boss.cell)
+		var boss_progress: Array[Dictionary] = mission.apply_triggers({"type": "enemy_defeated", "target_id": boss_id})
+		assert_eq(boss_progress.size(), 1, "%s boss defeat advances its objective" % mission.id)
+		assert_true(mission.quest_states_by_id[quest_id].complete, "%s boss defeat completes its quest" % mission.id)
+		for unit in mission.units_by_id.values():
+			if unit.kind == "enemy":
+				unit.hp = 0
+				mission.grid.remove_unit(unit.id, unit.cell)
+		simulation.call("_evaluate_mission_state")
+		assert_eq(mission.terminal_state, "victory", "%s ends in victory after all hostiles are removed" % mission.id)
+
+		var defeat_mission = MissionStateScript.new()
+		assert_true(defeat_mission.configure(loaded.data).is_empty(), "%s can also configure a clean defeat-state fixture" % mission.id)
+		var defeat_simulation = TacticalSimulationScript.new(defeat_mission)
+		for hero_id in defeat_mission.party_ids:
+			var defeat_hero = defeat_mission.units_by_id[hero_id]
+			defeat_hero.hp = 0
+			defeat_mission.grid.remove_unit(defeat_hero.id, defeat_hero.cell)
+		defeat_simulation.step()
+		assert_eq(defeat_mission.terminal_state, "defeat", "%s ends in defeat when every party hero falls" % mission.id)
+
+func _path_to_adjacent_unit(mission: Variant, start_cell: Vector2i, target_cell: Vector2i, moving_unit_id: String) -> Array[Vector2i]:
+	for offset in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var adjacent_cell: Vector2i = target_cell + offset
+		if not mission.grid.is_walkable(adjacent_cell, moving_unit_id):
+			continue
+		var path: Array[Vector2i] = mission.grid.find_path(start_cell, adjacent_cell, moving_unit_id)
+		if not path.is_empty():
+			return path
+	return []

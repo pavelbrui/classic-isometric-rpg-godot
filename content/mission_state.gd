@@ -265,11 +265,11 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 			for ability_id_value in cooldowns.keys():
 				var cooldown_id := str(ability_id_value)
 				var is_declared_ability: bool = unit.ability_ids.has(cooldown_id)
-				var is_enemy_basic_attack: bool = unit.kind == "enemy" and cooldown_id == "basic_attack"
+				var is_basic_attack: bool = unit.kind in ["hero", "enemy"] and cooldown_id == "basic_attack"
 				var cooldown_value: Variant = cooldowns[ability_id_value]
 				var is_numeric_cooldown: bool = typeof(cooldown_value) == TYPE_INT or typeof(cooldown_value) == TYPE_FLOAT
 				var cooldown_number: float = float(cooldown_value) if is_numeric_cooldown else -1.0
-				if (not is_declared_ability and not is_enemy_basic_attack) or not is_numeric_cooldown or not is_finite(cooldown_number) or cooldown_number < 0.0 or cooldown_number > 2147483647.0 or not is_equal_approx(cooldown_number, roundf(cooldown_number)):
+				if (not is_declared_ability and not is_basic_attack) or not is_numeric_cooldown or not is_finite(cooldown_number) or cooldown_number < 0.0 or cooldown_number > 2147483647.0 or not is_equal_approx(cooldown_number, roundf(cooldown_number)):
 					errors.append("Saved unit '%s' has an invalid ability cooldown." % unit_id)
 				else:
 					validated_cooldowns[cooldown_id] = int(roundf(cooldown_number))

@@ -24,6 +24,7 @@ var ui_theme: Theme
 var original_ui_dock: Control
 var inventory_strip: TextureRect
 var spellbook_strip: TextureRect
+var inventory_dock_button: Button
 var inventory_summary_label: Label
 var spellbook_summary_label: Label
 var menu_overlay: Control
@@ -100,10 +101,23 @@ func _build_reference_dock() -> void:
 	original_ui_dock.add_child(inventory_strip)
 	spellbook_strip = _make_texture_rect(original_spellbook_texture, "SpellbookStrip")
 	original_ui_dock.add_child(spellbook_strip)
+	inventory_dock_button = Button.new()
+	inventory_dock_button.name = "InventoryDockButton"
+	inventory_dock_button.flat = true
+	inventory_dock_button.visible = original_inventory_texture != null
+	inventory_dock_button.add_theme_color_override("font_color", Color8(241, 214, 152))
+	inventory_dock_button.add_theme_color_override("font_hover_color", Color8(255, 238, 187))
+	inventory_dock_button.add_theme_color_override("font_shadow_color", Color8(25, 19, 13, 240))
+	inventory_dock_button.add_theme_constant_override("shadow_offset_x", 1)
+	inventory_dock_button.add_theme_constant_override("shadow_offset_y", 1)
+	inventory_dock_button.pressed.connect(func(): open_page_requested.emit("equipment"))
+	original_ui_dock.add_child(inventory_dock_button)
 
 	inventory_summary_label = _make_reference_label("InventorySummary")
+	inventory_summary_label.visible = original_inventory_texture != null
 	original_ui_dock.add_child(inventory_summary_label)
 	spellbook_summary_label = _make_reference_label("SpellbookSummary")
+	spellbook_summary_label.visible = original_spellbook_texture != null
 	original_ui_dock.add_child(spellbook_summary_label)
 
 func _make_reference_label(node_name: String) -> Label:
@@ -436,6 +450,8 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		var inventory_position := Vector2(450.0, viewport_size.y - 78.0)
 		inventory_strip.position = inventory_position
 		inventory_strip.size = Vector2(320.0, 60.0)
+		inventory_dock_button.position = inventory_position
+		inventory_dock_button.size = inventory_strip.size
 		inventory_summary_label.position = Vector2(inventory_position.x, inventory_position.y - 23.0)
 		inventory_summary_label.size = Vector2(320.0, 20.0)
 		var spellbook_position := Vector2(viewport_size.x - 498.0, viewport_size.y - 103.0)
@@ -775,6 +791,9 @@ func _update_settings_labels() -> void:
 		settings_reset_button.text = tr("ui.camera_zoom_reset")
 
 func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
+	if inventory_dock_button != null:
+		inventory_dock_button.text = tr("ui.equipment")
+		inventory_dock_button.tooltip_text = tr("ui.equipment")
 	if menu_title_label != null:
 		menu_title_label.text = tr("ui.menu")
 		continue_button.text = tr("ui.menu_continue")
