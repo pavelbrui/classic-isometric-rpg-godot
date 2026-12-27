@@ -9,6 +9,7 @@ const InputRouterScript = preload("res://input/input_router.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 const TradeSystemScript = preload("res://simulation/trade_system.gd")
 const ForgeSystemScript = preload("res://simulation/forge_system.gd")
+const CampaignTransitionScript = preload("res://simulation/campaign_transition.gd")
 const PrivateLocalOriginalUIScript = preload("res://presentation/private_local_original_ui.gd")
 const PrivateLocalOriginalWorldScript = preload("res://presentation/private_local_original_world.gd")
 const MissionBriefingScreenScript = preload("res://presentation/mission_briefing_screen.gd")
@@ -104,6 +105,7 @@ func _ready() -> void:
 	var mission_switch_reset := bool(root_window.get_meta("mission_switch_reset", false))
 	var mission_switch_label := str(root_window.get_meta("mission_switch_label", ""))
 	var summary_start_fresh := bool(root_window.get_meta("summary_start_fresh", false))
+	var campaign_transition: Variant = root_window.get_meta("campaign_transition") if root_window.has_meta("campaign_transition") else null
 	if root_window.has_meta("summary_start_fresh"):
 		root_window.remove_meta("summary_start_fresh")
 	if root_window.has_meta("private_local_map_switch_reset"):
@@ -114,6 +116,8 @@ func _ready() -> void:
 		root_window.remove_meta("mission_switch_reset")
 	if root_window.has_meta("mission_switch_label"):
 		root_window.remove_meta("mission_switch_label")
+	if root_window.has_meta("campaign_transition"):
+		root_window.remove_meta("campaign_transition")
 	selected_mission_id = str(root_window.get_meta("selected_mission_id", "green_march_01"))
 	if _mission_catalog_entry(selected_mission_id).is_empty():
 		selected_mission_id = "green_march_01"
@@ -141,6 +145,10 @@ func _ready() -> void:
 	if not state_errors.is_empty():
 		push_error("Mission state failed validation: %s" % str(state_errors))
 		return
+	if typeof(campaign_transition) == TYPE_DICTIONARY:
+		var transition_errors: Array[String] = CampaignTransitionScript.apply_payload(mission_state, campaign_transition)
+		if not transition_errors.is_empty():
+			push_warning("Some unsupported transition inventory was skipped: %s" % str(transition_errors))
 	save_service = SaveServiceScript.new()
 	for item_id in mission_state.item_defs_by_id.keys():
 		known_item_def_ids.append(str(item_id))
@@ -872,7 +880,9 @@ func _on_mission_summary_action(action: String) -> void:
 		return
 	if not _prepare_mission_transition(target_mission_id):
 		return
-	get_tree().reload_current_scene()
+		if action == "next":
+			get_tree().root.set_meta("campaign_transition", CampaignTransitionScript.build_payload(mission_state))
+		get_tree().reload_current_scene()
 
 func _close_mission_summary() -> void:
 	if mission_summary_screen != null:
