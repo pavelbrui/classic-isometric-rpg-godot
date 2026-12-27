@@ -491,6 +491,7 @@ func _build_mission_ui() -> void:
 	private_classic_ui.language_requested.connect(_toggle_locale)
 	private_classic_ui.open_page_requested.connect(_open_gameplay_page)
 	private_classic_ui.buy_requested.connect(_buy_shop_item)
+	private_classic_ui.buy_and_equip_requested.connect(_buy_and_equip_shop_item)
 	private_classic_ui.sell_requested.connect(_sell_inventory_item)
 	private_classic_ui.equip_requested.connect(_equip_inventory_item)
 	private_classic_ui.unequip_requested.connect(_unequip_inventory_item)
@@ -1072,6 +1073,18 @@ func _buy_shop_item(owner_id: String, item_def_id: String) -> void:
 	var definition = mission_state.item_defs_by_id.get(item_def_id)
 	var item_name := tr(str(definition.name_key)) if definition != null else item_def_id
 	_on_feedback_changed("ui.purchase_complete", [item_name, int(result.price)])
+
+func _buy_and_equip_shop_item(owner_id: String, item_def_id: String) -> void:
+	var result: Dictionary = trade_system.buy_and_equip(owner_id, item_def_id)
+	if not bool(result.get("ok", false)):
+		var failure_key := "ui.not_enough_gold" if str(result.get("reason", "")) == "not_enough_gold" else "ui.shop_unavailable"
+		_on_feedback_changed(failure_key, [])
+		return
+	_refresh_gameplay_windows()
+	var definition = mission_state.item_defs_by_id.get(item_def_id)
+	var item_name := tr(str(definition.name_key)) if definition != null else item_def_id
+	_on_feedback_changed("ui.purchase_equip_complete", [item_name, int(result.price)])
+	_on_selection_changed(owner_id)
 
 func _sell_inventory_item(owner_id: String, instance_id: String) -> void:
 	var instance_record := _inventory_item_record(owner_id, instance_id)

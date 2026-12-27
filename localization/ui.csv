@@ -150,6 +150,16 @@ ui.settings,Settings,Настройки
 ui.shop,Shop,Лавка
 ui.shop_owner,Hero: %s,Герой: %s
 ui.shop_unavailable,This item cannot be traded.,Этот предмет нельзя продать или купить.
+ui.buy_and_equip,Buy & Equip,Купить и надеть
+ui.purchase_equip_complete,Bought and equipped %s for %d gold.,Куплено и надето: %s за %d золота.
+ui.shop.category.all,All items,Все товары
+ui.shop.category.armor,Armor,Броня
+ui.shop.category.weapon,Weapons,Оружие
+ui.shop.category.charm,Charms,Амулеты
+ui.shop.category.other,Other,Прочее
+ui.shop.armor_bonus,Armor bonus: +%d,Бонус брони: +%d
+ui.shop.equipment_slot,Slot: %s,Слот: %s
+ui.shop.empty,No items are available here.,Здесь пока нет товаров.
 ui.unequip,Unequip,Снять
 ui.unequip_complete,Removed %s.,Снято: %s.
 ui.armor_slot,Armor,Броня

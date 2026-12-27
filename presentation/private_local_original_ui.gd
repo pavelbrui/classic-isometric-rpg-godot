@@ -6,6 +6,7 @@ signal load_requested
 signal language_requested
 signal open_page_requested(page: String)
 signal buy_requested(owner_id: String, item_def_id: String)
+signal buy_and_equip_requested(owner_id: String, item_def_id: String)
 signal sell_requested(owner_id: String, instance_id: String)
 signal equip_requested(owner_id: String, instance_id: String)
 signal unequip_requested(owner_id: String, slot: String)
@@ -22,6 +23,14 @@ const ORIGINAL_DOCK_MIN_SIZE := Vector2(1280.0, 650.0)
 const CAMERA_ZOOM_DEFAULT := 0.82
 const ForgeSystemScript = preload("res://simulation/forge_system.gd")
 const TownHubWorldScript = preload("res://presentation/town_hub_world.gd")
+const SHOP_CATEGORY_IDS := ["all", "armor", "weapon", "charm", "other"]
+const SHOP_CATEGORY_LABEL_KEYS := {
+	"all": "ui.shop.category.all",
+	"armor": "ui.shop.category.armor",
+	"weapon": "ui.shop.category.weapon",
+	"charm": "ui.shop.category.charm",
+	"other": "ui.shop.category.other"
+}
 
 var ui_theme: Theme
 var original_ui_dock: Control
@@ -68,6 +77,7 @@ var page_titles: Dictionary = {}
 var page_back_buttons: Dictionary = {}
 var current_page_name: String = ""
 var trade_owner_picker: OptionButton
+var shop_category_picker: OptionButton
 var equipment_owner_picker: OptionButton
 var trade_gold_label: Label
 var shop_stock_list: Control
@@ -86,6 +96,7 @@ var current_mission_view: Variant
 var current_gold: int = 0
 var current_zoom: float = CAMERA_ZOOM_DEFAULT
 var current_prices: Dictionary = {}
+var selected_shop_category: String = "all"
 var current_viewport_size: Vector2 = Vector2.ZERO
 var is_phone_layout: bool = false
 
@@ -148,6 +159,7 @@ func _make_reference_label(node_name: String) -> Label:
 func _build_pause_menu() -> void:
 	menu_overlay = Control.new()
 	menu_overlay.name = "OriginalPauseMenu"
+	menu_overlay.z_index = 10
 	menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	menu_overlay.visible = false
@@ -295,6 +307,18 @@ func _build_trade_page() -> void:
 	trade_owner_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trade_owner_picker.item_selected.connect(_on_trade_owner_selected)
 	page_column.add_child(trade_owner_picker)
+	shop_category_picker = OptionButton.new()
+	shop_category_picker.name = "ShopCategoryFilter"
+	shop_category_picker.custom_minimum_size = Vector2(0, 48)
+	shop_category_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_category_picker.add_theme_font_size_override("font_size", 16)
+	shop_category_picker.item_selected.connect(_on_shop_category_selected)
+	for category_id in SHOP_CATEGORY_IDS:
+		var category_index := shop_category_picker.item_count
+		shop_category_picker.add_item(tr(str(SHOP_CATEGORY_LABEL_KEYS[category_id])))
+		shop_category_picker.set_item_metadata(category_index, category_id)
+	shop_category_picker.select(0)
+	page_column.add_child(shop_category_picker)
 	trade_gold_label = _make_body_label("TradeGold")
 	page_column.add_child(trade_gold_label)
 	var body := VBoxContainer.new()
@@ -302,33 +326,6 @@ func _build_trade_page() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)
 	page_column.add_child(body)
-
-	var reference_row := HBoxContainer.new()
-	reference_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_child(reference_row)
-	var shop_frame := _make_texture_rect(original_shop_frame_texture, "OriginalShopFrame")
-	shop_frame.custom_minimum_size = Vector2(144, 138)
-	shop_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	shop_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	reference_row.add_child(shop_frame)
-	var shop_inventory := _make_texture_rect(original_shop_inventory_texture, "OriginalShopInventory")
-	shop_inventory.custom_minimum_size = Vector2(76, 138)
-	shop_inventory.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	shop_inventory.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	reference_row.add_child(shop_inventory)
-	var reference_note := _make_body_label("OriginalShopReferenceNote")
-	reference_note.text = tr("ui.shop")
-	reference_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reference_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reference_row.add_child(reference_note)
-
-	var stock_title := _make_section_title("ShopStockTitle")
-	stock_title.text = tr("ui.shop")
-	body.add_child(stock_title)
-	var table_art := _make_texture_rect(original_shop_table_texture, "OriginalShopTable")
-	table_art.custom_minimum_size = Vector2(0, 44)
-	table_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	body.add_child(table_art)
 	shop_stock_list = Control.new()
 	shop_stock_list.name = "ShopStockList"
 	shop_stock_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -554,6 +551,7 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
 	current_viewport_size = viewport_size
+	size = viewport_size
 	var layout_mode_changed := is_phone_layout != is_phone
 	is_phone_layout = is_phone
 	_update_town_responsive_layout()
@@ -691,6 +689,26 @@ func _on_trade_owner_selected(index: int) -> void:
 		selected_owner_id = str(trade_owner_picker.get_item_metadata(index))
 		_refresh_trade_and_equipment_lists()
 
+func _on_shop_category_selected(index: int) -> void:
+	if shop_category_picker == null or index < 0 or index >= shop_category_picker.item_count:
+		return
+	selected_shop_category = str(shop_category_picker.get_item_metadata(index))
+	_refresh_trade_lists()
+
+func _refresh_shop_category_labels() -> void:
+	if shop_category_picker == null:
+		return
+	for index in shop_category_picker.item_count:
+		var category_id := str(shop_category_picker.get_item_metadata(index))
+		shop_category_picker.set_item_text(index, tr(str(SHOP_CATEGORY_LABEL_KEYS.get(category_id, "ui.shop"))))
+
+func _shop_category_for(definition: Variant) -> String:
+	var slot := str(definition.equip_slot)
+	return slot if slot in ["armor", "weapon", "charm"] else "other"
+
+func _shop_category_matches(definition: Variant) -> bool:
+	return selected_shop_category == "all" or _shop_category_for(definition) == selected_shop_category
+
 func _on_equipment_owner_selected(index: int) -> void:
 	if equipment_owner_picker != null and index >= 0 and index < equipment_owner_picker.item_count:
 		selected_owner_id = str(equipment_owner_picker.get_item_metadata(index))
@@ -743,36 +761,71 @@ func _refresh_trade_lists() -> void:
 	for item_id_value in stock_ids:
 		var item_id := str(item_id_value)
 		var definition = current_state.item_defs_by_id.get(item_id)
-		if definition == null:
+		if definition == null or not _shop_category_matches(definition):
 			continue
 		var stock: Dictionary = current_prices[item_id]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 3 if is_phone_layout else 4)
-		row.custom_minimum_size.y = 52
-		row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 2)
+		var stock_row_height := 84 if is_phone_layout else 92
+		card.custom_minimum_size.y = stock_row_height
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var details := HBoxContainer.new()
+		details.add_theme_constant_override("separation", 4)
 		var icon := _make_texture_rect(original_shop_item_texture, "ShopItemSlot")
 		icon.custom_minimum_size = Vector2(36, 36) if is_phone_layout else Vector2(44, 44)
-		row.add_child(icon)
+		details.add_child(icon)
+		var text_column := VBoxContainer.new()
+		text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_column.add_theme_constant_override("separation", 0)
 		var name_label := _make_body_label("ShopItemName")
 		name_label.text = tr(str(definition.name_key))
 		name_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_label)
+		text_column.add_child(name_label)
+		var detail_label := _make_body_label("ShopItemDetails")
+		var equip_slot := str(definition.equip_slot)
+		if equip_slot == "armor" and int(definition.armor_bonus) > 0:
+			detail_label.text = tr("ui.shop.armor_bonus") % int(definition.armor_bonus)
+		elif equip_slot in ["armor", "weapon", "charm"]:
+			detail_label.text = tr("ui.shop.equipment_slot") % _slot_label(equip_slot)
+		else:
+			detail_label.text = tr("ui.shop.category.other")
+		detail_label.add_theme_font_size_override("font_size", 12 if is_phone_layout else 13)
+		text_column.add_child(detail_label)
+		details.add_child(text_column)
 		var price_label := _make_body_label("ShopItemPrice")
 		price_label.text = tr("ui.item_price") % int(stock.buy_price)
 		price_label.custom_minimum_size.x = 112 if is_phone_layout else 175
 		price_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
 		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(price_label)
+		details.add_child(price_label)
+		card.add_child(details)
+		var actions := HBoxContainer.new()
+		actions.add_theme_constant_override("separation", 4)
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(spacer)
 		var buy_button := _make_menu_button("Buy_" + item_id)
 		buy_button.text = tr("ui.buy")
 		buy_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(92, 44)
 		buy_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
 		buy_button.disabled = current_gold < int(stock.buy_price)
 		buy_button.pressed.connect(func(): buy_requested.emit(selected_owner_id, item_id))
-		row.add_child(buy_button)
-		_add_fixed_list_row(shop_stock_list, row, stock_row_index, 52)
+		actions.add_child(buy_button)
+		if equip_slot in ["armor", "weapon", "charm"]:
+			var buy_and_equip_button := _make_menu_button("BuyAndEquip_" + item_id)
+			buy_and_equip_button.text = tr("ui.buy_and_equip")
+			buy_and_equip_button.custom_minimum_size = Vector2(126, 40) if is_phone_layout else Vector2(156, 44)
+			buy_and_equip_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+			buy_and_equip_button.disabled = current_gold < int(stock.buy_price)
+			buy_and_equip_button.pressed.connect(func(): buy_and_equip_requested.emit(selected_owner_id, item_id))
+			actions.add_child(buy_and_equip_button)
+		card.add_child(actions)
+		_add_fixed_list_row(shop_stock_list, card, stock_row_index, stock_row_height)
 		stock_row_index += 1
+	if shop_stock_list.get_child_count() == 0:
+		var empty_stock := _make_body_label("EmptyShopStock")
+		empty_stock.text = tr("ui.shop.empty")
+		_add_fixed_list_row(shop_stock_list, empty_stock, 0, 32)
 
 	_clear_children(shop_bag_list)
 	shop_bag_list.custom_minimum_size.y = 0
@@ -785,7 +838,7 @@ func _refresh_trade_lists() -> void:
 		var item_id := str(item_record.get("item_def_id", ""))
 		var definition = current_state.item_defs_by_id.get(item_id)
 		var stock: Dictionary = current_prices.get(item_id, {})
-		if definition == null or int(stock.get("sell_price", 0)) <= 0:
+		if definition == null or int(stock.get("sell_price", 0)) <= 0 or not _shop_category_matches(definition):
 			continue
 		var instance_id := str(item_record.get("id", ""))
 		var row := HBoxContainer.new()
@@ -984,6 +1037,7 @@ func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
 	for back in page_back_buttons.values():
 		back.text = tr("ui.back")
 	_update_settings_labels()
+	_refresh_shop_category_labels()
 	if state == null:
 		return
 	if inventory_summary_label != null:
