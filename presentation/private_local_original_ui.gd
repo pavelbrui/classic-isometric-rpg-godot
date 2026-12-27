@@ -588,7 +588,7 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		if pause_menu_column != null:
 			pause_menu_column.add_theme_constant_override("separation", 2 if compact_phone_landscape else 4 if is_phone else 5)
 			menu_title_label.add_theme_font_size_override("font_size", 18 if compact_phone_landscape else 20 if is_phone else 24)
-			var menu_button_height := 32.0 if compact_phone_landscape else 38.0 if is_phone else 44.0
+			var menu_button_height := 44.0 if is_phone else 44.0
 			var menu_button_font := 16 if compact_phone_landscape else 17 if is_phone else 18
 			for button in [continue_button, town_button, shop_button, equipment_button, settings_button, save_button, load_button, language_button]:
 				button.custom_minimum_size.y = menu_button_height
@@ -634,7 +634,7 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 				page_back_buttons[page_name].add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 20)
 				page_titles[page_name].add_theme_font_size_override("font_size", 22)
 			else:
-				page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
+				page_back_buttons[page_name].custom_minimum_size = Vector2(88, 44)
 				page_titles[page_name].add_theme_font_size_override("font_size", 19)
 		for label in [trade_gold_label, armor_value_label, settings_note_label, settings_speed_label, settings_zoom_label]:
 			if label != null:
@@ -644,9 +644,9 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		if settings_reset_button != null:
 			settings_reset_button.add_theme_font_size_override("font_size", 16)
 		if settings_zoom_slider != null:
-			settings_zoom_slider.custom_minimum_size.y = 42
+			settings_zoom_slider.custom_minimum_size.y = 44
 		if settings_speed_slider != null:
-			settings_speed_slider.custom_minimum_size.y = 42
+			settings_speed_slider.custom_minimum_size.y = 44
 	else:
 		for page_name in page_back_buttons.keys():
 			page_back_buttons[page_name].custom_minimum_size = Vector2(124, 56) if str(page_name) == "town" else Vector2(104, 42)
@@ -681,8 +681,10 @@ func _desired_page_size(page_name: String) -> Vector2:
 		"town": base_size = Vector2(960, 690)
 		"settings": base_size = Vector2(520, 390)
 	if is_phone_layout:
-		base_size.x = maxf(280.0, current_viewport_size.x - 24.0) if page_name == "town" else minf(maxf(280.0, current_viewport_size.x - 24.0), base_size.x)
-		base_size.y = maxf(320.0, current_viewport_size.y - 24.0)
+		var safe_width := maxf(180.0, current_viewport_size.x - 24.0)
+		var safe_height := maxf(160.0, current_viewport_size.y - 24.0)
+		base_size.x = safe_width if page_name == "town" else minf(safe_width, base_size.x)
+		base_size.y = minf(base_size.y, safe_height)
 	return base_size
 
 func _fill_owner_picker(picker: OptionButton, state: Variant, mission_view: Variant) -> void:
