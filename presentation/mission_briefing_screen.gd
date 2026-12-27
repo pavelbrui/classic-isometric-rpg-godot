@@ -64,13 +64,19 @@ func _build_interface() -> void:
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_bottom", 15)
 	briefing_panel.add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.name = "BriefingLayout"
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 10)
+	margin.add_child(layout)
 
 	scroll_container = ScrollContainer.new()
 	scroll_container.name = "BriefingScroll"
 	scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(scroll_container)
+	layout.add_child(scroll_container)
 
 	var content := VBoxContainer.new()
 	content.name = "BriefingContent"
@@ -126,6 +132,9 @@ func _build_interface() -> void:
 	var preview_panel := PanelContainer.new()
 	preview_panel.name = "TacticalPreviewPanel"
 	preview_panel.theme = ui_theme
+	preview_panel.custom_minimum_size = Vector2(320.0, 0.0)
+	preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_panel.size_flags_stretch_ratio = 1.15
 	body_grid.add_child(preview_panel)
 	var preview_box := VBoxContainer.new()
 	preview_box.add_theme_constant_override("separation", 7)
@@ -159,6 +168,9 @@ func _build_interface() -> void:
 	var objectives_panel := PanelContainer.new()
 	objectives_panel.name = "BriefingObjectivesPanel"
 	objectives_panel.theme = ui_theme
+	objectives_panel.custom_minimum_size = Vector2(300.0, 0.0)
+	objectives_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	objectives_panel.size_flags_stretch_ratio = 0.95
 	body_grid.add_child(objectives_panel)
 	var objectives_box := VBoxContainer.new()
 	objectives_box.add_theme_constant_override("separation", 8)
@@ -175,7 +187,8 @@ func _build_interface() -> void:
 	var action_row := HBoxContainer.new()
 	action_row.name = "BriefingActions"
 	action_row.add_theme_constant_override("separation", 8)
-	content.add_child(action_row)
+	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(action_row)
 	back_button = Button.new()
 	back_button.name = "BriefingBack"
 	back_button.custom_minimum_size.y = 52.0
@@ -329,22 +342,44 @@ func show_briefing() -> void:
 func hide_briefing() -> void:
 	visible = false
 
-func _apply_responsive_layout() -> void:
+func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	if not is_inside_tree() or briefing_panel == null:
 		return
-	var viewport_size := get_viewport_rect().size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+	var layout_size := viewport_size if viewport_size.x > 0.0 else get_viewport_rect().size
+	if layout_size.x <= 0.0 or layout_size.y <= 0.0:
 		return
-	var margin := 12.0 if viewport_size.x < 700.0 else 30.0
-	var panel_size := Vector2(minf(980.0, viewport_size.x - margin * 2.0), minf(760.0, viewport_size.y - margin * 2.0))
+	var portrait_readable := layout_size.x < 480.0 and layout_size.y > layout_size.x
+	var margin := 12.0 if layout_size.x < 700.0 else 30.0
+	var panel_size := Vector2(minf(980.0, layout_size.x - margin * 2.0), minf(760.0, layout_size.y - margin * 2.0))
 	briefing_panel.size = panel_size
-	briefing_panel.position = (viewport_size - panel_size) * 0.5
-	var single_column := viewport_size.x < 760.0
+	briefing_panel.position = (layout_size - panel_size) * 0.5
+	var single_column := layout_size.x < 760.0
 	body_grid.columns = 1 if single_column else 2
-	map_preview.custom_minimum_size.y = 190.0 if single_column else 240.0
+	map_preview.custom_minimum_size.y = 160.0 if portrait_readable else 190.0 if single_column else 240.0
+	briefing_title_label.add_theme_font_size_override("font_size", 18 if portrait_readable else 16)
+	mission_title_label.add_theme_font_size_override("font_size", 28 if portrait_readable else 26)
+	mission_subtitle_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	description_heading_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	description_label.add_theme_font_size_override("font_size", 19 if portrait_readable else 16)
+	preview_heading_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	objectives_heading_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	chest_count_label.add_theme_font_size_override("font_size", 15 if portrait_readable else 13)
+	for legend_label in find_children("Legend_*", "Label", true, false):
+		legend_label.add_theme_font_size_override("font_size", 14 if portrait_readable else 13)
+	for objective_label in objective_labels:
+		objective_label.add_theme_font_size_override("font_size", 18 if portrait_readable else 16)
+	for objective_row in objectives_container.get_children():
+		if objective_row is HBoxContainer and objective_row.get_child_count() > 0:
+			var objective_number := objective_row.get_child(0) as Label
+			if objective_number != null:
+				objective_number.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
 	if single_column:
 		back_button.custom_minimum_size.x = 0.0
 		start_button.custom_minimum_size.x = 0.0
 	else:
 		back_button.custom_minimum_size.x = 150.0
 		start_button.custom_minimum_size.x = 220.0
+	back_button.custom_minimum_size.y = 60.0 if portrait_readable else 52.0
+	start_button.custom_minimum_size.y = 62.0 if portrait_readable else 56.0
+	back_button.add_theme_font_size_override("font_size", 17 if portrait_readable else 16)
+	start_button.add_theme_font_size_override("font_size", 19 if portrait_readable else 18)
