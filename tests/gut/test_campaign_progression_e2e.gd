@@ -42,6 +42,9 @@ func test_real_main_scene_next_reload_persists_and_cold_boot_restores_mission() 
 	await get_tree().process_frame
 	assert_eq(main.get("selected_mission_id"), "green_march_01", "the real app starts on mission one")
 	assert_eq(CampaignTransitionScript.apply_payload(main.get("mission_state"), transition_payload), [], "the real app receives the forged campaign state before Next")
+	root.set_meta("active_mission_path_override", "user://campaign_progression_missing_directory/active.cfg")
+	assert_false(main.call("_save_transition_state", "last_lantern_02", transition_payload), "transition fails if the active mission selection cannot be saved")
+	root.set_meta("active_mission_path_override", ACTIVE_PATH)
 	main.call("_on_mission_summary_action", "next")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -58,12 +61,14 @@ func test_real_main_scene_next_reload_persists_and_cold_boot_restores_mission() 
 	assert_true(FileAccess.file_exists(SAVE_PREFIX + "last_lantern_02.json"), "Next action leaves a durable mission-two save")
 
 	# A retry is also a true scene reload and must not fall back to mission one.
+	var previous_scene_id := next_main.get_instance_id()
 	next_main.call("_on_mission_summary_action", "retry")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var retry_main: Node = root.get_node_or_null("Main")
 	assert_not_null(retry_main, "Retry reloads the actual Main scene")
 	if retry_main != null:
+		assert_ne(retry_main.get_instance_id(), previous_scene_id, "Retry creates a fresh scene")
 		assert_eq(retry_main.get("selected_mission_id"), "last_lantern_02", "Retry keeps the deliberate mission selection")
 
 	# Simulate a cold app boot: no root metadata, but the durable active mission remains.
@@ -80,6 +85,8 @@ func test_real_main_scene_next_reload_persists_and_cold_boot_restores_mission() 
 	await get_tree().process_frame
 	assert_eq(cold_main.get("selected_mission_id"), "last_lantern_02", "cold boot restores the durably active mission")
 	assert_eq(cold_main.get("mission_state").campaign.gold, 95, "cold boot restores the durable campaign state")
+	assert_eq(_upgrade_level(cold_main.get("mission_state"), "hero_bram", "e2e_armor"), 1, "cold boot restores the armor upgrade")
+	assert_eq(cold_main.get("mission_state").inventory.snapshot("hero_bram").equipped.get("armor", ""), "e2e_armor", "cold boot restores equipped armor")
 
 	cold_main.queue_free()
 	await get_tree().process_frame

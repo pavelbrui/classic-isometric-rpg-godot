@@ -931,7 +931,9 @@ func _save_transition_state(target_mission_id: String, transition_payload: Dicti
 	if not bool(result.get("ok", false)):
 		_on_feedback_changed("ui.save_failed", ["; ".join(result.get("errors", []))])
 		return false
-	_persist_last_active_mission_id(target_mission_id)
+	if not _persist_last_active_mission_id(target_mission_id):
+		_on_feedback_changed("ui.save_failed", ["Could not save the active mission selection."])
+		return false
 	return true
 
 func _close_mission_summary() -> void:

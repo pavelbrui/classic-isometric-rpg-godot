@@ -6,7 +6,7 @@ A self-contained 2D tactical-RPG prototype using original synthetic game data an
 
 Godot **4.7.2 stable**, GDScript and the Compatibility renderer are required. Run `godot --path .` to open the project and `./tools/check.sh` for project import, regression checks, localization tests, GUT tests and headless scene smoke.
 
-The latest full check with private local references present passed **127 regression checks**, **57 localization checks**, and **17 GUT tests with 614 assertions**, followed by a headless scene smoke. The localization catalog contains 193 required keys and 212 bilingual entries. The checks include a touch routed through the input layer to a selected hero's exact destination and arrival, plus a real enemy AI step using an extracted walking frame. Native viewport smoke tests also covered 390×844 and 844×390 layouts. Real iPhone/Safari and Android-device tests remain open. See [P2 status](docs/P2_STATUS.md).
+The latest full check with private local references present passed **127 regression checks**, **57 localization checks**, and **22 GUT tests**, followed by a headless scene smoke. The localization catalog contains 193 required keys and 212 bilingual entries. The checks include a touch routed through the input layer to a selected hero's exact destination and arrival, plus a real enemy AI step using an extracted walking frame. Native viewport smoke tests also covered 390×844 and 844×390 layouts. Real iPhone/Safari and Android-device tests remain open. See [P2 status](docs/P2_STATUS.md).
 
 ## Web prototype
 
