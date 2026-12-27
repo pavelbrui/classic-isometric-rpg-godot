@@ -41,6 +41,23 @@ func buy(owner_id: String, item_def_id: String) -> Dictionary:
 	campaign.gold = int(campaign.gold) - price
 	return {"ok": true, "item_def_id": item_def_id, "instance_id": instance_id, "price": price, "gold": int(campaign.gold)}
 
+func buy_and_equip(owner_id: String, item_def_id: String) -> Dictionary:
+	if inventory == null or campaign == null or not inventory.item_defs.has(item_def_id):
+		return _failure("item_unavailable")
+	var definition = inventory.item_defs[item_def_id]
+	if str(definition.equip_slot).is_empty():
+		return _failure("not_equippable")
+	var result := buy(owner_id, item_def_id)
+	if not bool(result.get("ok", false)):
+		return result
+	var instance_id := str(result.get("instance_id", ""))
+	if not inventory.equip(owner_id, instance_id):
+		inventory.remove_item(owner_id, instance_id)
+		campaign.gold = int(campaign.gold) + int(result.get("price", 0))
+		return _failure("equip_failed")
+	result["equipped"] = true
+	return result
+
 func sell(owner_id: String, instance_id: String) -> Dictionary:
 	if inventory == null or campaign == null:
 		return _failure("trade_unavailable")
