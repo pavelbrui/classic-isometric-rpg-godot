@@ -173,6 +173,76 @@ func test_spell_hit_feedback_is_distinct_and_visual_only() -> void:
 	view.queue_free()
 	await get_tree().process_frame
 
+func test_combat_impact_feedback_follows_targets_localizes_and_expires() -> void:
+	var original_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("ru")
+	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
+	assert_true(bool(loaded.get("ok", false)), "the impact feedback fixture validates")
+	if not bool(loaded.get("ok", false)):
+		TranslationServer.set_locale(original_locale)
+		return
+	var mission = MissionStateScript.new()
+	var errors: Array[String] = mission.configure(loaded.data)
+	assert_true(errors.is_empty(), "mission state configures for impact feedback")
+	if not errors.is_empty():
+		TranslationServer.set_locale(original_locale)
+		return
+	var simulation = TacticalSimulationScript.new(mission)
+	var view = MissionViewScript.new()
+	get_tree().root.add_child(view)
+	view.setup(mission, simulation)
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	var enemy_hp_before: int = enemy.hp
+	view.call("_on_simulation_event", {
+		"type": "ability_hit",
+		"actor_id": "hero_lyra",
+		"target_id": enemy.id,
+		"ability_id": "spark",
+		"damage": 18,
+		"hp": 36,
+		"max_hp": enemy.max_hp
+	})
+	assert_eq(view.active_combat_feedback.size(), 1, "an ability_hit event creates one impact overlay")
+	var ability_feedback: Dictionary = view.active_combat_feedback[0]
+	var ability_root: Node2D = ability_feedback.get("root") as Node2D
+	assert_eq(ability_root.get_node("DamageLabel").text, "-18", "impact overlay displays the event damage")
+	assert_eq(ability_root.get_node("HpLabel").text, "ЗД 36/54", "impact overlay localizes current HP into Russian")
+	assert_eq(ability_root.get_node("DamageLabel").mouse_filter, Control.MOUSE_FILTER_IGNORE, "damage text does not intercept map taps")
+	assert_eq(ability_root.get_node("HpLabel").mouse_filter, Control.MOUSE_FILTER_IGNORE, "HP text does not intercept map taps")
+	assert_eq(enemy.hp, enemy_hp_before, "presentation reads ability event data without changing simulation HP")
+	var hero = mission.units_by_id["hero_bram"]
+	var hero_hp_before: int = hero.hp
+	hero.hp = maxi(0, hero_hp_before - 12)
+	view.call("_on_simulation_event", {
+		"type": "ai_action",
+		"action": "attack",
+		"actor_id": "enemy_ashfang",
+		"target_id": hero.id,
+		"damage": 12
+	})
+	assert_eq(view.active_combat_feedback.size(), 2, "an AI attack reuses the same impact overlay")
+	var ai_feedback: Dictionary = view.active_combat_feedback[1]
+	var ai_root: Node2D = ai_feedback.get("root") as Node2D
+	assert_eq(ai_root.get_node("DamageLabel").text, "-12", "AI attack displays its event damage")
+	assert_eq(ai_root.get_node("HpLabel").text, "ЗД %d/%d" % [hero.hp, hero.max_hp], "AI impact reads the target's updated HP")
+	var hero_marker: Node2D = view.markers_by_id[hero.id] as Node2D
+	var hero_marker_position: Vector2 = hero_marker.position
+	hero_marker.position += Vector2(24.0, 0.0)
+	view.call("_update_combat_feedback", 0.1)
+	assert_true(absf(ai_root.position.x - hero_marker.position.x) < 0.01, "impact overlay follows a target that moves during the fade")
+	hero_marker.position = hero_marker_position
+	hero.hp = hero_hp_before
+	TranslationServer.set_locale("en")
+	view.call("_update_combat_feedback", 0.0)
+	assert_eq(ability_root.get_node("HpLabel").text, "HP 36/54", "visible ability feedback relocalizes to English")
+	assert_eq(ai_root.get_node("HpLabel").text, "HP %d/%d" % [hero_hp_before - 12, hero.max_hp], "visible AI feedback relocalizes to English")
+	view.sync_view(1.2, false)
+	assert_eq(view.active_combat_feedback.size(), 0, "impact overlays expire after their short lifetime")
+	assert_true(ability_root.is_queued_for_deletion(), "expired impact nodes leave the scene tree")
+	TranslationServer.set_locale(original_locale)
+	view.queue_free()
+	await get_tree().process_frame
+
 func test_enemy_ai_step_uses_private_walk_cycle() -> void:
 	var private_world = PrivateOriginalWorldScript.new()
 	if not private_world.is_available():

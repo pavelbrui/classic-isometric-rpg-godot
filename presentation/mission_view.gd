@@ -15,6 +15,8 @@ const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
 const OriginalPropScript = preload("res://presentation/original_prop.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
 const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICKS) / TacticalSimulationScript.TICK_RATE
+const COMBAT_FEEDBACK_DURATION := 1.05
+const MAX_COMBAT_FEEDBACK_ITEMS := 6
 
 var mission_state: Variant
 var simulation: Variant
@@ -43,6 +45,9 @@ var actor_directions_by_id: Dictionary = {}
 var actor_walking_by_id: Dictionary = {}
 var ability_hit_seconds_by_id: Dictionary = {}
 var ability_hit_colors_by_id: Dictionary = {}
+var combat_feedback_root: Node2D
+var active_combat_feedback: Array[Dictionary] = []
+var combat_feedback_sequence: int = 0
 var spell_effects_root: Node2D
 var active_spell_effects: Array[Dictionary] = []
 var spell_effect_sequence: int = 0
@@ -125,6 +130,10 @@ func _build_layers() -> void:
 	spell_effects_root.name = "SpellEffects"
 	spell_effects_root.z_index = 5
 	add_child(spell_effects_root)
+	combat_feedback_root = Node2D.new()
+	combat_feedback_root.name = "CombatFeedback"
+	combat_feedback_root.z_index = 6
+	add_child(combat_feedback_root)
 
 func _build_destination_marker() -> void:
 	destination_marker = Node2D.new()
@@ -340,6 +349,7 @@ func sync_view(delta: float = 0.0, simulation_is_running: bool = false) -> void:
 	_sync_markers(delta, simulation_is_running)
 	_refresh_command_preview()
 	_update_spell_effects(delta)
+	_update_combat_feedback(delta)
 
 func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> void:
 	for unit_id in markers_by_id.keys():
@@ -576,6 +586,110 @@ func _update_spell_effects(delta: float) -> void:
 			active_spell_effects.remove_at(effect_index)
 		else:
 			active_spell_effects[effect_index] = effect
+
+func _spawn_combat_impact_feedback(event: Dictionary, impact_color: Color) -> void:
+	if combat_feedback_root == null or mission_state == null:
+		return
+	var target_id := str(event.get("target_id", ""))
+	var target = mission_state.units_by_id.get(target_id)
+	var target_marker: Node2D = markers_by_id.get(target_id) as Node2D
+	var damage := maxi(int(event.get("damage", 0)), 0)
+	if target_id.is_empty() or target == null or target_marker == null or damage <= 0:
+		return
+	var current_hp := int(event.get("hp", target.hp))
+	var maximum_hp := maxi(int(event.get("max_hp", target.max_hp)), 1)
+	var stack_index := 0
+	for existing_feedback in active_combat_feedback:
+		if str(existing_feedback.get("target_id", "")) == target_id:
+			stack_index += 1
+	while active_combat_feedback.size() >= MAX_COMBAT_FEEDBACK_ITEMS:
+		var oldest_feedback: Dictionary = active_combat_feedback.pop_front()
+		var oldest_root: Node2D = oldest_feedback.get("root") as Node2D
+		if oldest_root != null and is_instance_valid(oldest_root):
+			oldest_root.queue_free()
+	combat_feedback_sequence += 1
+	var root := Node2D.new()
+	root.name = "CombatImpact_%d" % combat_feedback_sequence
+	root.position = to_local(target_marker.global_position)
+	combat_feedback_root.add_child(root)
+	var damage_label := Label.new()
+	damage_label.name = "DamageLabel"
+	damage_label.text = "-%d" % damage
+	damage_label.position = Vector2(-85.0, -102.0)
+	damage_label.size = Vector2(170.0, 34.0)
+	damage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	damage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	damage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	damage_label.add_theme_font_size_override("font_size", 24)
+	damage_label.add_theme_color_override("font_color", impact_color)
+	damage_label.add_theme_color_override("font_outline_color", Color8(20, 19, 18, 245))
+	damage_label.add_theme_constant_override("outline_size", 4)
+	root.add_child(damage_label)
+	var hp_label := Label.new()
+	hp_label.name = "HpLabel"
+	hp_label.text = tr("combat.impact_hp") % [current_hp, maximum_hp]
+	hp_label.position = Vector2(-76.0, -69.0)
+	hp_label.size = Vector2(152.0, 22.0)
+	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_label.add_theme_font_size_override("font_size", 14)
+	hp_label.add_theme_color_override("font_color", Color8(246, 237, 210, 250))
+	hp_label.add_theme_color_override("font_outline_color", Color8(20, 19, 18, 245))
+	hp_label.add_theme_constant_override("outline_size", 3)
+	root.add_child(hp_label)
+	active_combat_feedback.append({
+		"root": root,
+		"target_id": target_id,
+		"damage": damage,
+		"hp": current_hp,
+		"max_hp": maximum_hp,
+		"stack_index": stack_index,
+		"elapsed": 0.0,
+		"duration": COMBAT_FEEDBACK_DURATION
+	})
+
+func _update_combat_feedback(delta: float) -> void:
+	var frame_delta := maxf(delta, 0.0)
+	var camera_zoom := Vector2.ONE
+	var active_camera: Camera2D = get_viewport().get_camera_2d() if get_viewport() != null else null
+	if active_camera != null:
+		camera_zoom = active_camera.zoom
+	var safe_zoom := Vector2(maxf(camera_zoom.x, 0.001), maxf(camera_zoom.y, 0.001))
+	var base_viewport_width := maxf(float(ProjectSettings.get_setting("display/window/size/viewport_width", 600)), 1.0)
+	var window_width := maxf(float(DisplayServer.window_get_size().x), 1.0)
+	var viewport_scale := minf(1.0, window_width / base_viewport_width)
+	var inverse_viewport_scale := 1.0 / maxf(viewport_scale, 0.5)
+	for feedback_index in range(active_combat_feedback.size() - 1, -1, -1):
+		var feedback: Dictionary = active_combat_feedback[feedback_index]
+		var root: Node2D = feedback.get("root") as Node2D
+		if root == null or not is_instance_valid(root):
+			active_combat_feedback.remove_at(feedback_index)
+			continue
+		var duration := maxf(float(feedback.get("duration", COMBAT_FEEDBACK_DURATION)), 0.01)
+		var elapsed := minf(float(feedback.get("elapsed", 0.0)) + frame_delta, duration)
+		var progress := clampf(elapsed / duration, 0.0, 1.0)
+		var target_marker: Node2D = markers_by_id.get(str(feedback.get("target_id", ""))) as Node2D
+		if target_marker != null and is_instance_valid(target_marker):
+			var stack_offset := float(feedback.get("stack_index", 0)) * 18.0
+			var rise_offset := progress * 24.0
+			root.position = to_local(target_marker.global_position) + Vector2(0.0, -(stack_offset + rise_offset) / safe_zoom.y)
+		var inverse_zoom := Vector2(1.0 / safe_zoom.x, 1.0 / safe_zoom.y)
+		var pop_scale := 1.0
+		if progress < 0.16:
+			pop_scale = lerpf(0.84, 1.0, progress / 0.16)
+			root.scale = inverse_zoom * inverse_viewport_scale * pop_scale
+		var fade_progress := clampf((progress - 0.58) / 0.42, 0.0, 1.0)
+		root.modulate = Color(1.0, 1.0, 1.0, 1.0 - fade_progress)
+		var hp_label: Label = root.get_node_or_null("HpLabel") as Label
+		if hp_label != null:
+			hp_label.text = tr("combat.impact_hp") % [int(feedback.get("hp", 0)), int(feedback.get("max_hp", 0))]
+		feedback["elapsed"] = elapsed
+		if progress >= 1.0:
+			root.queue_free()
+			active_combat_feedback.remove_at(feedback_index)
+		else:
+			active_combat_feedback[feedback_index] = feedback
 
 func select_unit(unit_id: String) -> void:
 	var unit = mission_state.units_by_id.get(unit_id)
@@ -1008,13 +1122,18 @@ func _on_simulation_event(event: Dictionary) -> void:
 		var target_id := str(event.get("target_id", ""))
 		var ability_id := str(event.get("ability_id", ""))
 		ability_hit_seconds_by_id[target_id] = 0.65
+		var impact_color := Color8(74, 216, 255, 230)
 		if not ability_id.is_empty():
-			ability_hit_colors_by_id[target_id] = _spell_flash_color(ability_id)
+			impact_color = _spell_flash_color(ability_id)
 			_spawn_spell_hit_visual(event)
+		ability_hit_colors_by_id[target_id] = impact_color
+		_spawn_combat_impact_feedback(event, impact_color)
 	if event_type == "ai_action" and str(event.get("action", "")) == "attack":
 		var target_id := str(event.get("target_id", ""))
 		ability_hit_seconds_by_id[target_id] = 0.65
-		ability_hit_colors_by_id[target_id] = Color8(255, 100, 70, 245)
+		var impact_color := Color8(255, 100, 70, 245)
+		ability_hit_colors_by_id[target_id] = impact_color
+		_spawn_combat_impact_feedback(event, impact_color)
 	if (event_type == "move_complete" or event_type == "move_stopped") and str(event.get("unit_id", "")) == destination_unit_id:
 		destination_marker.visible = false
 		destination_unit_id = ""
