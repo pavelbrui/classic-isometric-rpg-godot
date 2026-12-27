@@ -441,6 +441,56 @@ func _test_ability_resolver(data: Dictionary) -> void:
 	var nova_target = aoe_mission.units_by_id["enemy_ashfang"]
 	_check(bool(nova_result.get("ok", false)) and int(nova_target.statuses_by_id.get("chilled", {}).get("remaining_ticks", 0)) == 40, "Frost Nova applies its timed status effect")
 	_check(aoe_actor.resource_points == 88 and int(aoe_actor.cooldowns_by_ability.get("frost_nova", 0)) == 60, "Frost Nova consumes resource and starts its longer cooldown")
+	var mossling = aoe_mission.units_by_id["enemy_mossling"]
+	mossling.max_hp = 80
+	mossling.hp = 80
+	aoe_target.max_hp = 80
+	aoe_target.hp = 80
+	var fireball_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "fireball", empty_center)
+	_check(bool(fireball_preview.get("ok", false)) and fireball_preview.affected_cells.has(empty_center) and fireball_preview.affected_unit_ids.has("enemy_ashfang") and fireball_preview.affected_unit_ids.has("enemy_mossling"), "Fireball accepts an empty ground center and previews every hostile in its area")
+	var empty_fireball_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "fireball", Vector2i(13, 10))
+	_check(not bool(empty_fireball_preview.get("ok", true)) and empty_fireball_preview.get("reason_key") == "ability.error.no_targets_affected", "Fireball rejects a ground center that would not affect any hostile")
+	var ashfang_hp_before: int = aoe_target.hp
+	var mossling_hp_before: int = mossling.hp
+	var fireball_result: Dictionary = AbilityResolverScript.resolve(aoe_mission, aoe_actor.id, "fireball", empty_center, 12)
+	var fireball_hits: Array[Dictionary] = []
+	for fireball_event in fireball_result.get("events", []):
+		if str(fireball_event.get("type", "")) == "ability_hit":
+			fireball_hits.append(fireball_event)
+	_check(bool(fireball_result.get("ok", false)) and fireball_hits.size() == 2, "Fireball resolves one hit event for each hostile in its AoE")
+	_check(aoe_target.hp == ashfang_hp_before - 52 and mossling.hp == mossling_hp_before - 52 and fireball_hits.size() == 2 and int(fireball_hits[0].get("damage", 0)) == 52 and int(fireball_hits[1].get("damage", 0)) == 52, "Fireball deals its configured 52 damage independently to both targets")
+	_check(str(fireball_hits[0].get("cast_id", "")) == str(fireball_hits[1].get("cast_id", "")) and fireball_hits[0].get("cast_target_cell") == empty_center and fireball_hits[1].get("cast_target_cell") == empty_center, "all Fireball hit events preserve one cast identity and the chosen ground center")
+	_check(aoe_actor.resource_points == 66 and int(aoe_actor.cooldowns_by_ability.get("fireball", 0)) == 80, "Fireball spends 22 resource and starts its four-second cooldown at 20 Hz")
+	var later_target_data: Dictionary = data.duplicate(true)
+	later_target_data.units[5].cell = [20, 10]
+	later_target_data.units[6].cell = [16, 11]
+	var later_target_mission = MissionStateScript.new()
+	var later_target_errors: Array[String] = later_target_mission.configure(later_target_data)
+	var later_actor = later_target_mission.units_by_id["hero_lyra"]
+	var later_ashfang = later_target_mission.units_by_id["enemy_ashfang"]
+	var later_mossling = later_target_mission.units_by_id["enemy_mossling"]
+	later_target_mission.grid.move_unit(later_actor.id, later_actor.cell, Vector2i(14, 10))
+	later_actor.cell = Vector2i(14, 10)
+	var later_preview: Dictionary = AbilityResolverScript.preview(later_target_mission, later_actor.id, "fireball", empty_center)
+	_check(later_target_errors.is_empty() and bool(later_preview.get("ok", false)) and later_preview.get("affected_unit_ids", []) == ["enemy_mossling"], "Fireball finds a single later-sorted hostile after an earlier enemy outside its blast")
+	var later_mossling_hp_before: int = later_mossling.hp
+	var later_result: Dictionary = AbilityResolverScript.resolve(later_target_mission, later_actor.id, "fireball", empty_center, 13)
+	var later_hits: Array[Dictionary] = []
+	for later_event in later_result.get("events", []):
+		if str(later_event.get("type", "")) == "ability_hit":
+			later_hits.append(later_event)
+	_check(bool(later_result.get("ok", false)) and later_hits.size() == 1 and later_mossling.hp == maxi(0, later_mossling_hp_before - 52) and later_ashfang.hp == later_ashfang.max_hp, "Fireball resolves the later-sorted target once without touching the earlier out-of-area enemy")
+	var fireball_cooldown_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "fireball", empty_center)
+	var fireball_cooldown_result: Dictionary = AbilityResolverScript.resolve(aoe_mission, aoe_actor.id, "fireball", empty_center, 13)
+	_check(fireball_cooldown_preview.get("reason_key") == "ability.error.on_cooldown" and fireball_cooldown_result.get("reason_key") == "ability.error.on_cooldown" and aoe_actor.resource_points == 66, "Fireball rejects repeat casts during cooldown without spending resource")
+	aoe_actor.cooldowns_by_ability.erase("fireball")
+	aoe_actor.resource_points = 21
+	var fireball_resource_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "fireball", empty_center)
+	var fireball_resource_result: Dictionary = AbilityResolverScript.resolve(aoe_mission, aoe_actor.id, "fireball", empty_center, 14)
+	_check(fireball_resource_preview.get("reason_key") == "ability.error.not_enough_resource" and fireball_resource_result.get("reason_key") == "ability.error.not_enough_resource" and aoe_actor.resource_points == 21, "Fireball rejects insufficient resource without changing the balance")
+	aoe_actor.resource_points = 100
+	var fireball_range_preview: Dictionary = AbilityResolverScript.preview(aoe_mission, aoe_actor.id, "fireball", Vector2i(22, 10))
+	_check(fireball_range_preview.get("reason_key") == "ability.error.out_of_range", "Fireball rejects a ground center beyond its declared range")
 
 	var los_mission = MissionStateScript.new()
 	los_mission.configure(data)

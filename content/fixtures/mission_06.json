@@ -54,7 +54,7 @@
       "range": 4,
       "resource": 100,
       "max_resource": 100,
-      "abilities": ["spark", "frost_nova", "lightning"],
+      "abilities": ["spark", "frost_nova", "lightning", "fireball"],
       "name_key": "unit.hero_lyra.name"
     },
     {
@@ -192,6 +192,18 @@
       "chain_damage_percent": 65,
       "requires_line_of_sight": true,
       "target_mode": "enemy_unit"
+    },
+    {
+      "id": "fireball",
+      "name_key": "ability.fireball.name",
+      "name": "Fireball",
+      "effect_id": "effect_fireball",
+      "range": 7,
+      "resource_cost": 22,
+      "cooldown_ticks": 80,
+      "aoe_radius": 2,
+      "requires_line_of_sight": true,
+      "target_mode": "ground_cell"
     }
   ],
   "effects": [
@@ -200,6 +212,13 @@
     {
       "id": "effect_lightning",
       "damage": 48,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_fireball",
+      "damage": 52,
       "status_id": "",
       "status_duration_ticks": 0,
       "status_magnitude": 0
@@ -275,7 +294,8 @@
     "unit.enemy_mossling.name",
     "unit.enemy_reed_wisp.name",
     "unit.enemy_briar.name",
-    "unit.enemy_reed_sage.name"
+    "unit.enemy_reed_sage.name",
+    "ability.fireball.name"
   ],
   "mission_rules": {
     "victory": "eliminate_all_enemies",
