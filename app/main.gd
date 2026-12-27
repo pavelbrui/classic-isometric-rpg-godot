@@ -878,11 +878,37 @@ func _on_mission_summary_action(action: String) -> void:
 		target_mission_id = str(upcoming.get("id", ""))
 	elif action != "retry":
 		return
+	if action == "next":
+		var transition_payload := CampaignTransitionScript.build_payload(mission_state)
+		if not _save_transition_state(target_mission_id, transition_payload):
+			return
+		if not _prepare_mission_transition(target_mission_id):
+			return
+		get_tree().root.set_meta("campaign_transition", transition_payload)
+		get_tree().reload_current_scene()
+		return
 	if not _prepare_mission_transition(target_mission_id):
 		return
-		if action == "next":
-			get_tree().root.set_meta("campaign_transition", CampaignTransitionScript.build_payload(mission_state))
-		get_tree().reload_current_scene()
+
+func _save_transition_state(target_mission_id: String, transition_payload: Dictionary) -> bool:
+	var entry := _mission_catalog_entry(target_mission_id)
+	var loaded := MissionLoaderScript.load_fixture(str(entry.get("path", "")))
+	if not bool(loaded.get("ok", false)):
+		_on_feedback_changed("ui.save_failed", ["; ".join(loaded.get("errors", []))])
+		return false
+	var target_state = MissionStateScript.new()
+	var configure_errors: Array[String] = target_state.configure(loaded.data)
+	if not configure_errors.is_empty():
+		_on_feedback_changed("ui.save_failed", ["; ".join(configure_errors)])
+		return false
+	var transition_errors: Array[String] = CampaignTransitionScript.apply_payload(target_state, transition_payload)
+	if not transition_errors.is_empty():
+		push_warning("Some unsupported transition inventory was skipped before durable save: %s" % str(transition_errors))
+	var result: Dictionary = save_service.save_state(target_state.to_save_dictionary(), _mission_save_path(target_mission_id))
+	if not bool(result.get("ok", false)):
+		_on_feedback_changed("ui.save_failed", ["; ".join(result.get("errors", []))])
+		return false
+	return true
 
 func _close_mission_summary() -> void:
 	if mission_summary_screen != null:
