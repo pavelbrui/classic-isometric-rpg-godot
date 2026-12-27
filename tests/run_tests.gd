@@ -367,6 +367,64 @@ func _test_ability_resolver(data: Dictionary) -> void:
 	var resolve_rejection: Dictionary = AbilityResolverScript.resolve(mission, actor.id, "spark", target.cell, 11)
 	_check(preview_rejection.get("reason_key") == "ability.error.on_cooldown" and resolve_rejection.get("reason_key") == "ability.error.on_cooldown", "ability rejection exposes a stable localization reason in preview and execution")
 
+	var lightning_data: Dictionary = data.duplicate(true)
+	for unit_value in lightning_data.units:
+		if str(unit_value.get("id", "")) == "enemy_briar":
+			unit_value.cell = [17, 13]
+	var lightning_mission = MissionStateScript.new()
+	var lightning_errors: Array[String] = lightning_mission.configure(lightning_data)
+	_check(lightning_errors.is_empty(), "Lightning chain fixture includes two eligible secondary hostiles")
+	if lightning_errors.is_empty():
+		var lightning_actor = lightning_mission.units_by_id["hero_lyra"]
+		var lightning_primary = lightning_mission.units_by_id["enemy_ashfang"]
+		var lightning_secondary = lightning_mission.units_by_id["enemy_mossling"]
+		var lightning_farther = lightning_mission.units_by_id["enemy_briar"]
+		var lightning_move_ok: bool = lightning_mission.grid.move_unit(lightning_actor.id, lightning_actor.cell, Vector2i(14, 10))
+		_check(lightning_move_ok, "Lightning test positions the caster within range and line of sight")
+		if lightning_move_ok:
+			lightning_actor.cell = Vector2i(14, 10)
+			var lightning_ability = lightning_mission.abilities_by_id["lightning"]
+			_check(lightning_ability.range_cells == 7 and lightning_ability.resource_cost == 18 and lightning_ability.cooldown_ticks == 68, "Lightning preserves the source spell's range, cost, and 3.4-second cooldown at 20 Hz")
+			_check(is_equal_approx(lightning_ability.chain_radius_cells, 3.6) and lightning_ability.chain_damage_percent == 65, "Lightning parses its 3.6-cell Euclidean chain radius and 65-percent secondary damage")
+			var lightning_preview: Dictionary = AbilityResolverScript.preview(lightning_mission, lightning_actor.id, "lightning", lightning_primary.cell)
+			_check(bool(lightning_preview.get("ok", false)) and lightning_preview.get("chain_target_id", "") == lightning_secondary.id, "Lightning deterministically selects the nearest living hostile for its chain")
+			_check(lightning_preview.get("affected_unit_ids", []) == ["enemy_ashfang", "enemy_mossling"] and lightning_preview.get("affected_unit_ids", []).size() == 2, "Lightning previews exactly one secondary even when a second hostile is in range")
+			var lightning_resource_before: int = lightning_actor.resource_points
+			var lightning_result: Dictionary = AbilityResolverScript.resolve(lightning_mission, lightning_actor.id, "lightning", lightning_primary.cell, 20)
+			var lightning_hits: Array[Dictionary] = []
+			for event_value in lightning_result.get("events", []):
+				var lightning_event: Dictionary = event_value
+				if str(lightning_event.get("type", "")) == "ability_hit":
+					lightning_hits.append(lightning_event)
+			_check(bool(lightning_result.get("ok", false)) and lightning_actor.resource_points == lightning_resource_before - 18, "Lightning consumes its declared 18 resource points")
+			_check(int(lightning_actor.cooldowns_by_ability.get("lightning", 0)) == 68, "Lightning applies its exact 68-tick cooldown")
+			_check(lightning_primary.hp == 6 and lightning_secondary.hp == 11 and lightning_farther.hp == 64, "Lightning deals 48 primary damage, rounded 31 secondary damage, and no extra hit")
+			_check(lightning_hits.size() == 2 and int(lightning_hits[0].get("damage", 0)) == 48 and int(lightning_hits[1].get("damage", 0)) == 31, "Lightning emits separate primary and reduced secondary hit events")
+			if lightning_hits.size() == 2:
+				_check(str(lightning_hits[1].get("visual_source_id", "")) == lightning_primary.id, "Lightning chain event names the primary impact as its visual source")
+			var lightning_cooldown_preview: Dictionary = AbilityResolverScript.preview(lightning_mission, lightning_actor.id, "lightning", lightning_primary.cell)
+			_check(lightning_cooldown_preview.get("reason_key") == "ability.error.on_cooldown", "Lightning rejects another cast during cooldown")
+			lightning_actor.cooldowns_by_ability.erase("lightning")
+			var moved_far: bool = lightning_mission.grid.move_unit(lightning_actor.id, lightning_actor.cell, Vector2i(4, 5))
+			_check(moved_far, "range rejection test moves the caster to a distant open cell")
+			if moved_far:
+				lightning_actor.cell = Vector2i(4, 5)
+				var lightning_range_preview: Dictionary = AbilityResolverScript.preview(lightning_mission, lightning_actor.id, "lightning", lightning_primary.cell)
+				_check(lightning_range_preview.get("reason_key") == "ability.error.out_of_range", "Lightning enforces its seven-cell Manhattan cast range")
+				lightning_mission.grid.move_unit(lightning_actor.id, lightning_actor.cell, Vector2i(14, 10))
+				lightning_actor.cell = Vector2i(14, 10)
+			var resource_after_cast: int = lightning_actor.resource_points
+			lightning_actor.resource_points = 17
+			var lightning_resource_preview: Dictionary = AbilityResolverScript.preview(lightning_mission, lightning_actor.id, "lightning", lightning_primary.cell)
+			_check(lightning_resource_preview.get("reason_key") == "ability.error.not_enough_resource", "Lightning rejects a cast without its full resource cost")
+			lightning_actor.resource_points = resource_after_cast
+			lightning_secondary.hp = 0
+			var moved_outside_chain: bool = lightning_mission.grid.move_unit(lightning_farther.id, lightning_farther.cell, Vector2i(17, 15))
+			if moved_outside_chain:
+				lightning_farther.cell = Vector2i(17, 15)
+			var no_chain_preview: Dictionary = AbilityResolverScript.preview(lightning_mission, lightning_actor.id, "lightning", lightning_primary.cell)
+			_check(bool(no_chain_preview.get("ok", false)) and no_chain_preview.get("affected_unit_ids", []) == ["enemy_ashfang"], "Lightning excludes dead and out-of-radius hostiles from its chain")
+
 	var aoe_data: Dictionary = data.duplicate(true)
 	aoe_data.units[6].cell = [16, 11]
 	var aoe_mission = MissionStateScript.new()

@@ -10,7 +10,9 @@ static func preview(mission_state: Variant, actor_id: String, ability_id: String
 		"ability_id": ability_id,
 		"target_cell": target_cell,
 		"affected_cells": checked.affected_cells,
-		"affected_unit_ids": checked.affected_unit_ids
+		"affected_unit_ids": checked.affected_unit_ids,
+		"primary_target_id": checked.get("primary_target_id", ""),
+		"chain_target_id": checked.get("chain_target_id", "")
 	}
 
 static func resolve(mission_state: Variant, actor_id: String, ability_id: String, target_cell: Vector2i, tick: int) -> Dictionary:
@@ -24,15 +26,23 @@ static func resolve(mission_state: Variant, actor_id: String, ability_id: String
 	actor.resource_points -= ability.resource_cost
 	actor.cooldowns_by_ability[ability_id] = ability.cooldown_ticks
 	var events: Array[Dictionary] = []
+	var chain_target_id := str(checked.get("chain_target_id", ""))
+	var primary_target_id := str(checked.get("primary_target_id", ""))
 	for target_id in checked.affected_unit_ids:
 		var target = mission_state.units_by_id.get(str(target_id))
 		if target == null or not target.is_alive():
 			continue
 		var before_hp: int = target.hp
-		target.hp = maxi(0, target.hp - effect.damage)
+		var hit_damage: int = effect.damage
+		if target.id == chain_target_id:
+			hit_damage = roundi(float(effect.damage) * float(ability.chain_damage_percent) / 100.0)
+		target.hp = maxi(0, target.hp - hit_damage)
 		var damage_dealt: int = before_hp - int(target.hp)
 		if damage_dealt > 0:
-			events.append({"type": "ability_hit", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "damage": damage_dealt, "hp": target.hp, "max_hp": target.max_hp, "tick": tick})
+			var hit_event: Dictionary = {"type": "ability_hit", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "damage": damage_dealt, "hp": target.hp, "max_hp": target.max_hp, "tick": tick}
+			if target.id == chain_target_id:
+				hit_event["visual_source_id"] = primary_target_id
+			events.append(hit_event)
 		if not effect.status_id.is_empty() and effect.status_duration_ticks > 0:
 			var status_duration := effect.status_duration_ticks
 			if target.is_boss and effect.boss_status_duration_ticks > 0:
@@ -69,20 +79,47 @@ static func _validate(mission_state: Variant, actor_id: String, ability_id: Stri
 	if int(actor.cooldowns_by_ability.get(ability_id, 0)) > 0:
 		return _failure("Ability is on cooldown.")
 	var affected_cells: Array[Vector2i] = []
-	for y_offset in range(-ability.aoe_radius, ability.aoe_radius + 1):
-		for x_offset in range(-ability.aoe_radius, ability.aoe_radius + 1):
-			if absi(x_offset) + absi(y_offset) > ability.aoe_radius:
-				continue
-			var cell := target_cell + Vector2i(x_offset, y_offset)
-			if mission_state.grid.is_in_bounds(cell):
-				affected_cells.append(cell)
 	var affected_unit_ids: Array[String] = []
-	for unit in mission_state.all_units_sorted():
-		if unit.kind == "enemy" and unit.is_alive() and affected_cells.has(unit.cell):
-			affected_unit_ids.append(unit.id)
+	var chain_target_id := ""
+	var primary_target_id := str(primary_target.id) if primary_target != null else ""
+	if ability.aoe_radius > 0:
+		for y_offset in range(-ability.aoe_radius, ability.aoe_radius + 1):
+			for x_offset in range(-ability.aoe_radius, ability.aoe_radius + 1):
+				if absi(x_offset) + absi(y_offset) > ability.aoe_radius:
+					continue
+				var cell := target_cell + Vector2i(x_offset, y_offset)
+				if mission_state.grid.is_in_bounds(cell):
+					affected_cells.append(cell)
+		for unit in mission_state.all_units_sorted():
+			if unit.kind == "enemy" and unit.is_alive() and affected_cells.has(unit.cell):
+				affected_unit_ids.append(unit.id)
+	else:
+		affected_cells.append(target_cell)
+		affected_unit_ids.append(primary_target.id)
+		if ability.chain_radius_cells > 0.0 and ability.chain_damage_percent > 0:
+			var chain_target = _nearest_chain_target(mission_state, primary_target, ability.chain_radius_cells)
+			if chain_target != null:
+				chain_target_id = str(chain_target.id)
+				affected_unit_ids.append(chain_target_id)
+				affected_cells.append(chain_target.cell)
 	if affected_unit_ids.is_empty():
 		return _failure("No living hostile units are affected.")
-	return {"ok": true, "affected_cells": affected_cells, "affected_unit_ids": affected_unit_ids}
+	return {"ok": true, "affected_cells": affected_cells, "affected_unit_ids": affected_unit_ids, "primary_target_id": primary_target_id, "chain_target_id": chain_target_id}
+
+static func _nearest_chain_target(mission_state: Variant, primary_target: Variant, radius_cells: float) -> Variant:
+	var nearest = null
+	var nearest_distance: float = INF
+	var primary_position := Vector2(primary_target.cell)
+	for candidate in mission_state.all_units_sorted():
+		if candidate.id == primary_target.id or candidate.kind != "enemy" or not candidate.is_alive():
+			continue
+		var candidate_distance: float = primary_position.distance_to(Vector2(candidate.cell))
+		if candidate_distance > radius_cells:
+			continue
+		if candidate_distance < nearest_distance or (is_equal_approx(candidate_distance, nearest_distance) and (nearest == null or candidate.id < nearest.id)):
+			nearest = candidate
+			nearest_distance = candidate_distance
+	return nearest
 
 static func _failure(reason: String) -> Dictionary:
 	var reason_key := "ability.error.invalid_target"

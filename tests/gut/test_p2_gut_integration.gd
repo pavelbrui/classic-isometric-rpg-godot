@@ -167,6 +167,32 @@ func test_spell_hit_feedback_is_distinct_and_visual_only() -> void:
 	assert_eq(str(view.active_spell_effects[0].get("kind", "")), "frost_nova", "Frost Nova remains visible after Spark ends")
 	view.sync_view(0.22, false)
 	assert_eq(view.active_spell_effects.size(), 0, "the Frost Nova burst also removes itself after its animation")
+	var chain_enemy = mission.units_by_id["enemy_mossling"]
+	var chain_position: Vector2 = view.markers_by_id[chain_enemy.id].position
+	view.call("_on_simulation_event", {"type": "ability_hit", "actor_id": hero.id, "target_id": enemy.id, "ability_id": "lightning", "damage": 48})
+	view.call("_on_simulation_event", {"type": "ability_hit", "actor_id": hero.id, "target_id": chain_enemy.id, "ability_id": "lightning", "visual_source_id": enemy.id, "damage": 31})
+	view.sync_view(0.0, false)
+	assert_eq(view.active_spell_effects.size(), 2, "Lightning creates separate primary and chain arc visuals")
+	var primary_lightning: Dictionary = view.active_spell_effects[0]
+	var chained_lightning: Dictionary = view.active_spell_effects[1]
+	assert_eq(str(primary_lightning.get("kind", "")), "lightning_primary", "the first Lightning hit uses its primary arc")
+	assert_eq(str(chained_lightning.get("kind", "")), "lightning_chain", "the secondary hit uses a distinct chain arc")
+	var primary_lightning_root: Node2D = primary_lightning.get("root") as Node2D
+	var chain_lightning_root: Node2D = chained_lightning.get("root") as Node2D
+	assert_true(primary_lightning_root.has_node("LightningArcCore") and primary_lightning_root.has_node("LightningSourceSpark"), "primary Lightning shows its caster-to-target bolt")
+	assert_true(chain_lightning_root.has_node("LightningArcCore") and chain_lightning_root.has_node("ChainOriginSpark") and chain_lightning_root.has_node("ChainFork"), "secondary Lightning shows a separate forked arc from the primary impact")
+	var primary_lightning_core: Line2D = primary_lightning_root.get_node("LightningArcCore") as Line2D
+	var chain_lightning_core: Line2D = chain_lightning_root.get_node("LightningArcCore") as Line2D
+	assert_eq(primary_lightning_core.points[0], actor_position, "primary Lightning arc begins at the caster")
+	assert_eq(primary_lightning_core.points[primary_lightning_core.points.size() - 1], target_position, "primary Lightning arc ends at the selected hostile")
+	assert_eq(chain_lightning_core.points[0], target_position, "chain arc starts at the primary impact rather than the caster")
+	assert_eq(chain_lightning_core.points[chain_lightning_core.points.size() - 1], chain_position, "chain arc ends at the secondary hostile")
+	var chain_flash: Line2D = view.markers_by_id[chain_enemy.id].get_node("AbilityHitFlash") as Line2D
+	assert_eq(chain_flash.default_color, Color8(184, 138, 255, 245), "Lightning marks the chained target in violet")
+	view.sync_view(0.14, false)
+	assert_lt(primary_lightning_root.modulate.a, 1.0, "primary Lightning arc fades over time")
+	view.sync_view(0.20, false)
+	assert_eq(view.active_spell_effects.size(), 0, "both Lightning arc visuals expire cleanly")
 	assert_eq(enemy.hp, enemy_hp_before, "visual feedback does not change target HP")
 	assert_eq(hero.resource_points, hero_resource_before, "visual feedback does not spend resources")
 	assert_eq(simulation.tick_count, tick_before, "visual feedback does not advance simulation ticks")
@@ -610,6 +636,9 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	view.call("_handle_world_click", GridMathScript.cell_to_local(Vector2i(0, 0)))
 	assert_true(feedback_keys.has("ui.select_hero_first"), "open-cell tap without a selected hero produces feedback")
 	view.select_unit("hero_lyra")
+	await get_tree().process_frame
+	var populated_lightning_button: Button = (main.get("spellbook_grid") as GridContainer).get_node_or_null("Spell_lightning") as Button
+	assert_true(populated_lightning_button != null and populated_lightning_button.is_visible_in_tree() and spellbook_panel.get_global_rect().encloses(populated_lightning_button.get_global_rect()), "selecting a hero relayouts the newly populated Lightning spellbook without a later viewport resize")
 	assert_eq(view.markers_by_id["hero_lyra"].get_node("SelectionRing").polygon.size(), 24, "selected hero uses a circular overhead selection ring")
 	var private_world: Variant = view.get("private_original_world")
 	if private_world != null and private_world.is_available():
@@ -692,6 +721,47 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	main.get("spellbook_cancel_button").pressed.emit()
 	assert_true(str(view.get("selected_ability_id")).is_empty(), "the spellbook cancel control exits target selection")
 	assert_true(simulation.queued_commands.is_empty(), "cancelling a selected spell does not queue a cast")
+	var lightning_grid: GridContainer = main.get("spellbook_grid") as GridContainer
+	var lightning_button: Button = null
+	if lightning_grid != null:
+		lightning_button = lightning_grid.get_node_or_null("Spell_lightning") as Button
+	assert_true(lightning_button != null, "Lightning appears in the corner spellbook as a selectable spell")
+	var lightning_spellbook_panel: PanelContainer = main.get("spellbook_panel") as PanelContainer
+	assert_true(lightning_spellbook_panel != null, "the spellbook panel remains available for responsive layout")
+	if lightning_button != null:
+		main.call("_apply_responsive_layout", Vector2(1280, 720))
+		await get_tree().process_frame
+		var landscape_panel_rect := lightning_spellbook_panel.get_global_rect()
+		var landscape_button_rect := lightning_button.get_global_rect()
+		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the landscape spellbook")
+		assert_true(landscape_panel_rect.encloses(landscape_button_rect), "Lightning stays within the spellbook panel in landscape")
+		main.call("_apply_responsive_layout", Vector2(720, 1280))
+		await get_tree().process_frame
+		var portrait_panel_rect := lightning_spellbook_panel.get_global_rect()
+		var portrait_button_rect := lightning_button.get_global_rect()
+		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the portrait spellbook")
+		assert_true(portrait_panel_rect.encloses(portrait_button_rect), "Lightning stays within the spellbook panel in portrait")
+		var lightning_primary_hp_before: int = frost_enemy.hp
+		var lightning_chain_enemy = main.get("mission_state").units_by_id["enemy_mossling"]
+		var lightning_chain_hp_before: int = lightning_chain_enemy.hp
+		lightning_button.pressed.emit()
+		assert_true(simulation.queued_commands.is_empty(), "choosing Lightning arms target selection without auto-casting")
+		assert_eq(str(view.get("selected_ability_id")), "lightning", "Lightning remains selected until a battlefield target tile is tapped")
+		view.call("_handle_world_click", GridMathScript.cell_to_local(frost_enemy.cell))
+		assert_eq(simulation.queued_commands.size(), 1, "tapping the hostile tile queues the selected Lightning cast")
+		assert_eq(str(simulation.queued_commands[0].get("ability_id", "")), "lightning", "the queued tile action keeps Lightning selected")
+		main.call("_process", 0.0)
+		assert_true(simulation.queued_commands.is_empty(), "the paused frame resolves the Lightning spell command")
+		assert_lt(frost_enemy.hp, lightning_primary_hp_before, "Lightning damages its primary hostile target")
+		assert_lt(lightning_chain_enemy.hp, lightning_chain_hp_before, "Lightning damages one nearby hostile with its chain")
+		var lightning_primary_visual_found: bool = false
+		var lightning_chain_visual_found: bool = false
+		for spell_effect in view.active_spell_effects:
+			if str(spell_effect.get("kind", "")) == "lightning_primary":
+				lightning_primary_visual_found = true
+			elif str(spell_effect.get("kind", "")) == "lightning_chain":
+				lightning_chain_visual_found = true
+		assert_true(lightning_primary_visual_found and lightning_chain_visual_found, "a real cast renders both Lightning arc segments")
 	frost_actor.cell = actor_cell_before_frost
 	view.sync_view()
 	main.call("_on_selection_changed", "hero_lyra")

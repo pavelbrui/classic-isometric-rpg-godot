@@ -589,19 +589,19 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			var ability_id := str(spell_button.get_meta("ability_id", ""))
 			spell_button.text = mission_view.localized_ability_name(ability_id)
 			spell_button.button_pressed = ability_id == mission_view.selected_ability_id
-	var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
-	spellbook_cancel_button.visible = targeting
-	if targeting:
-		var selected_name: String = mission_view.localized_ability_name(mission_view.selected_ability_id)
-		spellbook_hint.text = tr("ui.spell_target_hint") % [selected_name]
-	elif spell_ids.is_empty():
-		spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
-	else:
-		spellbook_hint.text = tr("ui.spellbook.select_prompt")
-	spellbook_panel.visible = true
-	var viewport_size := get_viewport_rect().size
-	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
-		_layout_spellbook(viewport_size)
+		var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
+		spellbook_cancel_button.visible = targeting
+		if targeting:
+			var selected_name: String = mission_view.localized_ability_name(mission_view.selected_ability_id)
+			spellbook_hint.text = tr("ui.spell_target_hint") % [selected_name]
+		elif spell_ids.is_empty():
+			spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
+		else:
+			spellbook_hint.text = tr("ui.spellbook.select_prompt")
+		spellbook_panel.visible = true
+		var viewport_size := get_viewport_rect().size
+		if viewport_size.x > 0.0 and viewport_size.y > 0.0:
+			_layout_spellbook(viewport_size)
 
 func _style_classic_button(button: Button, featured: bool = false) -> void:
 	# The shared theme supplies textured normal/hover/pressed states and keeps icons crisp.
