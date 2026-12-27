@@ -14,6 +14,10 @@ func _run() -> void:
 	_check(bool(catalog_result.get("ok", false)), "CSV catalog has valid headers, rows, and non-empty en/ru values")
 	var loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_01.json")
 	_check(bool(loaded.get("ok", false)), "synthetic fixture is available for localization coverage")
+	var lantern := MissionLoaderScript.load_fixture("res://content/fixtures/mission_02.json")
+	_check(bool(lantern.get("ok", false)), "second scenario fixture is available for localization coverage")
+	var riverwatch := MissionLoaderScript.load_fixture("res://content/fixtures/mission_03.json")
+	_check(bool(riverwatch.get("ok", false)), "third scenario fixture is available for localization coverage")
 	if bool(catalog_result.get("ok", false)) and bool(loaded.get("ok", false)):
 		var required := CatalogScript.required_keys_from_mission(loaded.data)
 		_check(CatalogScript.validate_required_keys(catalog_result, required).is_empty(), "all fixture localization_keys exist in the catalog")
@@ -32,13 +36,54 @@ func _run() -> void:
 		TranslationServer.add_translation(english_translation)
 		TranslationServer.set_locale("ru")
 		_check(tr("ability.spark.name") == "Искра", "tr() resolves Russian translation")
+		_check(tr("ui.party") == "Отряд", "party roster heading resolves in Russian")
+		_check(tr("ui.party_health") == "Здоровье" and tr("ui.party_resource") == "Энергия", "party health and magic labels resolve in Russian")
 		_check(tr("unit.hero_lyra.name") == "Лира", "stable actor name keys resolve in Russian")
 		var combat_line := tr("event.ability_hit") % [tr("unit.hero_lyra.name"), tr("unit.enemy_ashfang.name"), 18, 36, 54]
 		_check(combat_line.contains("Лира") and combat_line.contains("Пепельный клык"), "formatted combat feedback uses localized actor names")
-	_check(tr("fallback.only") == "English fallback", "missing Russian value falls back to English")
+	if bool(catalog_result.get("ok", false)) and bool(lantern.get("ok", false)):
+		var lantern_required := CatalogScript.required_keys_from_mission(lantern.data)
+		_check(CatalogScript.validate_required_keys(catalog_result, lantern_required).is_empty(), "all Last Lantern localization keys exist in the bilingual catalog")
+		_check(lantern_required.has("dialogue.renn.lantern") and lantern_required.has("quest.last_lantern.title") and lantern_required.has("ui.mission_switch_action"), "Last Lantern manifest includes story and mission-picker labels")
+		TranslationServer.set_locale("ru")
+		_check(tr("quest.last_lantern.title") == "Последний фонарь", "Last Lantern title resolves in Russian")
+		_check(tr("unit.enemy_fen_hound.name") == "Трясинный пёс", "new enemy name resolves in Russian")
+		_check(tr("ui.mission_switch_action") == "Сменить миссию", "mission-picker action resolves in Russian")
+	if bool(catalog_result.get("ok", false)) and bool(riverwatch.get("ok", false)):
+		var riverwatch_required := CatalogScript.required_keys_from_mission(riverwatch.data)
+		_check(CatalogScript.validate_required_keys(catalog_result, riverwatch_required).is_empty(), "all Two Crossings localization keys exist in the bilingual catalog")
+		_check(riverwatch_required.has("dialogue.tamsin.riverwatch") and riverwatch_required.has("quest.riverwatch.title") and riverwatch_required.has("unit.enemy_orc_chief.name"), "Two Crossings manifest includes story and encounter names")
+		TranslationServer.set_locale("ru")
+		_check(tr("quest.riverwatch.title") == "Две переправы", "Two Crossings title resolves in Russian")
+		_check(tr("unit.enemy_orc_chief.name") == "Вождь орков", "orc chief name resolves in Russian")
+		_check(tr("dialogue.tamsin.riverwatch").contains("мост"), "river mission dialogue resolves in Russian")
+		TranslationServer.set_locale("en")
+		_check(tr("quest.riverwatch.title") == "The Two Crossings", "Two Crossings title resolves in English")
+		_check(tr("unit.enemy_orc_chief.name") == "Orc Chief", "orc chief name resolves in English")
+		var adapted_missions := [
+			{"path": "res://content/fixtures/mission_04.json", "quest": "quest.stonegate.title", "title_en": "The Stonegate Assault", "title_ru": "Штурм Каменных ворот", "dialogue": "dialogue.tamsin.stonegate", "boss": "unit.enemy_stonegate_captain.name"},
+			{"path": "res://content/fixtures/mission_05.json", "quest": "quest.three_spans.title", "title_en": "Three Spans", "title_ru": "Три пролёта", "dialogue": "dialogue.tamsin.three_spans", "boss": "unit.enemy_gorge_ogre.name"},
+			{"path": "res://content/fixtures/mission_06.json", "quest": "quest.reedbed.title", "title_en": "Whispers in the Reedbed", "title_ru": "Шёпот в камышах", "dialogue": "dialogue.tamsin.reedbed", "boss": "unit.enemy_reed_sage.name"},
+			{"path": "res://content/fixtures/mission_07.json", "quest": "quest.hollow_watch.title", "title_en": "Watchers of the Hollow", "title_ru": "Стражи лощины", "dialogue": "dialogue.tamsin.hollow_watch", "boss": "unit.enemy_hollow_keeper.name"},
+			{"path": "res://content/fixtures/mission_08.json", "quest": "quest.cinderward.title", "title_en": "The Cinderward Spire", "title_ru": "Башня Пепельного дозора", "dialogue": "dialogue.tamsin.cinderward", "boss": "unit.enemy_cinder_troll.name"}
+		]
+		for adapted in adapted_missions:
+			var adapted_loaded := MissionLoaderScript.load_fixture(str(adapted.path))
+			_check(bool(adapted_loaded.get("ok", false)), "%s is a valid localized mission fixture" % str(adapted.path))
+			if not bool(adapted_loaded.get("ok", false)):
+				continue
+			var adapted_required := CatalogScript.required_keys_from_mission(adapted_loaded.data)
+			_check(CatalogScript.validate_required_keys(catalog_result, adapted_required).is_empty(), "%s localization manifest resolves in both languages" % str(adapted.path))
+			_check(adapted_required.has(str(adapted.dialogue)) and adapted_required.has(str(adapted.quest)) and adapted_required.has(str(adapted.boss)), "%s declares its briefing, quest, and boss-name keys" % str(adapted.path))
+			TranslationServer.set_locale("ru")
+			_check(tr(str(adapted.quest)) == str(adapted.title_ru) and tr(str(adapted.boss)) != str(adapted.boss), "%s title and boss name resolve in Russian" % str(adapted.path))
+			TranslationServer.set_locale("en")
+			_check(tr(str(adapted.quest)) == str(adapted.title_en) and tr(str(adapted.dialogue)) != str(adapted.dialogue), "%s title and briefing resolve in English" % str(adapted.path))
+		_check(tr("fallback.only") == "English fallback", "missing Russian value falls back to English")
 	_check(tr("ui.missing_key") == "ui.missing_key", "unknown key remains diagnosable instead of inventing text")
 	TranslationServer.set_locale("en")
 	_check(tr("ability.spark.name") == "Spark", "tr() resolves English translation")
+	_check(tr("ui.party") == "Party" and tr("ui.party_health") == "HP" and tr("ui.party_resource") == "MP", "party roster labels resolve in English")
 	if failures == 0:
 		print("LOCALIZATION_TESTS_OK: %d checks" % checks)
 	else:

@@ -14,17 +14,22 @@ ability.error.on_cooldown,Ability is on cooldown.,Способность пок�
 ability.error.no_targets_affected,No living hostile units are affected.,Способность не заденет живых противников.
 dialogue.tamsin.greeting,The moss trail is safe again. Ashfang still prowls the old stones.,Мшистая тропа снова безопасна. Пепельный клык всё ещё бродит у старых камней.
 dialogue.milo.greeting,Keep your gear ready for the road ahead.,Держи снаряжение наготове для дальней дороги.
+dialogue.renn.lantern,The ford's lantern went dark. A fen hound and a reed wisp are circling the crossing—help me relight it.,Фонарь у брода погас. Трясинный пёс и камышовый огонёк кружат у переправы — помогите снова зажечь его.
 quest.green_march.title,The Green March,Зелёный поход
+quest.last_lantern.title,The Last Lantern,Последний фонарь
 item.moss_charm.name,Moss Charm,Моховой амулет
 unit.hero_lyra.name,Lyra,Лира
 unit.hero_bram.name,Bram,Брам
 unit.hero_nyx.name,Nyx,Никс
 unit.npc_tamsin.name,Tamsin the Guide,Тамсин — проводница
 unit.npc_milo.name,Milo the Trader,Мило — торговец
+unit.npc_renn.name,Renn the Courier,Ренн — курьер
 unit.enemy_ashfang.name,Ashfang,Пепельный клык
 unit.enemy_mossling.name,Mossling,Моховик
 unit.enemy_wisp.name,Blue Wisp,Голубой огонёк
 unit.enemy_briar.name,Briar Guard,Терновый страж
+unit.enemy_fen_hound.name,Fen Hound,Трясинный пёс
+unit.enemy_reed_wisp.name,Reed Wisp,Камышовый огонёк
 status.chilled,Chilled,Охлаждён
 ui.mission.title,Mission,Миссия
 ui.quest.title,Quest,Задание
@@ -35,6 +40,9 @@ ui.cancel,Cancel,Отмена
 ui.menu,Menu,Меню
 ui.start,Start,Начать
 ui.pause,Pause,Пауза
+ui.party,Party,Отряд
+ui.party_health,HP,Здоровье
+ui.party_resource,MP,Энергия
 ui.resume,Resume,Продолжить
 ui.menu_continue,Continue game,Продолжить игру
 ui.language,Language,Язык
@@ -50,8 +58,13 @@ ui.selected,Selected: %s · %d/%d HP,Выбран: %s · %d/%d здоровья
 ui.selected_message,Selected %s.,Выбран персонаж: %s.
 ui.mission_ready,Mission ready. Press Start when ready.,Миссия готова. Нажмите «Начать».
 ui.mission_loaded,Loaded saved mission state.,Состояние миссии загружено.
+ui.mission_subtitle,Scenario %d of %d,Сценарий %d из %d
+ui.mission_switch_confirm,Switch to %s? Unsaved progress in this run will be lost.,Перейти к миссии «%s»? Незавершённый прогресс будет потерян.
+ui.mission_switch_reset,Now playing: %s.,Сейчас играете: %s.
 ui.simulation_running,Simulation running.,Игра запущена.
 ui.simulation_paused,Simulation paused.,Игра на паузе.
+ui.auto_pause_low_health,Low HP — %s. Paused.,Мало здоровья — %s. Пауза.
+ui.auto_pause_lethal,Lethal strike incoming — %s. Combat paused.,Смертельный удар по %s — бой остановлен.
 ui.saved,Game saved on this device.,Игра сохранена на этом устройстве.
 ui.no_save,No saved game exists yet.,Сохранений пока нет.
 ui.ready,Ready.,Готово.
@@ -82,6 +95,7 @@ event.unit_moved,%s advances to %s.,%s продвигается к клетке 
 event.ai_wait,%s waits.,%s выжидает.
 event.ai_advance,%s advances toward %s.,%s движется к персонажу %s.
 event.ai_attack,%s strikes %s for %d damage.,%s наносит персонажу %s урон: %d.
+event.ai_lethal_warning,%s is lining up a lethal strike on %s (%d damage).,%s готовится нанести персонажу %s смертельный удар (%d урона).
 event.ai_target_defeated,%s is defeated by %s.,%s побеждён персонажем %s.
 event.ability_hit,%s hits %s for %d damage (%d/%d HP).,%s наносит персонажу %s %d урона (здоровье: %d/%d).
 event.status_applied,%s is affected by %s.,На персонажа %s наложен эффект: %s.
@@ -120,3 +134,71 @@ ui.unequip_complete,Removed %s.,Снято: %s.
 ui.armor_slot,Armor,Броня
 ui.weapon_slot,Weapon,Оружие
 ui.charm_slot,Charm,Амулет
+ui.hud_expand,Show extra controls,Показать дополнительные кнопки
+ui.hud_collapse,Hide extra controls,Скрыть дополнительные кнопки
+ui.mission_switch_action,Change mission,Сменить миссию
+ui.mission_picker,Select mission,Выбор миссии
+ui.briefing.back,Back to mission selection,К выбору миссии
+ui.briefing.chest_count,Chests in this mission: %d,Сундуки в миссии: %d
+ui.briefing.description,Briefing,Кратко о миссии
+ui.briefing.description.empty,No briefing is available for this mission.,Для этой миссии пока нет описания.
+ui.briefing.legend.boss,Boss / final target,Босс / финальная цель
+ui.briefing.legend.chest,Chests,Сундуки
+ui.briefing.legend.enemy,Enemies,Враги
+ui.briefing.legend.npc,NPC,Персонаж
+ui.briefing.legend.start,Party start,Старт отряда
+ui.briefing.objective.defeat,Defeat %s,Победить: %s
+ui.briefing.objective.meet,Speak with %s,Поговорить с %s
+ui.briefing.objectives,Objectives,Цели
+ui.briefing.objectives.empty,No objectives are listed for this mission.,Для миссии не указаны цели.
+ui.briefing.open,Briefing,Брифинг
+ui.briefing.preview,Tactical map,Тактическая карта
+ui.briefing.start,Begin mission,Начать миссию
+ui.briefing.title,MISSION BRIEFING,ПОДГОТОВКА К МИССИИ
+ui.summary.title,MISSION SUMMARY,ИТОГИ МИССИИ
+ui.summary.victory,VICTORY,ПОБЕДА
+ui.summary.defeat,DEFEAT,ПОРАЖЕНИЕ
+ui.summary.enemies,Enemies defeated: %d/%d,Побеждённые враги: %d/%d
+ui.summary.quests,Objectives completed: %d/%d,Выполненные задания: %d/%d
+ui.summary.campaign_complete,Campaign complete.,Кампания завершена.
+ui.summary.next,Continue to %s,Далее: %s
+ui.summary.finish,Finish,Завершить
+ui.summary.retry,Retry mission,Повторить миссию
+ui.summary.close,Close,Закрыть
+preview.invalid,Invalid target,Неверная цель
+preview.select_hero,Select a living hero,Выберите живого героя
+preview.outside_map,Outside the map,За пределами карты
+preview.attack,Attack · in range · clear line of sight,Атака · в радиусе · линия обзора свободна
+preview.attack_out_of_range,Attack · out of range,Атака · вне радиуса
+preview.attack_los_blocked,Attack · line of sight blocked,Атака · линия обзора перекрыта
+preview.attack_cooldown,Attack · ability cooling down,Атака · способность перезаряжается
+preview.attack_resource,Attack · not enough resource,Атака · недостаточно энергии
+preview.attack_invalid,Attack · invalid target,Атака · неверная цель
+preview.talk,Talk · within reach,Разговор · в пределах досягаемости
+preview.talk_invalid,Talk · move adjacent,Разговор · подойдите ближе
+preview.occupied,Occupied,Занято
+preview.move,Go · %d step(s),Идти · шагов: %d
+preview.blocked,Blocked · no reachable path,Заблокировано · достижимого пути нет
+dialogue.tamsin.stonegate,"The stone span is still held. Break through the eastern yard and stop the captain before the road closes.","Каменный мост всё ещё удерживают. Пробейтесь во двор и остановите капитана, пока дорога не закрыта."
+quest.stonegate.title,The Stonegate Assault,Штурм Каменных ворот
+unit.enemy_stonegate_captain.name,Stonegate Captain,Капитан Каменных ворот
+dialogue.tamsin.three_spans,"Three spans cross the gorge. The raiders hold the far trail; choose a crossing and bring their leader down.",Через ущелье ведут три пролёта. Налётчики заняли дальнюю тропу — выберите переправу и одолейте их предводителя.
+quest.three_spans.title,Three Spans,Три пролёта
+unit.enemy_gorge_ogre.name,Gorge Ogre,Ущельный огр
+dialogue.tamsin.reedbed,"A spellcaster vanished into the reeds. Clear the marsh route and end the pursuit; the missing scroll can be recovered after the fight.",Колдун скрылся в камышах. Расчистите топкую тропу и остановите погоню; пропавший свиток можно будет найти после боя.
+quest.reedbed.title,Whispers in the Reedbed,Шёпот в камышах
+unit.enemy_reed_sage.name,Reedbed Sage,Камышовый мудрец
+dialogue.tamsin.hollow_watch,"The burial hollow has stirred again. Reach the broken rows and defeat the keeper who commands the restless guards.","В погребальной лощине снова неспокойно. Доберитесь до разрушенных рядов и победите хранителя, ведущего за собой стражей."
+quest.hollow_watch.title,Watchers of the Hollow,Стражи лощины
+unit.enemy_hollow_keeper.name,Keeper of the Hollow,Хранитель лощины
+dialogue.tamsin.cinderward,"The upper tower lies beyond two vent-cut ridges. Follow the surviving causeways and defeat the brute guarding the ward.","Верхняя башня находится за двумя расселинами. Идите по уцелевшим переходам и победите громилу, охраняющего заставу."
+quest.cinderward.title,The Cinderward Spire,Башня Пепельного дозора
+unit.enemy_cinder_troll.name,Cinder Troll,Пепельный тролль
+dialogue.tamsin.riverwatch,"Both bridges cross the forest river. Take the northern span, then clear the old road.",Обе переправы ведут через лесную реку. Идите по северному мосту и освободите старый тракт.
+quest.riverwatch.title,The Two Crossings,Две переправы
+unit.enemy_goblin_scout.name,Goblin Scout,Гоблин-разведчик
+unit.enemy_forest_wolf.name,Forest Wolf,Лесной волк
+unit.enemy_orc_raider.name,Orc Raider,Орк-налётчик
+unit.enemy_goblin_archer.name,Goblin Archer,Гоблин-лучник
+unit.enemy_alpha_wolf.name,Alpha Wolf,Вожак стаи
+unit.enemy_orc_chief.name,Orc Chief,Вождь орков

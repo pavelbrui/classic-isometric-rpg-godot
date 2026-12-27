@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "localization" / "ui.csv"
-MISSION = ROOT / "content" / "fixtures" / "mission_01.json"
+MISSION_DIR = ROOT / "content" / "fixtures"
 SOURCE_DIRS = ("app", "presentation", "simulation")
 # Diagnostics are not player-facing and are never rendered by the HUD.
 NON_UI_KEYS = {"event.ai_profile"}
@@ -37,8 +37,11 @@ def main() -> int:
                 errors.append(f"{key}: en/ru formatting placeholders differ")
             entries[key] = row
 
-    data = json.loads(MISSION.read_text(encoding="utf-8"))
-    manifest = set(data.get("localization_keys", []))
+    mission_paths = sorted(MISSION_DIR.glob("mission_*.json"))
+    if not mission_paths:
+        errors.append("No mission fixtures found")
+    mission_data = [json.loads(path.read_text(encoding="utf-8")) for path in mission_paths]
+    manifest = set()
     required = set(DYNAMIC_EVENT_KEYS)
     for directory in SOURCE_DIRS:
         for path in (ROOT / directory).rglob("*.gd"):
@@ -57,7 +60,9 @@ def main() -> int:
             for item in value:
                 visit(item)
 
-    visit(data)
+    for mission in mission_data:
+        manifest.update(mission.get("localization_keys", []))
+        visit(mission)
     for key in sorted(required - set(entries)):
         errors.append(f"Missing catalog key: {key}")
     for key in sorted(required - manifest):

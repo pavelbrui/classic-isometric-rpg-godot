@@ -4,12 +4,15 @@ extends Node2D
 signal selection_changed(unit_id: String)
 signal feedback_changed(message_key: String, message_args: Array)
 signal simulation_event(event: Dictionary)
+signal preview_changed(message_key: String, message_args: Array)
 
 const GridMathScript = preload("res://simulation/grid_math.gd")
+const TacticalSimulationScript = preload("res://simulation/tactical_simulation.gd")
+const CommandPreviewScript = preload("res://presentation/command_preview.gd")
 const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
 const OriginalPropScript = preload("res://presentation/original_prop.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
-const WALK_PHASE_SECONDS := 0.065
+const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICKS) / TacticalSimulationScript.TICK_RATE
 
 var mission_state: Variant
 var simulation: Variant
@@ -26,14 +29,27 @@ var private_original_world: Variant
 var private_world_texture: Texture2D
 var original_sprites_by_id: Dictionary = {}
 var last_actor_cells_by_id: Dictionary = {}
+var movement_from_positions_by_id: Dictionary = {}
+var movement_to_positions_by_id: Dictionary = {}
+var movement_elapsed_by_id: Dictionary = {}
+var movement_progress_by_id: Dictionary = {}
+var movement_active_by_id: Dictionary = {}
 var actor_directions_by_id: Dictionary = {}
-var walk_elapsed_by_id: Dictionary = {}
 var actor_walking_by_id: Dictionary = {}
+var ability_hit_seconds_by_id: Dictionary = {}
+var ability_hit_colors_by_id: Dictionary = {}
+var spell_effects_root: Node2D
+var active_spell_effects: Array[Dictionary] = []
+var spell_effect_sequence: int = 0
 var using_private_original_world: bool = false
+var command_preview: Dictionary = {}
+var preview_cell := Vector2i(-1, -1)
+var preview_signature := ""
 
 func setup(state: Variant, sim: Variant, private_world: Variant = null) -> void:
 	mission_state = state
 	simulation = sim
+	z_index = 4
 	private_original_world = private_world
 	if private_original_world != null and private_original_world.is_available():
 		private_world_texture = private_original_world.get_world_texture()
@@ -41,6 +57,8 @@ func setup(state: Variant, sim: Variant, private_world: Variant = null) -> void:
 	_build_layers()
 	_build_actor_markers()
 	simulation.event_emitted.connect(_on_simulation_event)
+	set_process_input(false)
+	queue_redraw()
 
 func _build_layers() -> void:
 	var tile_set := SyntheticAtlasScript.build_tile_set()
@@ -96,6 +114,10 @@ func _build_layers() -> void:
 	actors_root.y_sort_enabled = true
 	add_child(actors_root)
 	_build_destination_marker()
+	spell_effects_root = Node2D.new()
+	spell_effects_root.name = "SpellEffects"
+	spell_effects_root.z_index = 5
+	add_child(spell_effects_root)
 
 func _build_destination_marker() -> void:
 	destination_marker = Node2D.new()
@@ -184,7 +206,21 @@ func _make_marker(unit: Variant) -> Node2D:
 		fallback_body.configure(unit)
 		body = fallback_body
 	marker.add_child(body)
+	var ability_flash := Line2D.new()
+	ability_flash.name = "AbilityHitFlash"
+	ability_flash.points = _circle_points(25.0, 32)
+	ability_flash.closed = true
+	ability_flash.width = 3.0
+	ability_flash.default_color = Color8(74, 216, 255, 230)
+	ability_flash.visible = false
+	marker.add_child(ability_flash)
 	last_actor_cells_by_id[unit.id] = unit.cell
+	var initial_position := GridMathScript.cell_to_local(unit.cell)
+	movement_from_positions_by_id[unit.id] = initial_position
+	movement_to_positions_by_id[unit.id] = initial_position
+	movement_elapsed_by_id[unit.id] = VISUAL_STEP_SECONDS
+	movement_progress_by_id[unit.id] = 1.0
+	movement_active_by_id[unit.id] = false
 
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
@@ -240,6 +276,33 @@ func _circle_points(radius: float, segments: int) -> PackedVector2Array:
 		points.append(Vector2(cos(angle) * radius, sin(angle) * radius))
 	return points
 
+func _diamond_points(radius: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(0.0, -radius), Vector2(radius, 0.0), Vector2(0.0, radius), Vector2(-radius, 0.0)])
+
+func _lightning_points(start_position: Vector2, target_position: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var direction := target_position - start_position
+	points.append(start_position)
+	if direction.length() <= 0.001:
+		points.append(target_position)
+		return points
+	var perpendicular := direction.normalized().orthogonal()
+	for index in range(1, 6):
+		var progress := float(index) / 6.0
+		var bend := 11.0 if index % 2 == 1 else -11.0
+		points.append(start_position.lerp(target_position, progress) + perpendicular * bend)
+	points.append(target_position)
+	return points
+
+func _spell_flash_color(ability_id: String) -> Color:
+	match ability_id:
+		"spark":
+			return Color8(255, 211, 91, 245)
+		"frost_nova":
+			return Color8(122, 224, 255, 245)
+		_:
+			return Color8(74, 216, 255, 230)
+
 func _direction_for_delta(delta: Vector2i) -> int:
 	var angle := Vector2(float(delta.x), float(delta.y)).angle()
 	return posmod(roundi(angle / TAU * 16.0) + 4, 16)
@@ -266,6 +329,8 @@ func _tile_for_terrain(kind: String) -> int:
 
 func sync_view(delta: float = 0.0, simulation_is_running: bool = false) -> void:
 	_sync_markers(delta, simulation_is_running)
+	_refresh_command_preview()
+	_update_spell_effects(delta)
 
 func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> void:
 	for unit_id in markers_by_id.keys():
@@ -273,38 +338,66 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		var unit = mission_state.units_by_id.get(str(unit_id))
 		if unit == null:
 			continue
-		marker.position = GridMathScript.cell_to_local(unit.cell)
-		marker.visible = unit.is_alive()
 		var actor_id := str(unit_id)
+		var target_position := GridMathScript.cell_to_local(unit.cell)
+		marker.visible = unit.is_alive()
+		var flash_remaining := maxf(0.0, float(ability_hit_seconds_by_id.get(actor_id, 0.0)) - maxf(delta, 0.0))
+		ability_hit_seconds_by_id[actor_id] = flash_remaining
+		var ability_flash: Line2D = marker.get_node("AbilityHitFlash")
+		ability_flash.default_color = ability_hit_colors_by_id.get(actor_id, Color8(74, 216, 255, 230))
+		var flash_alpha := clampf(flash_remaining / 0.65, 0.0, 1.0)
+		ability_flash.visible = flash_alpha > 0.0
+		ability_flash.modulate = Color(1.0, 1.0, 1.0, flash_alpha)
+		ability_flash.scale = Vector2.ONE * (1.0 + (1.0 - flash_alpha) * 0.35)
 		var previous_cell: Vector2i = last_actor_cells_by_id.get(actor_id, unit.cell)
 		var cell_changed: bool = unit.cell != previous_cell
 		if cell_changed:
 			var moved_direction := _direction_for_delta(unit.cell - previous_cell)
 			actor_directions_by_id[actor_id] = moved_direction
 			last_actor_cells_by_id[actor_id] = unit.cell
-		var path: Array = simulation.pending_paths.get(actor_id, [])
-		var is_walking: bool = simulation_is_running and unit.kind == "hero" and not path.is_empty()
+		var movement_active: bool = bool(movement_active_by_id.get(actor_id, false))
+		var movement_elapsed: float = float(movement_elapsed_by_id.get(actor_id, VISUAL_STEP_SECONDS))
+		var movement_progress: float = float(movement_progress_by_id.get(actor_id, 1.0))
+		if cell_changed and simulation_is_running and unit.is_alive():
+			movement_from_positions_by_id[actor_id] = marker.position
+			movement_to_positions_by_id[actor_id] = target_position
+			movement_elapsed = 0.0
+			movement_progress = 0.0
+			movement_active = true
+		elif cell_changed or not unit.is_alive():
+			movement_from_positions_by_id[actor_id] = target_position
+			movement_to_positions_by_id[actor_id] = target_position
+			movement_elapsed = VISUAL_STEP_SECONDS
+			movement_progress = 1.0
+			movement_active = false
+			marker.position = target_position
+		if movement_active and simulation_is_running and unit.is_alive():
+			movement_elapsed = minf(movement_elapsed + maxf(delta, 0.0), VISUAL_STEP_SECONDS)
+			movement_progress = clampf(movement_elapsed / VISUAL_STEP_SECONDS, 0.0, 1.0)
+			var eased_progress := _ease_movement_progress(movement_progress)
+			var from_position: Vector2 = movement_from_positions_by_id.get(actor_id, marker.position)
+			var to_position: Vector2 = movement_to_positions_by_id.get(actor_id, target_position)
+			marker.position = from_position.lerp(to_position, eased_progress)
+			if movement_progress >= 1.0:
+				movement_active = false
+				marker.position = target_position
+		elif not movement_active:
+			marker.position = target_position
+		movement_elapsed_by_id[actor_id] = movement_elapsed
+		movement_progress_by_id[actor_id] = movement_progress
+		movement_active_by_id[actor_id] = movement_active
+		var phase_count: int = private_original_world.walk_phase_count(actor_id) if private_original_world != null else 0
+		var is_walking: bool = movement_active and unit.is_alive() and phase_count > 0
 		if original_sprites_by_id.has(unit_id):
 			var sprite: Sprite2D = original_sprites_by_id[unit_id]
 			var direction := int(actor_directions_by_id.get(actor_id, 8))
 			if is_walking:
-				var next_direction := _direction_for_delta(path[0] - unit.cell)
-				if next_direction != direction:
-					direction = next_direction
-					actor_directions_by_id[actor_id] = direction
-					walk_elapsed_by_id[actor_id] = 0.0
-				var phase_count: int = private_original_world.walk_phase_count(actor_id)
-				if phase_count > 0:
-					var elapsed := float(walk_elapsed_by_id.get(actor_id, 0.0)) + maxf(delta, 0.0)
-					walk_elapsed_by_id[actor_id] = elapsed
-					var phase := posmod(floori(elapsed / WALK_PHASE_SECONDS), phase_count)
-					if not _apply_original_actor_walk_frame(sprite, actor_id, direction, phase):
-						_apply_original_actor_frame(sprite, actor_id, direction)
-				else:
+				var eased_progress := _ease_movement_progress(movement_progress)
+				var phase := mini(floori(eased_progress * float(phase_count)), phase_count - 1)
+				if not _apply_original_actor_walk_frame(sprite, actor_id, direction, phase):
 					_apply_original_actor_frame(sprite, actor_id, direction)
 				actor_walking_by_id[actor_id] = true
 			else:
-				walk_elapsed_by_id[actor_id] = 0.0
 				if bool(actor_walking_by_id.get(actor_id, false)) or cell_changed:
 					_apply_original_actor_frame(sprite, actor_id, direction)
 				actor_walking_by_id[actor_id] = false
@@ -315,6 +408,158 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		var ring: Polygon2D = marker.get_node("SelectionRing")
 		ring.visible = str(unit_id) == selected_unit_id
 
+func _ease_movement_progress(progress: float) -> float:
+	var clamped_progress := clampf(progress, 0.0, 1.0)
+	return clamped_progress * clamped_progress * (3.0 - 2.0 * clamped_progress)
+
+func _spawn_spell_hit_visual(event: Dictionary) -> void:
+	if spell_effects_root == null:
+		return
+	var ability_id := str(event.get("ability_id", ""))
+	var actor_id := str(event.get("actor_id", ""))
+	var target_id := str(event.get("target_id", ""))
+	var target_marker: Node2D = markers_by_id.get(target_id) as Node2D
+	if target_marker == null:
+		return
+	match ability_id:
+		"spark":
+			var actor_marker: Node2D = markers_by_id.get(actor_id) as Node2D
+			if actor_marker != null:
+				_spawn_spark_visual(actor_marker.position, target_marker.position)
+		"frost_nova":
+			_spawn_frost_hit_visual(target_marker.position)
+
+func _spawn_spark_visual(start_position: Vector2, target_position: Vector2) -> void:
+	spell_effect_sequence += 1
+	var root := Node2D.new()
+	root.name = "SpellEffectSpark_%d" % spell_effect_sequence
+	spell_effects_root.add_child(root)
+	var bolt_points := _lightning_points(start_position, target_position)
+	var glow := Line2D.new()
+	glow.name = "ElectricGlow"
+	glow.points = bolt_points
+	glow.width = 8.0
+	glow.default_color = Color8(50, 173, 255, 165)
+	glow.antialiased = false
+	root.add_child(glow)
+	var core := Line2D.new()
+	core.name = "ElectricCore"
+	core.points = bolt_points
+	core.width = 2.5
+	core.default_color = Color8(255, 245, 170, 255)
+	core.antialiased = false
+	root.add_child(core)
+	var projectile := Polygon2D.new()
+	projectile.name = "SparkOrb"
+	projectile.polygon = _diamond_points(5.0)
+	projectile.color = Color8(255, 248, 190, 255)
+	projectile.position = start_position
+	root.add_child(projectile)
+	var impact := Line2D.new()
+	impact.name = "ImpactRing"
+	impact.points = _circle_points(14.0, 20)
+	impact.closed = true
+	impact.position = target_position
+	impact.width = 2.0
+	impact.default_color = Color8(255, 220, 119, 230)
+	root.add_child(impact)
+	active_spell_effects.append({
+		"kind": "spark",
+		"root": root,
+		"duration": 0.28,
+		"elapsed": 0.0,
+		"start": start_position,
+		"target": target_position,
+		"projectile": projectile,
+		"glow": glow,
+		"core": core,
+		"impact": impact
+	})
+
+func _spawn_frost_hit_visual(target_position: Vector2) -> void:
+	spell_effect_sequence += 1
+	var root := Node2D.new()
+	root.name = "SpellEffectFrostNova_%d" % spell_effect_sequence
+	root.position = target_position
+	root.scale = Vector2.ONE * 0.22
+	spell_effects_root.add_child(root)
+	var outer_ring := Line2D.new()
+	outer_ring.name = "OuterIceRing"
+	outer_ring.points = _circle_points(22.0, 32)
+	outer_ring.closed = true
+	outer_ring.width = 2.5
+	outer_ring.default_color = Color8(111, 224, 255, 240)
+	root.add_child(outer_ring)
+	var inner_ring := Line2D.new()
+	inner_ring.name = "InnerIceRing"
+	inner_ring.points = _circle_points(11.0, 24)
+	inner_ring.closed = true
+	inner_ring.width = 1.5
+	inner_ring.default_color = Color8(225, 251, 255, 245)
+	root.add_child(inner_ring)
+	var center_flash := Polygon2D.new()
+	center_flash.name = "IceFlash"
+	center_flash.polygon = _circle_points(7.0, 16)
+	center_flash.color = Color8(207, 246, 255, 150)
+	root.add_child(center_flash)
+	for index in range(6):
+		var angle := TAU * float(index) / 6.0
+		var shard := Polygon2D.new()
+		shard.name = "IceShard_%d" % index
+		shard.polygon = _diamond_points(4.0)
+		shard.position = Vector2(cos(angle), sin(angle)) * 19.0
+		shard.rotation = angle
+		shard.color = Color8(224, 251, 255, 245)
+		root.add_child(shard)
+	active_spell_effects.append({
+		"kind": "frost_nova",
+		"root": root,
+		"duration": 0.48,
+		"elapsed": 0.0
+	})
+
+func _update_spell_effects(delta: float) -> void:
+	var frame_delta := maxf(delta, 0.0)
+	for effect_index in range(active_spell_effects.size() - 1, -1, -1):
+		var effect: Dictionary = active_spell_effects[effect_index]
+		var root: Node2D = effect.get("root") as Node2D
+		if root == null or not is_instance_valid(root):
+			active_spell_effects.remove_at(effect_index)
+			continue
+		var duration: float = maxf(float(effect.get("duration", 0.01)), 0.01)
+		var elapsed: float = minf(float(effect.get("elapsed", 0.0)) + frame_delta, duration)
+		var progress := clampf(elapsed / duration, 0.0, 1.0)
+		var eased_progress := _ease_movement_progress(progress)
+		match str(effect.get("kind", "")):
+			"spark":
+				var start_position: Vector2 = effect.get("start", Vector2.ZERO)
+				var target_position: Vector2 = effect.get("target", Vector2.ZERO)
+				var projectile: Polygon2D = effect.get("projectile") as Polygon2D
+				if projectile != null:
+					projectile.position = start_position.lerp(target_position, eased_progress)
+					projectile.scale = Vector2.ONE * (0.8 + 0.35 * sin(progress * PI))
+				var glow: Line2D = effect.get("glow") as Line2D
+				if glow != null:
+					glow.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress * 0.55)
+				var core: Line2D = effect.get("core") as Line2D
+				if core != null:
+					core.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress * 0.45)
+				var impact: Line2D = effect.get("impact") as Line2D
+				if impact != null:
+					var impact_progress := clampf((progress - 0.45) / 0.55, 0.0, 1.0)
+					impact.scale = Vector2.ONE * (0.2 + impact_progress)
+					impact.modulate = Color(1.0, 1.0, 1.0, impact_progress * (1.0 - progress))
+			"frost_nova":
+				root.scale = Vector2.ONE * (0.22 + eased_progress * 1.15)
+				root.rotation = progress * 0.35
+				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
+		effect["elapsed"] = elapsed
+		if progress >= 1.0:
+			root.queue_free()
+			active_spell_effects.remove_at(effect_index)
+		else:
+			active_spell_effects[effect_index] = effect
+
 func select_unit(unit_id: String) -> void:
 	var unit = mission_state.units_by_id.get(unit_id)
 	if unit == null or unit.kind != "hero" or not unit.is_alive():
@@ -323,6 +568,7 @@ func select_unit(unit_id: String) -> void:
 		destination_marker.visible = false
 		destination_unit_id = ""
 	selected_unit_id = unit_id
+	_clear_command_preview()
 	_sync_markers()
 	selection_changed.emit(unit_id)
 	feedback_changed.emit("ui.selected_message", [{"unit_id": unit_id}])
@@ -342,6 +588,68 @@ func refresh_localized_view() -> void:
 
 func handle_world_tap(world_position: Vector2) -> void:
 	_handle_world_click(to_local(world_position))
+
+## Desktop hover affordance. Touch input never calls this, so a mobile tap remains
+## an explicit command and cannot accidentally alter a command while previewing.
+func handle_world_hover(world_position: Vector2) -> void:
+	var cell := GridMathScript.local_to_cell(to_local(world_position))
+	preview_cell = cell
+	_refresh_command_preview()
+
+func _refresh_command_preview() -> void:
+	if preview_cell == Vector2i(-1, -1) or selected_unit_id.is_empty() or not mission_state.grid.is_in_bounds(preview_cell):
+		if not command_preview.is_empty():
+			_clear_command_preview()
+		return
+	var next_signature := _preview_state_signature(preview_cell)
+	if next_signature == preview_signature and not command_preview.is_empty():
+		return
+	command_preview = CommandPreviewScript.for_cell(mission_state, selected_unit_id, preview_cell)
+	preview_signature = next_signature
+	preview_changed.emit(str(command_preview.get("status_key", "preview.invalid")), command_preview.get("status_args", []))
+	queue_redraw()
+
+func _preview_state_signature(cell: Vector2i) -> String:
+	var actor = mission_state.units_by_id.get(selected_unit_id)
+	var occupants := []
+	for unit in mission_state.all_units_sorted():
+		occupants.append([str(unit.id), unit.cell, int(unit.hp), int(unit.resource_points), unit.cooldowns_by_ability.duplicate(true)])
+	return JSON.stringify([selected_unit_id, cell, mission_state.grid.blocking_revision, actor.cell if actor != null else Vector2i(-1, -1), occupants])
+
+func _clear_command_preview() -> void:
+	command_preview = {}
+	preview_cell = Vector2i(-1, -1)
+	preview_signature = ""
+	preview_changed.emit("", [])
+	queue_redraw()
+
+func _draw() -> void:
+	if command_preview.is_empty():
+		return
+	var kind := str(command_preview.get("kind", "invalid"))
+	var tint := Color(0.95, 0.72, 0.23, 0.25)
+	match kind:
+		"move": tint = Color(0.28, 0.88, 0.72, 0.26)
+		"attack": tint = Color(0.96, 0.28, 0.25, 0.30)
+		"talk": tint = Color(0.98, 0.78, 0.28, 0.30)
+		"attack_invalid", "talk_invalid", "invalid": tint = Color(0.78, 0.25, 0.23, 0.24)
+	var cell: Vector2i = command_preview.get("cell", Vector2i(-1, -1))
+	var center := GridMathScript.cell_to_local(cell)
+	draw_rect(Rect2(center - Vector2(22, 22), Vector2(44, 44)), tint, true)
+	draw_rect(Rect2(center - Vector2(22, 22), Vector2(44, 44)), tint.lightened(0.32), false, 2.0)
+	if kind == "move":
+		var path: Array = command_preview.get("path", [])
+		for index in range(1, path.size()):
+			var from_position := GridMathScript.cell_to_local(path[index - 1])
+			var to_position := GridMathScript.cell_to_local(path[index])
+			draw_line(from_position, to_position, Color(0.28, 0.88, 0.72, 0.75), 4.0, false)
+	elif kind in ["attack", "attack_invalid"]:
+		var actor = mission_state.units_by_id.get(selected_unit_id)
+		if actor != null:
+			draw_line(GridMathScript.cell_to_local(actor.cell), center, Color(0.98, 0.32, 0.27, 0.76 if bool(command_preview.get("los", false)) else 0.32), 3.0, false)
+			draw_arc(center, 25.0, 0.0, TAU, 24, Color(0.98, 0.32, 0.27, 0.8), 2.0)
+	elif kind in ["talk", "talk_invalid"]:
+		draw_circle(center + Vector2(0, -28), 5.0, Color(0.98, 0.78, 0.28, 0.85))
 
 func _handle_world_click(local_position: Vector2) -> void:
 	var cell := GridMathScript.local_to_cell(local_position)
@@ -435,6 +743,17 @@ func _on_simulation_event(event: Dictionary) -> void:
 		return
 	var event_type := str(event.get("type", ""))
 	var message_key := str(event.get("message_key", ""))
+	if event_type == "ability_hit":
+		var target_id := str(event.get("target_id", ""))
+		var ability_id := str(event.get("ability_id", ""))
+		ability_hit_seconds_by_id[target_id] = 0.65
+		if not ability_id.is_empty():
+			ability_hit_colors_by_id[target_id] = _spell_flash_color(ability_id)
+			_spawn_spell_hit_visual(event)
+	if event_type == "ai_action" and str(event.get("action", "")) == "attack":
+		var target_id := str(event.get("target_id", ""))
+		ability_hit_seconds_by_id[target_id] = 0.65
+		ability_hit_colors_by_id[target_id] = Color8(255, 100, 70, 245)
 	if (event_type == "move_complete" or event_type == "move_stopped") and str(event.get("unit_id", "")) == destination_unit_id:
 		destination_marker.visible = false
 		destination_unit_id = ""

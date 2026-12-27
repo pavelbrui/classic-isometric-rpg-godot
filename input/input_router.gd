@@ -2,6 +2,7 @@ class_name InputRouter
 extends Node
 
 signal world_tapped(world_position: Vector2)
+signal world_hovered(world_position: Vector2)
 signal camera_pan_requested(screen_delta: Vector2)
 signal camera_zoom_requested(scale: float, screen_anchor: Vector2)
 signal camera_center_requested
@@ -31,11 +32,11 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		_handle_gestures(recognizer.feed({"kind": "down" if touch.pressed else "up", "id": touch.index, "position": touch.position, "time": _now_seconds()}))
+		_handle_gestures(recognizer.feed({"kind": "down" if touch.pressed else "up", "id": touch.index, "position": touch.position, "time": _now_seconds(), "source": "touch"}))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
-		_handle_gestures(recognizer.feed({"kind": "move", "id": drag.index, "position": drag.position, "time": _now_seconds()}))
+		_handle_gestures(recognizer.feed({"kind": "move", "id": drag.index, "position": drag.position, "time": _now_seconds(), "source": "touch"}))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
@@ -43,7 +44,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if mouse.button_index == MOUSE_BUTTON_LEFT:
-			_handle_gestures(recognizer.feed({"kind": "down" if mouse.pressed else "up", "id": -1, "position": mouse.position, "time": _now_seconds()}))
+			_handle_gestures(recognizer.feed({"kind": "down" if mouse.pressed else "up", "id": -1, "position": mouse.position, "time": _now_seconds(), "source": "mouse"}))
 			get_viewport().set_input_as_handled()
 		elif mouse.button_index == MOUSE_BUTTON_MIDDLE:
 			middle_mouse_down = mouse.pressed
@@ -60,7 +61,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera_pan_requested.emit(motion.relative)
 			get_viewport().set_input_as_handled()
 		else:
-			_handle_gestures(recognizer.feed({"kind": "move", "id": -1, "position": motion.position, "time": _now_seconds()}))
+			world_hovered.emit(get_viewport().get_canvas_transform().affine_inverse() * motion.position)
+			_handle_gestures(recognizer.feed({"kind": "move", "id": -1, "position": motion.position, "time": _now_seconds(), "source": "mouse"}))
 	elif event is InputEventKey:
 		var key := event as InputEventKey
 		if not key.pressed or key.echo:
@@ -104,6 +106,9 @@ func _handle_gestures(gestures: Array[Dictionary]) -> void:
 				var screen_position: Vector2 = gesture.position
 				var world_position := get_viewport().get_canvas_transform().affine_inverse() * screen_position
 				world_tapped.emit(world_position)
+			"long_press":
+				var long_press_position: Vector2 = gesture.position
+				world_hovered.emit(get_viewport().get_canvas_transform().affine_inverse() * long_press_position)
 			"pan":
 				camera_pan_requested.emit(gesture.delta)
 			"pinch":
