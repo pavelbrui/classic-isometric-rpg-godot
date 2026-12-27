@@ -507,24 +507,59 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var portrait_camera: Camera2D = main.get("camera") as Camera2D
 	var portrait_mission: Variant = main.get("mission_state")
 	var portrait_view: Node2D = main.get("mission_view") as Node2D
-	var portrait_map_height := float(portrait_mission.height) * float(GridMathScript.TILE_SIZE.y)
-	var portrait_map_width := float(portrait_mission.width) * float(GridMathScript.TILE_SIZE.x)
-	var portrait_map_center := GridMathScript.map_center(portrait_mission.width, portrait_mission.height)
+	var portrait_bounds: Rect2 = main.call("_battlefield_world_bounds")
+	var portrait_map_height := portrait_bounds.size.y
+	var portrait_map_width := portrait_bounds.size.x
+	var portrait_map_center := portrait_bounds.get_center()
 	var rendered_map_center_x := 600.0 * 0.5 + (portrait_map_center.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
 	var rendered_map_center_y := 1298.0 * 0.5 + (portrait_map_center.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
 	var portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
 	var portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
+	var active_private_world: Variant = main.get("private_original_world")
+	if active_private_world != null and active_private_world.is_available():
+		var private_world_texture: Texture2D = active_private_world.get_world_texture()
+		assert_eq(portrait_bounds.size, private_world_texture.get_size(), "private-world camera bounds use the rendered map texture extent")
+	var saved_private_world: Variant = main.get("private_original_world")
+	main.set("private_original_world", null)
+	var synthetic_bounds: Rect2 = main.call("_battlefield_world_bounds")
+	assert_eq(synthetic_bounds.size, Vector2(float(portrait_mission.width) * float(GridMathScript.TILE_SIZE.x), float(portrait_mission.height) * float(GridMathScript.TILE_SIZE.y)), "synthetic map bounds fall back to the stable grid extent")
+	main.set("private_original_world", saved_private_world)
 	assert_true(absf(rendered_map_center_x - 600.0 * 0.5) < 1.0, "portrait battlefield is horizontally centered beneath the top controls")
 	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/spellbook and the action HUD")
+	assert_true(is_equal_approx(portrait_camera.zoom.y, (portrait_safe_bottom - portrait_safe_top) / portrait_map_height), "390×844 portrait uses the full safe corridor without an extra world-space gutter")
 	var portrait_map_left_x := 600.0 * 0.5 + (portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
 	var portrait_map_right_x := 600.0 * 0.5 + (portrait_map_width + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
 	assert_lte(portrait_map_left_x, 0.0, "portrait map fills the left screen edge instead of leaving an unused gutter")
 	assert_gte(portrait_map_right_x, 600.0, "portrait map fills the right screen edge instead of leaving an unused gutter")
 	var portrait_map_top_y := 1298.0 * 0.5 + (portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
 	var portrait_map_bottom_y := 1298.0 * 0.5 + (portrait_map_height + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	assert_gte(portrait_map_top_y, portrait_safe_top, "portrait battlefield clears the top touch panels")
-	assert_lte(portrait_map_bottom_y, portrait_safe_bottom, "portrait battlefield clears the bottom action panel")
+	assert_gte(portrait_map_top_y, portrait_safe_top - 0.1, "portrait battlefield clears the top touch panels")
+	assert_lte(portrait_map_bottom_y, portrait_safe_bottom + 0.1, "portrait battlefield clears the bottom action panel")
 	assert_true(is_equal_approx(portrait_camera.zoom.x, portrait_camera.zoom.y), "portrait fit keeps square map cells undistorted")
+	var input_router_script: Script = load("res://input/input_router.gd") as Script
+	var touch_router: Node = input_router_script.new()
+	get_tree().root.add_child(touch_router)
+	var routed_world_positions: Array[Vector2] = []
+	touch_router.world_tapped.connect(func(world_position: Vector2): routed_world_positions.append(world_position))
+	var edge_near_cell := Vector2i(4, 12)
+	var touch_screen_position: Vector2 = get_viewport().get_canvas_transform() * portrait_view.to_global(GridMathScript.cell_to_local(edge_near_cell))
+	var touch_gestures: Array[Dictionary] = [{"type": "tap", "position": touch_screen_position}]
+	touch_router.call("_handle_gestures", touch_gestures)
+	assert_eq(routed_world_positions.size(), 1, "a portrait map tap still reaches the world input router")
+	if not routed_world_positions.is_empty():
+		assert_eq(GridMathScript.local_to_cell(portrait_view.to_local(routed_world_positions[0])), edge_near_cell, "camera zoom and framing preserve tap-to-cell targeting near the viewport edge")
+	touch_router.queue_free()
+	main.call("_apply_responsive_layout", Vector2(600, 1066))
+	var tall_portrait_bounds: Rect2 = main.call("_battlefield_world_bounds")
+	var tall_portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
+	var tall_portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
+	var tall_portrait_map_top := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	var tall_portrait_map_bottom := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + tall_portrait_bounds.size.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	assert_gte(tall_portrait_map_top, tall_portrait_safe_top, "720×1280 portrait logical viewport keeps the top map edge below touch HUD")
+	assert_lte(tall_portrait_map_bottom, tall_portrait_safe_bottom, "720×1280 portrait logical viewport keeps the bottom map edge above action HUD")
+	assert_true(is_equal_approx(portrait_camera.zoom.y, (tall_portrait_safe_bottom - tall_portrait_safe_top) / tall_portrait_bounds.size.y), "720×1280 portrait fits the rendered map to the available safe height")
+	main.call("_apply_responsive_layout", Vector2(1280, 720))
+	assert_eq(portrait_camera.zoom, Vector2(float(main.get("settings_camera_zoom")), float(main.get("settings_camera_zoom"))), "landscape layout restores the saved zoom without portrait composition changes")
 	main.call("_apply_responsive_layout", Vector2(390, 844))
 	main.get("portrait_hud_button").pressed.emit()
 	main.call("_apply_responsive_layout", Vector2(390, 844))

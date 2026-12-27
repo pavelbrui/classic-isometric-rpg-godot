@@ -952,6 +952,19 @@ func _layout_spellbook(effective_size: Vector2) -> void:
 	var x := maxf(safe_margin, effective_size.x - spellbook_panel.size.x - safe_margin)
 	spellbook_panel.position = Vector2(x, safe_margin)
 
+func _battlefield_world_bounds() -> Rect2:
+	if mission_state == null:
+		return Rect2()
+	var bounds_size := Vector2(
+		float(mission_state.width) * float(GridMathScript.TILE_SIZE.x),
+		float(mission_state.height) * float(GridMathScript.TILE_SIZE.y)
+	)
+	if private_original_world != null and private_original_world.is_available():
+		var map_texture: Texture2D = private_original_world.get_world_texture()
+		if map_texture != null:
+			bounds_size = map_texture.get_size()
+	return Rect2(Vector2.ZERO, bounds_size)
+
 func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
 	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
 		return
@@ -960,15 +973,14 @@ func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
 	if safe_bottom <= safe_top:
 		return
 	var safe_center_y := (safe_top + safe_bottom) * 0.5
-	var map_height := float(mission_state.height) * float(GridMathScript.TILE_SIZE.y)
-	if private_original_world != null and private_original_world.is_available():
-		var map_texture: Texture2D = private_original_world.get_world_texture()
-		if map_texture != null:
-			map_height = map_texture.get_size().y
-	var fit_zoom := (safe_bottom - safe_top) / (map_height + 96.0)
+	var map_bounds := _battlefield_world_bounds()
+	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
+		return
+	# The HUD insets already provide breathing room; fill the remaining safe corridor.
+	var fit_zoom := (safe_bottom - safe_top) / map_bounds.size.y
 	var portrait_zoom := minf(settings_camera_zoom, maxf(CAMERA_ZOOM_MIN, fit_zoom))
 	camera.zoom = Vector2(portrait_zoom, portrait_zoom)
-	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
+	var map_center := map_bounds.get_center()
 	var map_center_in_view_x: float = map_center.x + mission_view.position.x
 	var rendered_map_center_x: float = effective_size.x * 0.5 + (map_center_in_view_x - camera.position.x) * camera.zoom.x
 	var adjustment_x: float = (effective_size.x * 0.5 - rendered_map_center_x) / camera.zoom.x
