@@ -228,3 +228,4 @@ ui.forge_upgrade,Improve to +%d · %d gold,Улучшить до +%d · %d зо�
 ui.forge_maxed,Maximum rank,Максимальный уровень
 ui.forge_unavailable,Only armor can be improved at the forge.,В кузнице можно улучшать только броню.
 ui.forge_success,%s improved to +%d for %d gold.,%s улучшена до +%d за %d золота.
+combat.impact_hp,HP %d/%d,ЗД %d/%d
