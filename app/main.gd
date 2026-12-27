@@ -94,6 +94,7 @@ var load_button: Button
 var has_started: bool = false
 var settings_camera_zoom: float = BASE_CAMERA_ZOOM.x
 const USER_SETTINGS_PATH := "user://classic_isometric_rpg_settings.cfg"
+const ACTIVE_MISSION_PATH := "user://classic_isometric_rpg_active_mission.cfg"
 
 func _ready() -> void:
 	_load_user_settings()
@@ -118,7 +119,10 @@ func _ready() -> void:
 		root_window.remove_meta("mission_switch_label")
 	if root_window.has_meta("campaign_transition"):
 		root_window.remove_meta("campaign_transition")
-	selected_mission_id = str(root_window.get_meta("selected_mission_id", "green_march_01"))
+	var has_explicit_mission_selection := root_window.has_meta("selected_mission_id")
+	selected_mission_id = str(root_window.get_meta("selected_mission_id", "")) if has_explicit_mission_selection else _load_last_active_mission_id()
+	if selected_mission_id.is_empty():
+		selected_mission_id = "green_march_01"
 	if _mission_catalog_entry(selected_mission_id).is_empty():
 		selected_mission_id = "green_march_01"
 	root_window.set_meta("selected_mission_id", selected_mission_id)
@@ -889,6 +893,25 @@ func _on_mission_summary_action(action: String) -> void:
 		return
 	if not _prepare_mission_transition(target_mission_id):
 		return
+	get_tree().reload_current_scene()
+
+func _load_last_active_mission_id() -> String:
+	var config := ConfigFile.new()
+	if config.load(_active_mission_path()) != OK:
+		return ""
+	var mission_id := str(config.get_value("campaign", "active_mission_id", ""))
+	return mission_id if not _mission_catalog_entry(mission_id).is_empty() else ""
+
+func _persist_last_active_mission_id(mission_id: String) -> bool:
+	if _mission_catalog_entry(mission_id).is_empty():
+		return false
+	var config := ConfigFile.new()
+	config.set_value("campaign", "active_mission_id", mission_id)
+	return config.save(_active_mission_path()) == OK
+
+func _active_mission_path() -> String:
+	var override_path := str(get_tree().root.get_meta("active_mission_path_override", ""))
+	return override_path if not override_path.is_empty() else ACTIVE_MISSION_PATH
 
 func _save_transition_state(target_mission_id: String, transition_payload: Dictionary) -> bool:
 	var entry := _mission_catalog_entry(target_mission_id)
@@ -908,6 +931,7 @@ func _save_transition_state(target_mission_id: String, transition_payload: Dicti
 	if not bool(result.get("ok", false)):
 		_on_feedback_changed("ui.save_failed", ["; ".join(result.get("errors", []))])
 		return false
+	_persist_last_active_mission_id(target_mission_id)
 	return true
 
 func _close_mission_summary() -> void:
@@ -915,6 +939,9 @@ func _close_mission_summary() -> void:
 		mission_summary_screen.hide_summary()
 
 func _mission_save_path(mission_id: String) -> String:
+	var prefix := str(get_tree().root.get_meta("mission_save_path_prefix_override", ""))
+	if not prefix.is_empty():
+		return prefix + mission_id + ".json"
 	if mission_id == "green_march_01":
 		return SaveServiceScript.DEFAULT_SAVE_PATH
 	return "user://classic_isometric_rpg_save_%s.json" % mission_id

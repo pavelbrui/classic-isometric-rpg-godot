@@ -73,14 +73,15 @@ func test_save_service_loads_mission_06_with_carried_forged_definition_and_equip
 	var target_loaded: Dictionary = MissionLoaderScript.load_fixture("res://content/fixtures/mission_06.json")
 	var target = MissionStateScript.new()
 	assert_eq(target.configure(target_loaded.data), [], "mission 06 configures without the carried armor definition")
+	var known_ids: Array[String] = []
+	for item_id in target.item_defs_by_id.keys():
+		known_ids.append(str(item_id))
+	assert_false(known_ids.has("item_iron_armor"), "mission 06 fixture does not know carried armor before transition")
 	assert_eq(CampaignTransitionScript.apply_payload(target, CampaignTransitionScript.build_payload(first)), [], "mission 06 accepts carried forged armor")
 	var path := "user://campaign_transition_mission_06_test.json"
 	var service := SaveServiceScript.new()
 	var save_result: Dictionary = service.save_state(target.to_save_dictionary(), path)
 	assert_true(bool(save_result.get("ok", false)), "target mission state is saved with embedded carried definition")
-	var known_ids: Array[String] = []
-	for item_id in target.item_defs_by_id.keys():
-		known_ids.append(str(item_id))
 	var loaded_save: Dictionary = service.load_state(path, known_ids)
 	assert_true(bool(loaded_save.get("ok", false)), "SaveService recognizes carried definition despite missing current-mission ID")
 	var restarted = MissionStateScript.new()
