@@ -99,6 +99,8 @@ var _last_responsive_viewport_size := Vector2.ZERO
 var _last_responsive_window_size := Vector2.ZERO
 var _portrait_battlefield_offset_y: float = 0.0
 var _portrait_battlefield_offset_x: float = 0.0
+var town_hub_active: bool = false
+var town_hub_saved_visibility: Array[Dictionary] = []
 var private_classic_ui: Variant
 var private_original_world: Variant
 var private_map_button: Button
@@ -1034,9 +1036,27 @@ func _open_gameplay_page(page_name: String) -> void:
 		return
 	if not private_classic_ui.is_menu_open():
 		_toggle_menu()
+	_set_town_hub_active(page_name == "town")
 	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
 	private_classic_ui.show_page(page_name)
 	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
+
+func _set_town_hub_active(active: bool) -> void:
+	if town_hub_active == active:
+		return
+	town_hub_active = active
+	if active:
+		town_hub_saved_visibility.clear()
+		for item in [mission_view, mission_panel, party_panel, spellbook_panel]:
+			if item is CanvasItem:
+				town_hub_saved_visibility.append({"item": item, "visible": item.visible})
+				item.visible = false
+		return
+	for saved_state in town_hub_saved_visibility:
+		var item: Variant = saved_state.get("item")
+		if item is CanvasItem and is_instance_valid(item):
+			item.visible = bool(saved_state.get("visible", true))
+	town_hub_saved_visibility.clear()
 
 func _refresh_gameplay_windows() -> void:
 	if private_classic_ui != null and mission_state != null:
@@ -1380,6 +1400,7 @@ func _toggle_menu() -> void:
 	if private_classic_ui == null:
 		menu_content.visible = not menu_content.visible
 		return
+	_set_town_hub_active(false)
 	var opening: bool = not private_classic_ui.is_menu_open()
 	if opening:
 		resume_after_menu = is_simulation_running
