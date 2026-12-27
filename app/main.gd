@@ -8,6 +8,7 @@ const GridMathScript = preload("res://simulation/grid_math.gd")
 const InputRouterScript = preload("res://input/input_router.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 const TradeSystemScript = preload("res://simulation/trade_system.gd")
+const ForgeSystemScript = preload("res://simulation/forge_system.gd")
 const PrivateLocalOriginalUIScript = preload("res://presentation/private_local_original_ui.gd")
 const PrivateLocalOriginalWorldScript = preload("res://presentation/private_local_original_world.gd")
 const MissionBriefingScreenScript = preload("res://presentation/mission_briefing_screen.gd")
@@ -50,6 +51,7 @@ var input_router: Node
 var save_service: RefCounted
 var trade_system: Variant
 var mission_fixture_data: Dictionary = {}
+var forge_system: Variant
 var known_item_def_ids: Array[String] = []
 var startup_message: String = ""
 var is_simulation_running: bool = false
@@ -156,6 +158,8 @@ func _ready() -> void:
 			push_warning("Saved game could not be loaded: %s" % str(saved.get("errors", [])))
 	trade_system = TradeSystemScript.new()
 	trade_system.configure(mission_state.inventory, mission_state.campaign, mission_state.shop_stock)
+	forge_system = ForgeSystemScript.new()
+	forge_system.configure(mission_state.inventory, mission_state.campaign)
 
 	simulation = TacticalSimulationScript.new(mission_state)
 	mission_view = MissionViewScript.new()
@@ -470,6 +474,7 @@ func _build_mission_ui() -> void:
 	private_classic_ui.sell_requested.connect(_sell_inventory_item)
 	private_classic_ui.equip_requested.connect(_equip_inventory_item)
 	private_classic_ui.unequip_requested.connect(_unequip_inventory_item)
+	private_classic_ui.armor_upgrade_requested.connect(_upgrade_armor)
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
 	canvas.add_child(private_classic_ui)
@@ -710,7 +715,7 @@ func _save_user_settings() -> void:
 		push_warning("Local display settings could not be saved: %s" % error_string(error))
 
 func _open_gameplay_page(page_name: String) -> void:
-	if private_classic_ui == null or page_name not in ["trade", "equipment", "settings"]:
+	if private_classic_ui == null or page_name not in ["trade", "equipment", "settings", "town"]:
 		return
 	if not private_classic_ui.is_menu_open():
 		_toggle_menu()
@@ -765,6 +770,18 @@ func _unequip_inventory_item(owner_id: String, slot: String) -> void:
 	var definition = mission_state.item_defs_by_id.get(str(instance_record.get("item_def_id", "")))
 	var item_name := tr(str(definition.name_key)) if definition != null else str(instance_record.get("item_def_id", ""))
 	_on_feedback_changed("ui.unequip_complete", [item_name])
+	_on_selection_changed(owner_id)
+
+func _upgrade_armor(owner_id: String, instance_id: String) -> void:
+	var result: Dictionary = forge_system.upgrade_armor(owner_id, instance_id)
+	if not bool(result.get("ok", false)):
+		var failure_key := "ui.not_enough_gold" if str(result.get("reason", "")) == "not_enough_gold" else "ui.forge_maxed" if str(result.get("reason", "")) == "max_level" else "ui.forge_unavailable"
+		_on_feedback_changed(failure_key, [])
+		return
+	_refresh_gameplay_windows()
+	var definition = mission_state.item_defs_by_id.get(str(result.get("item_def_id", "")))
+	var item_name := tr(str(definition.name_key)) if definition != null else str(result.get("item_def_id", ""))
+	_on_feedback_changed("ui.forge_success", [item_name, int(result.get("upgrade_level", 0)), int(result.get("cost", 0))])
 	_on_selection_changed(owner_id)
 
 func _inventory_item_record(owner_id: String, instance_id: String) -> Dictionary:

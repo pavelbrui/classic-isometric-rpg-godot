@@ -202,3 +202,12 @@ unit.enemy_orc_raider.name,Orc Raider,Орк-налётчик
 unit.enemy_goblin_archer.name,Goblin Archer,Гоблин-лучник
 unit.enemy_alpha_wolf.name,Alpha Wolf,Вожак стаи
 unit.enemy_orc_chief.name,Orc Chief,Вождь орков
+ui.town.title,Plagat Town,Город Плагат
+ui.town.intro,"Set out from the plaza: browse the market or improve equipped armor at the forge.","Начните с площади: загляните на рынок или улучшите надетую броню в кузнице."
+ui.town.market,Market,Рынок
+ui.town.blacksmith,Blacksmith & equipment,Кузница и снаряжение
+ui.town.return,Return to expedition,Вернуться в поход
+ui.forge_upgrade,Improve to +%d · %d gold,Улучшить до +%d · %d золота
+ui.forge_maxed,Maximum rank,Максимальный уровень
+ui.forge_unavailable,Only armor can be improved at the forge.,В кузнице можно улучшать только броню.
+ui.forge_success,%s improved to +%d for %d gold.,%s улучшена до +%d за %d золота.
