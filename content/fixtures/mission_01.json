@@ -267,7 +267,8 @@
       "max_resource": 100,
       "abilities": [
         "spark",
-        "frost_nova"
+        "frost_nova",
+        "stone_curse"
       ],
       "name_key": "unit.hero_lyra.name"
     },
@@ -438,6 +439,18 @@
       "aoe_radius": 1,
       "requires_line_of_sight": true,
       "target_mode": "enemy_unit"
+    },
+    {
+      "id": "stone_curse",
+      "name_key": "ability.stone_curse.name",
+      "name": "Stone Curse",
+      "effect_id": "effect_stone_curse",
+      "range": 7,
+      "resource_cost": 24,
+      "cooldown_ticks": 220,
+      "aoe_radius": 0,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
     }
   ],
   "effects": [
@@ -454,6 +467,14 @@
       "status_id": "chilled",
       "status_duration_ticks": 40,
       "status_magnitude": 1
+    },
+    {
+      "id": "effect_stone_curse",
+      "damage": 0,
+      "status_id": "petrified",
+      "status_duration_ticks": 100,
+      "boss_status_duration_ticks": 52,
+      "status_magnitude": 0
     }
   ],
   "dialogues": [
@@ -556,7 +577,9 @@
     "ability.error.unknown_ability",
     "ability.error.unsupported_target_mode",
     "ability.frost_nova.name",
+    "ability.stone_curse.name",
     "ability.spark.name",
+    "status.petrified",
     "dialogue.milo.greeting",
     "dialogue.tamsin.greeting",
     "event.ability_hit",

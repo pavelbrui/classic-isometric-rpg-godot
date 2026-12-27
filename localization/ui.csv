@@ -1,6 +1,7 @@
 keys,en,ru
 ability.spark.name,Spark,Искра
 ability.frost_nova.name,Frost Nova,Ледяная волна
+ability.stone_curse.name,Stone Curse,Окаменение
 ability.error.invalid_target,Invalid ability target.,Неверная цель способности.
 ability.error.living_hero_required,A living hero is required.,Нужен живой герой.
 ability.error.unknown_ability,The hero does not know this ability.,Герой не знает эту способность.
@@ -31,6 +32,7 @@ unit.enemy_briar.name,Briar Guard,Терновый страж
 unit.enemy_fen_hound.name,Fen Hound,Трясинный пёс
 unit.enemy_reed_wisp.name,Reed Wisp,Камышовый огонёк
 status.chilled,Chilled,Охлаждён
+status.petrified,Petrified,Окаменевший
 ui.mission.title,Mission,Миссия
 ui.quest.title,Quest,Задание
 ui.inventory.title,Inventory,Инвентарь

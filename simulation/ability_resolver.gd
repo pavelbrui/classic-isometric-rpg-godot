@@ -30,10 +30,15 @@ static func resolve(mission_state: Variant, actor_id: String, ability_id: String
 			continue
 		var before_hp: int = target.hp
 		target.hp = maxi(0, target.hp - effect.damage)
-		events.append({"type": "ability_hit", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "damage": before_hp - target.hp, "hp": target.hp, "max_hp": target.max_hp, "tick": tick})
+		var damage_dealt: int = before_hp - int(target.hp)
+		if damage_dealt > 0:
+			events.append({"type": "ability_hit", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "damage": damage_dealt, "hp": target.hp, "max_hp": target.max_hp, "tick": tick})
 		if not effect.status_id.is_empty() and effect.status_duration_ticks > 0:
-			target.apply_status(effect.status_id, effect.status_duration_ticks, effect.status_magnitude)
-			events.append({"type": "status_applied", "target_id": target.id, "status_id": effect.status_id, "duration_ticks": effect.status_duration_ticks, "magnitude": effect.status_magnitude, "tick": tick})
+			var status_duration := effect.status_duration_ticks
+			if target.is_boss and effect.boss_status_duration_ticks > 0:
+				status_duration = effect.boss_status_duration_ticks
+			target.apply_status(effect.status_id, status_duration, effect.status_magnitude)
+			events.append({"type": "status_applied", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "status_id": effect.status_id, "duration_ticks": status_duration, "magnitude": effect.status_magnitude, "tick": tick})
 		if not target.is_alive():
 			mission_state.grid.remove_unit(target.id, target.cell)
 			events.append({"type": "enemy_defeated", "actor_id": actor_id, "target_id": target.id, "ability_id": ability_id, "tick": tick})
