@@ -64,13 +64,19 @@ func _build_interface() -> void:
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_bottom", 15)
 	briefing_panel.add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.name = "BriefingLayout"
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 10)
+	margin.add_child(layout)
 
 	scroll_container = ScrollContainer.new()
 	scroll_container.name = "BriefingScroll"
 	scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(scroll_container)
+	layout.add_child(scroll_container)
 
 	var content := VBoxContainer.new()
 	content.name = "BriefingContent"
@@ -126,6 +132,9 @@ func _build_interface() -> void:
 	var preview_panel := PanelContainer.new()
 	preview_panel.name = "TacticalPreviewPanel"
 	preview_panel.theme = ui_theme
+	preview_panel.custom_minimum_size = Vector2(320.0, 0.0)
+	preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_panel.size_flags_stretch_ratio = 1.15
 	body_grid.add_child(preview_panel)
 	var preview_box := VBoxContainer.new()
 	preview_box.add_theme_constant_override("separation", 7)
@@ -159,6 +168,9 @@ func _build_interface() -> void:
 	var objectives_panel := PanelContainer.new()
 	objectives_panel.name = "BriefingObjectivesPanel"
 	objectives_panel.theme = ui_theme
+	objectives_panel.custom_minimum_size = Vector2(300.0, 0.0)
+	objectives_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	objectives_panel.size_flags_stretch_ratio = 0.95
 	body_grid.add_child(objectives_panel)
 	var objectives_box := VBoxContainer.new()
 	objectives_box.add_theme_constant_override("separation", 8)
@@ -175,7 +187,8 @@ func _build_interface() -> void:
 	var action_row := HBoxContainer.new()
 	action_row.name = "BriefingActions"
 	action_row.add_theme_constant_override("separation", 8)
-	content.add_child(action_row)
+	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(action_row)
 	back_button = Button.new()
 	back_button.name = "BriefingBack"
 	back_button.custom_minimum_size.y = 52.0

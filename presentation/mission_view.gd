@@ -28,6 +28,8 @@ var markers_by_id: Dictionary = {}
 var destination_marker: Node2D
 var destination_cell := Vector2i(-1, -1)
 var destination_unit_id := ""
+var planned_route_cells: Array[Vector2i] = []
+var planned_route_unit_id := ""
 var private_original_world: Variant
 var private_world_texture: Texture2D
 var original_sprites_by_id: Dictionary = {}
@@ -362,6 +364,8 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 			var moved_direction := _direction_for_delta(unit.cell - previous_cell)
 			actor_directions_by_id[actor_id] = moved_direction
 			last_actor_cells_by_id[actor_id] = unit.cell
+			if actor_id == planned_route_unit_id:
+				_refresh_planned_route()
 		var movement_active: bool = bool(movement_active_by_id.get(actor_id, false))
 		var movement_elapsed: float = float(movement_elapsed_by_id.get(actor_id, VISUAL_STEP_SECONDS))
 		var movement_progress: float = float(movement_progress_by_id.get(actor_id, 1.0))
@@ -579,6 +583,7 @@ func select_unit(unit_id: String) -> void:
 		return
 	destination_marker.visible = false
 	destination_unit_id = ""
+	_clear_planned_route()
 	selected_unit_id = unit_id
 	selected_unit_ids = [unit_id]
 	simulation.set_active_party(selected_unit_ids)
@@ -626,6 +631,7 @@ func _apply_party_selection(feedback_key: String) -> void:
 	_drop_unavailable_spell_selection()
 	destination_marker.visible = false
 	destination_unit_id = ""
+	_clear_planned_route()
 	_clear_command_preview()
 	_sync_markers()
 	selection_changed.emit(selected_unit_id)
@@ -650,6 +656,7 @@ func _reconcile_defeated_party_selection() -> void:
 	_drop_unavailable_spell_selection()
 	destination_marker.visible = false
 	destination_unit_id = ""
+	_clear_planned_route()
 	_clear_command_preview()
 	_sync_markers()
 	selection_changed.emit(selected_unit_id)
@@ -742,6 +749,13 @@ func _clear_command_preview() -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if planned_route_cells.size() > 1:
+		for index in range(1, planned_route_cells.size()):
+			var from_position := GridMathScript.cell_to_local(planned_route_cells[index - 1])
+			var to_position := GridMathScript.cell_to_local(planned_route_cells[index])
+			draw_line(from_position, to_position, Color(0.025, 0.10, 0.09, 0.78), 8.0, false)
+			draw_line(from_position, to_position, Color8(100, 235, 203, 225), 3.5, false)
+			draw_circle(to_position, 3.5, Color8(221, 255, 239, 240))
 	if not ability_preview.is_empty():
 		var is_valid_spell_target := bool(ability_preview.get("ok", false))
 		for affected_cell in ability_preview.get("affected_cells", []):
@@ -810,8 +824,11 @@ func _handle_world_click(local_position: Vector2) -> void:
 	var focus_destination: Vector2i = destinations.get(selected_unit_id, destinations[active_hero_ids[0]])
 	destination_cell = focus_destination
 	destination_unit_id = selected_unit_id if destinations.has(selected_unit_id) else active_hero_ids[0]
+	planned_route_unit_id = destination_unit_id
+	planned_route_cells = mission_state.grid.find_path(mission_state.units_by_id[planned_route_unit_id].cell, focus_destination, planned_route_unit_id)
 	destination_marker.position = GridMathScript.cell_to_local(focus_destination)
 	destination_marker.visible = true
+	queue_redraw()
 	for hero_id in active_hero_ids:
 		if destinations.has(hero_id):
 			simulation.queue_command({"type": "move", "unit_id": hero_id, "target": destinations[hero_id]})
@@ -855,6 +872,23 @@ func _formation_destinations(target_cell: Vector2i, hero_ids: Array[String]) -> 
 			destinations[hero_id] = candidate
 			break
 	return destinations
+
+func _refresh_planned_route() -> void:
+	var unit = mission_state.units_by_id.get(planned_route_unit_id)
+	if unit == null or not unit.is_alive():
+		_clear_planned_route()
+		return
+	var refreshed_path: Array[Vector2i] = mission_state.grid.find_path(unit.cell, destination_cell, planned_route_unit_id)
+	if refreshed_path.is_empty():
+		_clear_planned_route()
+		return
+	planned_route_cells = refreshed_path
+	queue_redraw()
+
+func _clear_planned_route() -> void:
+	planned_route_cells.clear()
+	planned_route_unit_id = ""
+	queue_redraw()
 
 func try_cast_nearest_enemy() -> void:
 	select_spell("spark")
@@ -984,7 +1018,9 @@ func _on_simulation_event(event: Dictionary) -> void:
 	if (event_type == "move_complete" or event_type == "move_stopped") and str(event.get("unit_id", "")) == destination_unit_id:
 		destination_marker.visible = false
 		destination_unit_id = ""
+		_clear_planned_route()
 	elif message_key == "event.move_no_path" and event.get("target_cell", Vector2i(-1, -1)) == destination_cell:
 		destination_marker.visible = false
 		destination_unit_id = ""
+		_clear_planned_route()
 	simulation_event.emit(event)
