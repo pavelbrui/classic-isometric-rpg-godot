@@ -70,6 +70,9 @@ func test_real_main_scene_next_reload_persists_and_cold_boot_restores_mission() 
 	if retry_main != null:
 		assert_ne(retry_main.get_instance_id(), previous_scene_id, "Retry creates a fresh scene")
 		assert_eq(retry_main.get("selected_mission_id"), "last_lantern_02", "Retry keeps the deliberate mission selection")
+		assert_eq(retry_main.get("mission_state").campaign.gold, 95, "Retry preserves campaign gold")
+		assert_eq(_upgrade_level(retry_main.get("mission_state"), "hero_bram", "e2e_armor"), 1, "Retry preserves the armor upgrade")
+		assert_eq(retry_main.get("mission_state").inventory.snapshot("hero_bram").equipped.get("armor", ""), "e2e_armor", "Retry preserves equipped armor")
 
 	# Simulate a cold app boot: no root metadata, but the durable active mission remains.
 	root.remove_meta("selected_mission_id")

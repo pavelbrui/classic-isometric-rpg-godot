@@ -882,17 +882,12 @@ func _on_mission_summary_action(action: String) -> void:
 		target_mission_id = str(upcoming.get("id", ""))
 	elif action != "retry":
 		return
-	if action == "next":
-		var transition_payload := CampaignTransitionScript.build_payload(mission_state)
-		if not _save_transition_state(target_mission_id, transition_payload):
-			return
-		if not _prepare_mission_transition(target_mission_id):
-			return
-		get_tree().root.set_meta("campaign_transition", transition_payload)
-		get_tree().reload_current_scene()
+	var transition_payload := CampaignTransitionScript.build_payload(mission_state)
+	if not _save_transition_state(target_mission_id, transition_payload):
 		return
 	if not _prepare_mission_transition(target_mission_id):
 		return
+	get_tree().root.set_meta("campaign_transition", transition_payload)
 	get_tree().reload_current_scene()
 
 func _load_last_active_mission_id() -> String:
