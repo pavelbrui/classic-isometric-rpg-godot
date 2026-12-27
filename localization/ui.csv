@@ -224,7 +224,11 @@ unit.enemy_goblin_archer.name,Goblin Archer,Гоблин-лучник
 unit.enemy_alpha_wolf.name,Alpha Wolf,Вожак стаи
 unit.enemy_orc_chief.name,Orc Chief,Вождь орков
 ui.town.title,Plagat Town,Город Плагат
-ui.town.intro,"Set out from the plaza: browse the market or improve equipped armor at the forge.","Начните с площади: загляните на рынок или улучшите надетую броню в кузнице."
+ui.town.intro,"A lantern-lit square. Browse the market, improve armor at the forge, or visit the tavern.","Площадь в свете фонарей. Загляните на рынок, улучшите броню в кузнице или посетите таверну."
+ui.town.tavern_intro,"The fire is warm and the tables are ready for the next expedition.","У очага тепло, а столы ждут тех, кто готовится к следующему походу."
+ui.town.visit_tavern,Enter the Three Axes Tavern,Зайти в таверну «Три топора»
+ui.town.back_to_plaza,Return to the town square,Вернуться на городскую площадь
+ui.town.tavern_sign,THE THREE AXES,ТРИ ТОПОРА
 ui.town.market,Market,Рынок
 ui.town.blacksmith,Blacksmith & equipment,Кузница и снаряжение
 ui.town.return,Return to expedition,Вернуться в поход

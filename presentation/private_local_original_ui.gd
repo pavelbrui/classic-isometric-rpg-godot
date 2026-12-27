@@ -21,6 +21,7 @@ const ORIGINAL_ARMOR_PATH := "/workspace/private-allods2-reference/decoded-tools
 const ORIGINAL_DOCK_MIN_SIZE := Vector2(1280.0, 650.0)
 const CAMERA_ZOOM_DEFAULT := 0.82
 const ForgeSystemScript = preload("res://simulation/forge_system.gd")
+const TownHubWorldScript = preload("res://presentation/town_hub_world.gd")
 
 var ui_theme: Theme
 var original_ui_dock: Control
@@ -45,7 +46,12 @@ var town_button: Button
 var town_intro_label: Label
 var town_market_button: Button
 var town_forge_button: Button
+var town_tavern_button: Button
 var town_return_button: Button
+var town_actions_grid: GridContainer
+var town_viewport_container: SubViewportContainer
+var town_viewport: SubViewport
+var town_world: Variant
 var original_menu_texture: Texture2D
 var original_inventory_texture: Texture2D
 var original_spellbook_texture: Texture2D
@@ -60,6 +66,7 @@ var original_inventory_slots_texture: Texture2D
 var pages: Dictionary = {}
 var page_titles: Dictionary = {}
 var page_back_buttons: Dictionary = {}
+var current_page_name: String = ""
 var trade_owner_picker: OptionButton
 var equipment_owner_picker: OptionButton
 var trade_gold_label: Label
@@ -209,26 +216,77 @@ func _build_pause_menu() -> void:
 
 func _build_town_page() -> void:
 	var page_column := _make_page("town", "ui.town.title", Vector2(960, 690))
-	var panorama := _make_texture_rect(load("res://assets/town/plagat_town_panorama.jpg") as Texture2D, "PlagatTownPanorama")
-	panorama.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	panorama.custom_minimum_size = Vector2(0, 280)
-	panorama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_column.add_child(panorama)
+	town_viewport_container = SubViewportContainer.new()
+	town_viewport_container.name = "TownHub3D"
+	town_viewport_container.stretch = false
+	town_viewport_container.custom_minimum_size = Vector2(0, 390)
+	town_viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	town_viewport = SubViewport.new()
+	town_viewport.name = "TownRenderViewport"
+	town_viewport.size = Vector2i.ONE
+	town_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	town_viewport_container.add_child(town_viewport)
+	town_world = TownHubWorldScript.new()
+	town_world.name = "TownHubWorld"
+	town_world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	town_world.set_process(false)
+	town_viewport.add_child(town_world)
+	town_world.connect("location_changed", Callable(self, "_on_town_location_changed"))
+	town_viewport_container.resized.connect(_resize_town_viewport)
+	page_column.add_child(town_viewport_container)
 	town_intro_label = _make_body_label("TownIntro")
-	town_intro_label.custom_minimum_size.y = 54
+	town_intro_label.custom_minimum_size.y = 52
 	page_column.add_child(town_intro_label)
+	town_actions_grid = GridContainer.new()
+	town_actions_grid.name = "TownActions"
+	town_actions_grid.columns = 2
+	town_actions_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_actions_grid.add_theme_constant_override("h_separation", 8)
+	town_actions_grid.add_theme_constant_override("v_separation", 8)
+	page_column.add_child(town_actions_grid)
 	town_market_button = _make_menu_button("TownMarket")
-	town_market_button.custom_minimum_size.y = 54
+	town_market_button.custom_minimum_size.y = 56
+	town_market_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_market_button.pressed.connect(func(): open_page_requested.emit("trade"))
-	page_column.add_child(town_market_button)
+	town_actions_grid.add_child(town_market_button)
 	town_forge_button = _make_menu_button("TownForge")
-	town_forge_button.custom_minimum_size.y = 54
+	town_forge_button.custom_minimum_size.y = 56
+	town_forge_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_forge_button.pressed.connect(func(): open_page_requested.emit("equipment"))
-	page_column.add_child(town_forge_button)
+	town_actions_grid.add_child(town_forge_button)
+	town_tavern_button = _make_menu_button("TownTavern")
+	town_tavern_button.custom_minimum_size.y = 56
+	town_tavern_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_tavern_button.pressed.connect(_toggle_town_location)
+	town_actions_grid.add_child(town_tavern_button)
 	town_return_button = _make_menu_button("TownReturn")
-	town_return_button.custom_minimum_size.y = 54
+	town_return_button.custom_minimum_size.y = 56
+	town_return_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_return_button.pressed.connect(func(): close_requested.emit())
-	page_column.add_child(town_return_button)
+	town_actions_grid.add_child(town_return_button)
+	_update_town_responsive_layout()
+	_refresh_town_labels()
+
+func _resize_town_viewport() -> void:
+	if town_viewport_container == null or town_viewport == null or town_world == null:
+		return
+	var container_size := town_viewport_container.size
+	if container_size.x < 2.0 or container_size.y < 2.0:
+		return
+	var target_size := Vector2i(maxi(1, roundi(container_size.x)), maxi(1, roundi(container_size.y)))
+	if town_viewport.size != target_size:
+		town_viewport.size = target_size
+	town_world.call("set_viewport_aspect", float(target_size.x) / float(target_size.y))
+
+func _toggle_town_location() -> void:
+	if town_world == null:
+		return
+	var next_location := "tavern" if str(town_world.call("get_location_id")) == "plaza" else "plaza"
+	town_world.call("set_location", next_location)
+
+func _on_town_location_changed(_location_id: String) -> void:
+	_refresh_town_labels()
 
 func _build_trade_page() -> void:
 	var page_column := _make_page("trade", "ui.shop", Vector2(800, 570))
@@ -447,11 +505,23 @@ func _load_private_texture(path: String, mask_black: bool = false) -> Texture2D:
 func show_page(page_name: String) -> void:
 	if menu_overlay == null:
 		return
+	current_page_name = page_name
 	for key in pages.keys():
 		pages[key].visible = str(key) == page_name
+	_set_town_world_active(page_name == "town")
+	_update_original_ui_dock_visibility()
 	menu_window.visible = page_name == "menu"
 	if pages.has(page_name):
 		call_deferred("_fit_open_page", page_name)
+		if page_name == "town":
+			call_deferred("_resize_town_viewport")
+
+func _set_town_world_active(active: bool) -> void:
+	if town_viewport != null:
+		town_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_WHEN_VISIBLE
+	if town_world != null:
+		town_world.process_mode = Node.PROCESS_MODE_ALWAYS if active else Node.PROCESS_MODE_PAUSABLE
+		town_world.set_process(active)
 
 func _fit_open_page(page_name: String) -> void:
 	if not pages.has(page_name):
@@ -467,7 +537,15 @@ func set_menu_open(open: bool) -> void:
 	if menu_overlay != null:
 		if open:
 			show_page("menu")
+		else:
+			current_page_name = ""
+			_set_town_world_active(false)
+			_update_original_ui_dock_visibility()
 		menu_overlay.visible = open
+
+func _update_original_ui_dock_visibility() -> void:
+	if original_ui_dock != null:
+		original_ui_dock.visible = current_page_name != "town" and not is_phone_layout and current_viewport_size.x >= ORIGINAL_DOCK_MIN_SIZE.x and current_viewport_size.y >= ORIGINAL_DOCK_MIN_SIZE.y
 
 func is_menu_open() -> bool:
 	return menu_overlay != null and menu_overlay.visible
@@ -478,9 +556,10 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 	current_viewport_size = viewport_size
 	var layout_mode_changed := is_phone_layout != is_phone
 	is_phone_layout = is_phone
+	_update_town_responsive_layout()
 	var compact_phone_landscape := is_phone and viewport_size.x > viewport_size.y
 	if original_ui_dock != null:
-		original_ui_dock.visible = not is_phone and viewport_size.x >= ORIGINAL_DOCK_MIN_SIZE.x and viewport_size.y >= ORIGINAL_DOCK_MIN_SIZE.y
+		_update_original_ui_dock_visibility()
 		var inventory_position := Vector2(450.0, viewport_size.y - 78.0)
 		inventory_strip.position = inventory_position
 		inventory_strip.size = Vector2(320.0, 60.0)
@@ -535,10 +614,15 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		trade_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
 	if equipment_owner_picker != null:
 		equipment_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
-	if is_phone:
-		for page_name in page_back_buttons.keys():
-			page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
-			page_titles[page_name].add_theme_font_size_override("font_size", 19)
+		if is_phone:
+			for page_name in page_back_buttons.keys():
+				if str(page_name) == "town":
+					page_back_buttons[page_name].custom_minimum_size = Vector2(132, 82 if compact_phone_landscape else 68)
+					page_back_buttons[page_name].add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 20)
+					page_titles[page_name].add_theme_font_size_override("font_size", 22)
+				else:
+					page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
+					page_titles[page_name].add_theme_font_size_override("font_size", 19)
 		for label in [trade_gold_label, armor_value_label, settings_note_label, settings_zoom_label]:
 			if label != null:
 				label.add_theme_font_size_override("font_size", 15)
@@ -550,12 +634,27 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 			settings_zoom_slider.custom_minimum_size.y = 42
 	else:
 		for page_name in page_back_buttons.keys():
-			page_back_buttons[page_name].custom_minimum_size = Vector2(104, 42)
-			page_titles[page_name].add_theme_font_size_override("font_size", 23)
+			page_back_buttons[page_name].custom_minimum_size = Vector2(124, 56) if str(page_name) == "town" else Vector2(104, 42)
+			page_back_buttons[page_name].add_theme_font_size_override("font_size", 20 if str(page_name) == "town" else 23)
 		if settings_zoom_slider != null:
 			settings_zoom_slider.custom_minimum_size.y = 48
 	if layout_mode_changed and current_state != null:
 		_refresh_trade_and_equipment_lists()
+
+func _update_town_responsive_layout() -> void:
+	if town_viewport_container == null:
+		return
+	var compact_phone_landscape := is_phone_layout and current_viewport_size.x > current_viewport_size.y
+	town_viewport_container.custom_minimum_size.y = 164.0 if compact_phone_landscape else 620.0 if is_phone_layout else 390.0
+	if town_intro_label != null:
+		town_intro_label.custom_minimum_size.y = 36.0 if compact_phone_landscape else 50.0 if is_phone_layout else 52.0
+		town_intro_label.add_theme_font_size_override("font_size", 20 if is_phone_layout else 18)
+	var button_height := 82.0 if compact_phone_landscape else 68.0 if is_phone_layout else 56.0
+	var button_font := 22 if compact_phone_landscape else 20 if is_phone_layout else 18
+	for button in [town_market_button, town_forge_button, town_tavern_button, town_return_button]:
+		if button != null:
+			button.custom_minimum_size.y = button_height
+			button.add_theme_font_size_override("font_size", button_font)
 
 func _desired_page_size(page_name: String) -> Vector2:
 	var base_size := Vector2(760, 540)
@@ -565,7 +664,7 @@ func _desired_page_size(page_name: String) -> Vector2:
 		"town": base_size = Vector2(960, 690)
 		"settings": base_size = Vector2(520, 390)
 	if is_phone_layout:
-		base_size.x = minf(maxf(280.0, current_viewport_size.x - 24.0), base_size.x)
+		base_size.x = maxf(280.0, current_viewport_size.x - 24.0) if page_name == "town" else minf(maxf(280.0, current_viewport_size.x - 24.0), base_size.x)
 		base_size.y = maxf(320.0, current_viewport_size.y - 24.0)
 	return base_size
 
@@ -852,6 +951,18 @@ func _update_settings_labels() -> void:
 	if settings_reset_button != null:
 		settings_reset_button.text = tr("ui.camera_zoom_reset")
 
+func _refresh_town_labels() -> void:
+	if town_intro_label == null:
+		return
+	var at_tavern := town_world != null and str(town_world.call("get_location_id")) == "tavern"
+	town_intro_label.text = tr("ui.town.tavern_intro" if at_tavern else "ui.town.intro")
+	town_market_button.text = tr("ui.town.market")
+	town_forge_button.text = tr("ui.town.blacksmith")
+	town_tavern_button.text = tr("ui.town.back_to_plaza" if at_tavern else "ui.town.visit_tavern")
+	town_return_button.text = tr("ui.town.return")
+	if town_world != null:
+		town_world.call("refresh_localized")
+
 func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
 	if inventory_dock_button != null:
 		inventory_dock_button.text = tr("ui.equipment")
@@ -869,11 +980,7 @@ func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
 		language_button.text = tr("ui.language") + ": " + ("EN/RU" if locale == "en" else "RU/EN")
 		for page_name in page_titles.keys():
 			page_titles[page_name].text = tr(str({"trade": "ui.shop", "equipment": "ui.equipment", "town": "ui.town.title", "settings": "ui.settings"}[page_name]))
-		if town_intro_label != null:
-			town_intro_label.text = tr("ui.town.intro")
-			town_market_button.text = tr("ui.town.market")
-			town_forge_button.text = tr("ui.town.blacksmith")
-			town_return_button.text = tr("ui.town.return")
+		_refresh_town_labels()
 	for back in page_back_buttons.values():
 		back.text = tr("ui.back")
 	_update_settings_labels()
