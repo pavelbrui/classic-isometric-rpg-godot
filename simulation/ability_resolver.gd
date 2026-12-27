@@ -51,7 +51,9 @@ static func _validate(mission_state: Variant, actor_id: String, ability_id: Stri
 	if not mission_state.grid.is_in_bounds(target_cell):
 		return _failure("Target is outside the map.")
 	var primary_target = mission_state.unit_at(target_cell)
-	if primary_target == null or primary_target.kind != "enemy" or not primary_target.is_alive():
+	if ability.aoe_radius <= 0 and (primary_target == null or primary_target.kind != "enemy" or not primary_target.is_alive()):
+		return _failure("Choose a living hostile target.")
+	if ability.aoe_radius > 0 and primary_target != null and (primary_target.kind != "enemy" or not primary_target.is_alive()):
 		return _failure("Choose a living hostile target.")
 	if GridMath.manhattan_distance(actor.cell, target_cell) > ability.range_cells:
 		return _failure("Target is out of range.")

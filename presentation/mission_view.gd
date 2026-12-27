@@ -5,10 +5,12 @@ signal selection_changed(unit_id: String)
 signal feedback_changed(message_key: String, message_args: Array)
 signal simulation_event(event: Dictionary)
 signal preview_changed(message_key: String, message_args: Array)
+signal spell_selection_changed(ability_id: String)
 
 const GridMathScript = preload("res://simulation/grid_math.gd")
 const TacticalSimulationScript = preload("res://simulation/tactical_simulation.gd")
 const CommandPreviewScript = preload("res://presentation/command_preview.gd")
+const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
 const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
 const OriginalPropScript = preload("res://presentation/original_prop.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
@@ -44,6 +46,8 @@ var active_spell_effects: Array[Dictionary] = []
 var spell_effect_sequence: int = 0
 var using_private_original_world: bool = false
 var command_preview: Dictionary = {}
+var ability_preview: Dictionary = {}
+var selected_ability_id: String = ""
 var preview_cell := Vector2i(-1, -1)
 var preview_signature := ""
 
@@ -619,6 +623,7 @@ func toggle_all_party_selection() -> void:
 func _apply_party_selection(feedback_key: String) -> void:
 	if simulation != null:
 		simulation.set_active_party(selected_unit_ids)
+	_drop_unavailable_spell_selection()
 	destination_marker.visible = false
 	destination_unit_id = ""
 	_clear_command_preview()
@@ -642,11 +647,19 @@ func _reconcile_defeated_party_selection() -> void:
 		selected_unit_id = selected_unit_ids.back() if not selected_unit_ids.is_empty() else ""
 	if simulation != null:
 		simulation.set_active_party(selected_unit_ids)
+	_drop_unavailable_spell_selection()
 	destination_marker.visible = false
 	destination_unit_id = ""
 	_clear_command_preview()
 	_sync_markers()
 	selection_changed.emit(selected_unit_id)
+
+func _drop_unavailable_spell_selection() -> void:
+	if selected_ability_id.is_empty() or _caster_for_ability(selected_ability_id) != null:
+		return
+	selected_ability_id = ""
+	ability_preview = {}
+	spell_selection_changed.emit("")
 
 func localized_unit_name(unit: Variant) -> String:
 	if unit == null:
@@ -657,6 +670,14 @@ func localized_unit_name(unit: Variant) -> String:
 		if translated != key:
 			return translated
 	return str(unit.get("display_name"))
+
+func localized_ability_name(ability_id: String) -> String:
+	var key := "ability.%s.name" % ability_id
+	var translated := tr(key)
+	if translated != key:
+		return translated
+	var ability = mission_state.abilities_by_id.get(ability_id)
+	return str(ability.display_name) if ability != null else ability_id
 
 func refresh_localized_view() -> void:
 	_sync_markers()
@@ -672,6 +693,13 @@ func handle_world_hover(world_position: Vector2) -> void:
 	_refresh_command_preview()
 
 func _refresh_command_preview() -> void:
+	if not selected_ability_id.is_empty():
+		command_preview = {}
+		preview_signature = ""
+		preview_changed.emit("", [])
+		_refresh_ability_preview()
+		return
+	ability_preview = {}
 	if preview_cell == Vector2i(-1, -1) or selected_unit_id.is_empty() or not mission_state.grid.is_in_bounds(preview_cell):
 		if not command_preview.is_empty():
 			_clear_command_preview()
@@ -684,6 +712,20 @@ func _refresh_command_preview() -> void:
 	preview_changed.emit(str(command_preview.get("status_key", "preview.invalid")), command_preview.get("status_args", []))
 	queue_redraw()
 
+func _refresh_ability_preview() -> void:
+	if preview_cell == Vector2i(-1, -1) or not mission_state.grid.is_in_bounds(preview_cell):
+		ability_preview = {}
+		queue_redraw()
+		return
+	var caster = _caster_for_ability(selected_ability_id)
+	if caster == null:
+		ability_preview = {"ok": false, "reason_key": "ui.select_hero_before_ability", "target_cell": preview_cell}
+		queue_redraw()
+		return
+	ability_preview = AbilityResolverScript.preview(mission_state, str(caster.id), selected_ability_id, preview_cell)
+	ability_preview["target_cell"] = preview_cell
+	queue_redraw()
+
 func _preview_state_signature(cell: Vector2i) -> String:
 	var actor = mission_state.units_by_id.get(selected_unit_id)
 	var occupants := []
@@ -693,12 +735,27 @@ func _preview_state_signature(cell: Vector2i) -> String:
 
 func _clear_command_preview() -> void:
 	command_preview = {}
+	ability_preview = {}
 	preview_cell = Vector2i(-1, -1)
 	preview_signature = ""
 	preview_changed.emit("", [])
 	queue_redraw()
 
 func _draw() -> void:
+	if not ability_preview.is_empty():
+		var is_valid_spell_target := bool(ability_preview.get("ok", false))
+		for affected_cell in ability_preview.get("affected_cells", []):
+			var affected_center := GridMathScript.cell_to_local(affected_cell)
+			draw_rect(Rect2(affected_center - Vector2(21, 21), Vector2(42, 42)), Color(0.28, 0.78, 0.96, 0.20), true)
+		var spell_target_cell: Vector2i = ability_preview.get("target_cell", Vector2i(-1, -1))
+		if mission_state.grid.is_in_bounds(spell_target_cell):
+			var spell_target_center := GridMathScript.cell_to_local(spell_target_cell)
+			var spell_tint := Color(0.26, 0.88, 0.98, 0.34) if is_valid_spell_target else Color(0.90, 0.24, 0.22, 0.30)
+			draw_rect(Rect2(spell_target_center - Vector2(22, 22), Vector2(44, 44)), spell_tint, true)
+			draw_rect(Rect2(spell_target_center - Vector2(22, 22), Vector2(44, 44)), spell_tint.lightened(0.38), false, 3.0)
+			var caster = _caster_for_ability(selected_ability_id)
+			if caster != null:
+				draw_line(GridMathScript.cell_to_local(caster.cell), spell_target_center, spell_tint.lightened(0.20), 3.0, false)
 	if command_preview.is_empty():
 		return
 	var kind := str(command_preview.get("kind", "invalid"))
@@ -730,6 +787,9 @@ func _handle_world_click(local_position: Vector2) -> void:
 	var cell := GridMathScript.local_to_cell(local_position)
 	if not mission_state.grid.is_in_bounds(cell):
 		return
+	if not selected_ability_id.is_empty():
+		_queue_spell_target(cell)
+		return
 	var target = mission_state.unit_at(cell)
 	if target != null:
 		if target.kind == "hero":
@@ -737,7 +797,7 @@ func _handle_world_click(local_position: Vector2) -> void:
 		elif target.kind == "npc":
 			_queue_interaction(target.id)
 		elif target.kind == "enemy":
-			_queue_ability(target.id)
+			feedback_changed.emit("ui.select_spell_first", [])
 		return
 	var active_hero_ids := _living_selected_hero_ids()
 	if active_hero_ids.is_empty():
@@ -797,30 +857,10 @@ func _formation_destinations(target_cell: Vector2i, hero_ids: Array[String]) -> 
 	return destinations
 
 func try_cast_nearest_enemy() -> void:
-	var actor = mission_state.units_by_id.get(selected_unit_id)
-	if actor == null:
-		feedback_changed.emit("ui.select_hero_before_ability", [])
-		return
-	var target = _nearest_unit(actor, "enemy", actor.range_cells)
-	if target == null:
-		feedback_changed.emit("ui.no_hostile_in_range", [])
-		return
-	_queue_ability(target.id)
+	select_spell("spark")
 
 func try_cast_ability(ability_id: String) -> void:
-	var actor = mission_state.units_by_id.get(selected_unit_id)
-	if actor == null or actor.kind != "hero" or not actor.is_alive():
-		feedback_changed.emit("ui.select_hero_before_ability", [])
-		return
-	var ability = mission_state.abilities_by_id.get(ability_id)
-	if ability == null or not actor.ability_ids.has(ability_id):
-		feedback_changed.emit("ability.error.unknown_ability", [])
-		return
-	var target = _nearest_unit(actor, "enemy", ability.range_cells)
-	if target == null:
-		feedback_changed.emit("ui.no_hostile_in_range", [])
-		return
-	simulation.queue_command({"type": "cast_ability", "unit_id": actor.id, "ability_id": ability_id, "target_cell": target.cell})
+	select_spell(ability_id)
 
 func try_interact_nearest_npc() -> void:
 	var actor = mission_state.units_by_id.get(selected_unit_id)
@@ -848,11 +888,76 @@ func _nearest_unit(actor: Variant, target_kind: String, max_distance: int) -> Va
 	)
 	return candidates[0].unit if not candidates.is_empty() else null
 
-func _queue_ability(target_id: String) -> void:
-	if selected_unit_id.is_empty():
+func select_spell(ability_id: String) -> void:
+	if selected_ability_id == ability_id:
+		cancel_spell_targeting()
+		return
+	if _living_selected_hero_ids().is_empty():
 		feedback_changed.emit("ui.select_hero_before_ability", [])
 		return
-	simulation.queue_command({"type": "use_ability", "unit_id": selected_unit_id, "target_unit_id": target_id})
+	var ability = mission_state.abilities_by_id.get(ability_id)
+	if ability == null or _caster_for_ability(ability_id) == null:
+		feedback_changed.emit("ability.error.unknown_ability", [])
+		return
+	selected_ability_id = ability_id
+	ability_preview = {}
+	_clear_command_preview()
+	spell_selection_changed.emit(selected_ability_id)
+	feedback_changed.emit("ui.spell_target_hint", [localized_ability_name(ability_id)])
+
+func cancel_spell_targeting() -> void:
+	if selected_ability_id.is_empty():
+		return
+	selected_ability_id = ""
+	ability_preview = {}
+	spell_selection_changed.emit("")
+	_clear_command_preview()
+	feedback_changed.emit("ui.spell_target_cancelled", [])
+
+func available_spell_ids() -> Array[String]:
+	var result: Array[String] = []
+	var seen: Dictionary = {}
+	for hero_id in _living_selected_hero_ids():
+		var hero = mission_state.units_by_id.get(hero_id)
+		for ability_id_value in hero.ability_ids:
+			var ability_id := str(ability_id_value)
+			if mission_state.abilities_by_id.has(ability_id) and not seen.has(ability_id):
+				seen[ability_id] = true
+				result.append(ability_id)
+	result.sort()
+	return result
+
+func _caster_for_ability(ability_id: String) -> Variant:
+	var candidates := _living_selected_hero_ids()
+	if candidates.has(selected_unit_id):
+		candidates.erase(selected_unit_id)
+		candidates.push_front(selected_unit_id)
+	for hero_id in candidates:
+		var hero = mission_state.units_by_id.get(hero_id)
+		if hero != null and hero.ability_ids.has(ability_id):
+			return hero
+	return null
+
+func _queue_spell_target(target_cell: Vector2i) -> void:
+	var caster = _caster_for_ability(selected_ability_id)
+	if caster == null:
+		feedback_changed.emit("ui.select_hero_before_ability", [])
+		return
+	var ability = mission_state.abilities_by_id.get(selected_ability_id)
+	var checked: Dictionary = AbilityResolverScript.preview(mission_state, str(caster.id), selected_ability_id, target_cell)
+	if not bool(checked.get("ok", false)):
+		ability_preview = checked.duplicate(true)
+		ability_preview["target_cell"] = target_cell
+		feedback_changed.emit(str(checked.get("reason_key", "ability.error.invalid_target")), [])
+		queue_redraw()
+		return
+	simulation.queue_command({"type": "cast_ability", "unit_id": caster.id, "ability_id": selected_ability_id, "target_cell": target_cell})
+	var ability_name := localized_ability_name(selected_ability_id)
+	selected_ability_id = ""
+	ability_preview = {}
+	spell_selection_changed.emit("")
+	_clear_command_preview()
+	feedback_changed.emit("ui.spell_target_queued", [ability_name])
 
 func _queue_interaction(target_id: String) -> void:
 	if selected_unit_id.is_empty():
