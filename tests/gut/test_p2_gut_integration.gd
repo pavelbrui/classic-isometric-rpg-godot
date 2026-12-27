@@ -433,6 +433,29 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 354.0, "portrait phone panel stays within the 390 px viewport")
 	assert_gte(main.get("mission_panel").position.y, 8.0, "portrait HUD docks above the viewport bottom margin")
 	assert_lte(main.get("mission_panel").position.y + main.get("mission_panel").get_combined_minimum_size().y, 844.0, "portrait HUD remains inside the viewport")
+	main.call("_apply_responsive_layout", Vector2(600, 1298))
+	var portrait_camera: Camera2D = main.get("camera") as Camera2D
+	var portrait_mission: Variant = main.get("mission_state")
+	var portrait_view: Node2D = main.get("mission_view") as Node2D
+	var portrait_map_height := float(portrait_mission.height) * float(GridMathScript.TILE_SIZE.y)
+	var portrait_map_width := float(portrait_mission.width) * float(GridMathScript.TILE_SIZE.x)
+	var portrait_map_center := GridMathScript.map_center(portrait_mission.width, portrait_mission.height)
+	var rendered_map_center_x := 600.0 * 0.5 + (portrait_map_center.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
+	var rendered_map_center_y := 1298.0 * 0.5 + (portrait_map_center.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	var portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
+	var portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
+	assert_true(absf(rendered_map_center_x - 600.0 * 0.5) < 1.0, "portrait battlefield is horizontally centered beneath the top controls")
+	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/spellbook and the action HUD")
+	var portrait_map_left_x := 600.0 * 0.5 + (portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
+	var portrait_map_right_x := 600.0 * 0.5 + (portrait_map_width + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
+	assert_lte(portrait_map_left_x, 0.0, "portrait map fills the left screen edge instead of leaving an unused gutter")
+	assert_gte(portrait_map_right_x, 600.0, "portrait map fills the right screen edge instead of leaving an unused gutter")
+	var portrait_map_top_y := 1298.0 * 0.5 + (portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	var portrait_map_bottom_y := 1298.0 * 0.5 + (portrait_map_height + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	assert_gte(portrait_map_top_y, portrait_safe_top, "portrait battlefield clears the top touch panels")
+	assert_lte(portrait_map_bottom_y, portrait_safe_bottom, "portrait battlefield clears the bottom action panel")
+	assert_true(is_equal_approx(portrait_camera.zoom.x, portrait_camera.zoom.y), "portrait fit keeps square map cells undistorted")
+	main.call("_apply_responsive_layout", Vector2(390, 844))
 	main.get("portrait_hud_button").pressed.emit()
 	main.call("_apply_responsive_layout", Vector2(390, 844))
 	assert_true(main.get("portrait_hud_expanded"), "portrait details toggle expands the secondary controls")

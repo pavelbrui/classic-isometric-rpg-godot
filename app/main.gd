@@ -97,6 +97,8 @@ var mission_summary_screen: Variant
 var _responsive_layout_elapsed: float = 0.0
 var _last_responsive_viewport_size := Vector2.ZERO
 var _last_responsive_window_size := Vector2.ZERO
+var _portrait_battlefield_offset_y: float = 0.0
+var _portrait_battlefield_offset_x: float = 0.0
 var private_classic_ui: Variant
 var private_original_world: Variant
 var private_map_button: Button
@@ -915,6 +917,16 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
 	_layout_spellbook(effective_size)
+	if portrait_phone:
+		_center_battlefield_in_portrait(effective_size)
+	else:
+		if mission_view != null:
+			mission_view.position.y -= _portrait_battlefield_offset_y
+			mission_view.position.x -= _portrait_battlefield_offset_x
+			_portrait_battlefield_offset_y = 0.0
+			_portrait_battlefield_offset_x = 0.0
+		if camera != null:
+			camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
 
 func _layout_spellbook(effective_size: Vector2) -> void:
 	if spellbook_panel == null:
@@ -934,6 +946,34 @@ func _layout_spellbook(effective_size: Vector2) -> void:
 	spellbook_panel.size = Vector2(minf(measured_size.x, maximum_width), minf(measured_size.y, maximum_height))
 	var x := maxf(safe_margin, effective_size.x - spellbook_panel.size.x - safe_margin)
 	spellbook_panel.position = Vector2(x, safe_margin)
+
+func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
+	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
+		return
+	var safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
+	var safe_bottom := mission_panel.position.y - 16.0
+	if safe_bottom <= safe_top:
+		return
+	var safe_center_y := (safe_top + safe_bottom) * 0.5
+	var map_height := float(mission_state.height) * float(GridMathScript.TILE_SIZE.y)
+	if private_original_world != null and private_original_world.is_available():
+		var map_texture: Texture2D = private_original_world.get_world_texture()
+		if map_texture != null:
+			map_height = map_texture.get_size().y
+	var fit_zoom := (safe_bottom - safe_top) / (map_height + 96.0)
+	var portrait_zoom := minf(settings_camera_zoom, maxf(CAMERA_ZOOM_MIN, fit_zoom))
+	camera.zoom = Vector2(portrait_zoom, portrait_zoom)
+	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
+	var map_center_in_view_x: float = map_center.x + mission_view.position.x
+	var rendered_map_center_x: float = effective_size.x * 0.5 + (map_center_in_view_x - camera.position.x) * camera.zoom.x
+	var adjustment_x: float = (effective_size.x * 0.5 - rendered_map_center_x) / camera.zoom.x
+	mission_view.position.x += adjustment_x
+	_portrait_battlefield_offset_x += adjustment_x
+	var map_center_in_view: float = map_center.y + mission_view.position.y
+	var rendered_map_center_y: float = effective_size.y * 0.5 + (map_center_in_view - camera.position.y) * camera.zoom.y
+	var adjustment: float = (safe_center_y - rendered_map_center_y) / camera.zoom.y
+	mission_view.position.y += adjustment
+	_portrait_battlefield_offset_y += adjustment
 
 func _toggle_locale() -> void:
 	var current := TranslationServer.get_locale().substr(0, 2)
