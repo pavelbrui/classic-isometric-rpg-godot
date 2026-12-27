@@ -5,6 +5,7 @@ var id: String = ""
 var display_name: String = ""
 var name_key: String = ""
 var kind: String = ""
+var is_boss: bool = false
 var faction: String = ""
 var cell: Vector2i = Vector2i.ZERO
 var hp: int = 1
@@ -23,6 +24,7 @@ static func from_dictionary(data: Dictionary) -> UnitState:
 	unit.display_name = str(data.get("name", unit.id))
 	unit.name_key = str(data.get("name_key", ""))
 	unit.kind = str(data.get("kind", ""))
+	unit.is_boss = bool(data.get("is_boss", false))
 	unit.faction = str(data.get("faction", "neutral"))
 	var cell_data: Array = data.get("cell", [0, 0])
 	unit.cell = Vector2i(int(cell_data[0]), int(cell_data[1]))
@@ -43,6 +45,13 @@ func is_alive() -> bool:
 
 func health_fraction() -> float:
 	return float(hp) / float(maxi(max_hp, 1))
+
+func has_status(status_id: String) -> bool:
+	var status: Dictionary = statuses_by_id.get(status_id, {})
+	return int(status.get("remaining_ticks", 0)) > 0
+
+func is_immobilized() -> bool:
+	return has_status("petrified")
 
 func to_save_dictionary() -> Dictionary:
 	return {

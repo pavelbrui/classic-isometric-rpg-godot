@@ -169,6 +169,14 @@ func _handle_cast_ability(unit_id: String, ability_id: String, target_value: Var
 	if not bool(result.get("ok", false)):
 		_emit("command_rejected", "event.ability_rejected", {"unit_id": unit_id, "ability_id": ability_id, "target_cell": target_cell, "reason_key": str(result.get("reason_key", "ability.error.invalid_target"))})
 		return
+	for affected_id_value in result.get("affected_unit_ids", []):
+		var affected_id := str(affected_id_value)
+		var affected_unit = mission_state.units_by_id.get(affected_id)
+		if affected_unit == null or not affected_unit.is_immobilized():
+			continue
+		pending_paths.erase(affected_id)
+		enemy_ai.cancel_unit_action(affected_id)
+		party_ai.cancel_unit_action(affected_id)
 	for event_value in result.get("events", []):
 		var event: Dictionary = event_value
 		_emit(str(event.get("type", "ability_event")), "event." + str(event.get("type", "ability_event")), event)
@@ -202,7 +210,7 @@ func _advance_pending_paths() -> void:
 	for unit_id_value in unit_ids:
 		var unit_id := str(unit_id_value)
 		var unit = mission_state.units_by_id.get(unit_id)
-		if unit == null or not unit.is_alive() or (unit.kind == "hero" and not is_party_active(unit_id)):
+		if unit == null or not unit.is_alive() or unit.is_immobilized() or (unit.kind == "hero" and not is_party_active(unit_id)):
 			pending_paths.erase(unit_id)
 			continue
 		var path: Array = pending_paths[unit_id]

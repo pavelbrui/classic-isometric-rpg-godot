@@ -223,6 +223,23 @@ func _make_marker(unit: Variant) -> Node2D:
 		fallback_body.configure(unit)
 		body = fallback_body
 	marker.add_child(body)
+	var petrified_shell := Polygon2D.new()
+	petrified_shell.name = "PetrifiedShell"
+	petrified_shell.polygon = PackedVector2Array([
+		Vector2(-10, -27), Vector2(-3, -31), Vector2(8, -27), Vector2(13, -18),
+		Vector2(11, -5), Vector2(5, 3), Vector2(-7, 4), Vector2(-13, -6), Vector2(-14, -18)
+	])
+	petrified_shell.color = Color8(145, 158, 165, 168)
+	petrified_shell.visible = false
+	petrified_shell.z_index = 2
+	marker.add_child(petrified_shell)
+	var stone_crack := Line2D.new()
+	stone_crack.name = "StoneCrack"
+	stone_crack.points = PackedVector2Array([Vector2(-3, -24), Vector2(0, -17), Vector2(-4, -11), Vector2(1, -6), Vector2(3, 1)])
+	stone_crack.width = 1.5
+	stone_crack.default_color = Color8(72, 82, 87, 230)
+	stone_crack.antialiased = false
+	petrified_shell.add_child(stone_crack)
 	var ability_flash := Line2D.new()
 	ability_flash.name = "AbilityHitFlash"
 	ability_flash.points = _circle_points(25.0, 32)
@@ -317,6 +334,8 @@ func _spell_flash_color(ability_id: String) -> Color:
 			return Color8(255, 211, 91, 245)
 		"frost_nova":
 			return Color8(122, 224, 255, 245)
+		"stone_curse":
+			return Color8(188, 202, 207, 245)
 		_:
 			return Color8(74, 216, 255, 230)
 
@@ -360,6 +379,12 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		var actor_id := str(unit_id)
 		var target_position := GridMathScript.cell_to_local(unit.cell)
 		marker.visible = unit.is_alive()
+		var is_petrified: bool = unit.is_immobilized()
+		var petrified_shell: Polygon2D = marker.get_node("PetrifiedShell") as Polygon2D
+		petrified_shell.visible = is_petrified
+		var body := marker.get_node("Body") as CanvasItem
+		if body != null:
+			body.modulate = Color(0.70, 0.76, 0.79, 1.0) if is_petrified else Color.WHITE
 		var flash_remaining := maxf(0.0, float(ability_hit_seconds_by_id.get(actor_id, 0.0)) - maxf(delta, 0.0))
 		ability_hit_seconds_by_id[actor_id] = flash_remaining
 		var ability_flash: Line2D = marker.get_node("AbilityHitFlash")
@@ -545,6 +570,38 @@ func _spawn_frost_hit_visual(target_position: Vector2) -> void:
 		"elapsed": 0.0
 	})
 
+func _spawn_stone_curse_visual(target_position: Vector2) -> void:
+	spell_effect_sequence += 1
+	var root := Node2D.new()
+	root.name = "SpellEffectStoneCurse_%d" % spell_effect_sequence
+	root.position = target_position
+	root.scale = Vector2.ONE * 0.32
+	spell_effects_root.add_child(root)
+	var outer_ring := Line2D.new()
+	outer_ring.name = "StoneRing"
+	outer_ring.points = _circle_points(24.0, 8)
+	outer_ring.closed = true
+	outer_ring.width = 2.5
+	outer_ring.default_color = Color8(185, 200, 207, 245)
+	root.add_child(outer_ring)
+	var inner_ring := Line2D.new()
+	inner_ring.name = "RuneRing"
+	inner_ring.points = _circle_points(15.0, 8)
+	inner_ring.closed = true
+	inner_ring.width = 1.5
+	inner_ring.default_color = Color8(127, 145, 153, 230)
+	root.add_child(inner_ring)
+	for index in range(6):
+		var angle := TAU * float(index) / 6.0
+		var shard := Polygon2D.new()
+		shard.name = "StoneShard_%d" % index
+		shard.polygon = PackedVector2Array([Vector2(0, -5), Vector2(3, 0), Vector2(0, 5), Vector2(-3, 0)])
+		shard.position = Vector2(cos(angle), sin(angle)) * 22.0
+		shard.rotation = angle
+		shard.color = Color8(209, 219, 222, 240)
+		root.add_child(shard)
+	active_spell_effects.append({"kind": "stone_curse", "root": root, "duration": 0.62, "elapsed": 0.0})
+
 func _update_spell_effects(delta: float) -> void:
 	var frame_delta := maxf(delta, 0.0)
 	for effect_index in range(active_spell_effects.size() - 1, -1, -1):
@@ -579,6 +636,10 @@ func _update_spell_effects(delta: float) -> void:
 			"frost_nova":
 				root.scale = Vector2.ONE * (0.22 + eased_progress * 1.15)
 				root.rotation = progress * 0.35
+				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
+			"stone_curse":
+				root.scale = Vector2.ONE * (0.32 + eased_progress * 0.48)
+				root.rotation = -0.18 + progress * 0.24
 				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
 		effect["elapsed"] = elapsed
 		if progress >= 1.0:
@@ -1128,6 +1189,14 @@ func _on_simulation_event(event: Dictionary) -> void:
 			_spawn_spell_hit_visual(event)
 		ability_hit_colors_by_id[target_id] = impact_color
 		_spawn_combat_impact_feedback(event, impact_color)
+	if event_type == "status_applied" and str(event.get("status_id", "")) == "petrified":
+		var target_id := str(event.get("target_id", ""))
+		var target_marker: Node2D = markers_by_id.get(target_id) as Node2D
+		if target_marker != null:
+			ability_hit_seconds_by_id[target_id] = 0.65
+			ability_hit_colors_by_id[target_id] = _spell_flash_color("stone_curse")
+			_spawn_stone_curse_visual(target_marker.position)
+			_sync_markers()
 	if event_type == "ai_action" and str(event.get("action", "")) == "attack":
 		var target_id := str(event.get("target_id", ""))
 		ability_hit_seconds_by_id[target_id] = 0.65

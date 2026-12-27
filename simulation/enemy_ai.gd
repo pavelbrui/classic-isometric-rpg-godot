@@ -22,6 +22,9 @@ func advance(simulation: Variant) -> Array[Dictionary]:
 			break
 		if enemy.kind != "enemy" or not enemy.is_alive():
 			continue
+		if enemy.is_immobilized():
+			cancel_unit_action(enemy.id)
+			continue
 		var target = _nearest_living_hero(mission_state, enemy)
 		if target == null:
 			break
@@ -43,8 +46,15 @@ func advance(simulation: Variant) -> Array[Dictionary]:
 		if not action_event.is_empty():
 			events.append(action_event)
 			last_actions += 1
-		budget -= 1
+			budget -= 1
 	return events
+
+func cancel_unit_action(unit_id: String) -> void:
+	path_cache.erase(unit_id)
+	var warning_prefix := "%s:" % unit_id
+	for warning_key in lethal_attack_warnings.keys():
+		if str(warning_key).begins_with(warning_prefix):
+			lethal_attack_warnings.erase(warning_key)
 
 func advance_party(simulation: Variant) -> Array[Dictionary]:
 	var mission_state = simulation.mission_state
