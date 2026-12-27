@@ -342,22 +342,44 @@ func show_briefing() -> void:
 func hide_briefing() -> void:
 	visible = false
 
-func _apply_responsive_layout() -> void:
+func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	if not is_inside_tree() or briefing_panel == null:
 		return
-	var viewport_size := get_viewport_rect().size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+	var layout_size := viewport_size if viewport_size.x > 0.0 else get_viewport_rect().size
+	if layout_size.x <= 0.0 or layout_size.y <= 0.0:
 		return
-	var margin := 12.0 if viewport_size.x < 700.0 else 30.0
-	var panel_size := Vector2(minf(980.0, viewport_size.x - margin * 2.0), minf(760.0, viewport_size.y - margin * 2.0))
+	var portrait_readable := layout_size.x < 480.0 and layout_size.y > layout_size.x
+	var margin := 12.0 if layout_size.x < 700.0 else 30.0
+	var panel_size := Vector2(minf(980.0, layout_size.x - margin * 2.0), minf(760.0, layout_size.y - margin * 2.0))
 	briefing_panel.size = panel_size
-	briefing_panel.position = (viewport_size - panel_size) * 0.5
-	var single_column := viewport_size.x < 760.0
+	briefing_panel.position = (layout_size - panel_size) * 0.5
+	var single_column := layout_size.x < 760.0
 	body_grid.columns = 1 if single_column else 2
-	map_preview.custom_minimum_size.y = 190.0 if single_column else 240.0
+	map_preview.custom_minimum_size.y = 160.0 if portrait_readable else 190.0 if single_column else 240.0
+	briefing_title_label.add_theme_font_size_override("font_size", 18 if portrait_readable else 16)
+	mission_title_label.add_theme_font_size_override("font_size", 28 if portrait_readable else 26)
+	mission_subtitle_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	description_heading_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	description_label.add_theme_font_size_override("font_size", 19 if portrait_readable else 16)
+	preview_heading_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	objectives_heading_label.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
+	chest_count_label.add_theme_font_size_override("font_size", 15 if portrait_readable else 13)
+	for legend_label in find_children("Legend_*", "Label", true, false):
+		legend_label.add_theme_font_size_override("font_size", 14 if portrait_readable else 13)
+	for objective_label in objective_labels:
+		objective_label.add_theme_font_size_override("font_size", 18 if portrait_readable else 16)
+	for objective_row in objectives_container.get_children():
+		if objective_row is HBoxContainer and objective_row.get_child_count() > 0:
+			var objective_number := objective_row.get_child(0) as Label
+			if objective_number != null:
+				objective_number.add_theme_font_size_override("font_size", 17 if portrait_readable else 15)
 	if single_column:
 		back_button.custom_minimum_size.x = 0.0
 		start_button.custom_minimum_size.x = 0.0
 	else:
 		back_button.custom_minimum_size.x = 150.0
 		start_button.custom_minimum_size.x = 220.0
+	back_button.custom_minimum_size.y = 60.0 if portrait_readable else 52.0
+	start_button.custom_minimum_size.y = 62.0 if portrait_readable else 56.0
+	back_button.add_theme_font_size_override("font_size", 17 if portrait_readable else 16)
+	start_button.add_theme_font_size_override("font_size", 19 if portrait_readable else 18)

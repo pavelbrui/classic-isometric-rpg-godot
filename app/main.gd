@@ -82,6 +82,8 @@ var talk_button: Button
 var focus_button: Button
 var frost_button: Button
 var spellbook_panel: PanelContainer
+var spellbook_scroll: ScrollContainer
+var spellbook_column: VBoxContainer
 var spellbook_title: Label
 var spellbook_hint: Label
 var spellbook_grid: GridContainer
@@ -515,10 +517,19 @@ func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	spellbook_panel.theme = ui_theme
 	spellbook_panel.theme_type_variation = &"WindowPanel"
 	spellbook_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spellbook_panel.clip_contents = true
 	canvas.add_child(spellbook_panel)
+	spellbook_scroll = ScrollContainer.new()
+	spellbook_scroll.name = "SpellbookScroll"
+	spellbook_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	spellbook_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	spellbook_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spellbook_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spellbook_panel.add_child(spellbook_scroll)
 	var column := VBoxContainer.new()
+	spellbook_column = column
 	column.add_theme_constant_override("separation", 4)
-	spellbook_panel.add_child(column)
+	spellbook_scroll.add_child(column)
 	spellbook_title = Label.new()
 	spellbook_title.name = "SpellbookTitle"
 	spellbook_title.theme_type_variation = &"Ink"
@@ -831,66 +842,67 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	var portrait_phone := is_phone and not is_landscape
 	var portrait_compact := portrait_phone and not portrait_hud_expanded
 	var short_desktop := not is_phone and effective_size.y < 800.0
-	var panel_width := 355.0 if compact_landscape else minf(550.0, maxf(220.0, effective_size.x - 36.0)) if is_phone else 332.0
-	var content_width := panel_width - 36.0 if is_phone else 320.0
+	var compact_landscape_hud := compact_landscape or short_desktop
+	var panel_width := 314.0 if short_desktop else 355.0 if compact_landscape else minf(550.0, maxf(220.0, effective_size.x - 36.0)) if is_phone else 332.0
+	var content_width := panel_width - 36.0 if is_phone or short_desktop else 320.0
 	mission_panel.custom_minimum_size.x = panel_width
 	portrait_hud_button.visible = portrait_phone
 	portrait_hud_button.custom_minimum_size = Vector2(44, 44) if portrait_phone else Vector2(54, 50)
-	private_map_button.visible = private_original_world != null and private_original_world.map_count() > 1 and not portrait_compact and not short_desktop
+	private_map_button.visible = private_original_world != null and private_original_world.map_count() > 1 and not portrait_compact and not compact_landscape_hud
 	# Keep portrait HUD within the viewport: the mission title/status already carry the key context.
 	subtitle_label.visible = not compact_landscape and not portrait_phone and not short_desktop
-	help_label.visible = not compact_landscape and not portrait_compact
-	event_log_label.visible = not compact_landscape and not portrait_phone and not short_desktop
+	help_label.visible = not compact_landscape_hud and not portrait_compact
+	event_log_label.visible = not compact_landscape_hud and not portrait_phone
 	help_label.custom_minimum_size.x = content_width
 	selected_label.custom_minimum_size.x = content_width if is_phone else 0.0
 	selected_label.custom_minimum_size.y = 22.0 if portrait_compact else 0.0
 	selected_label.autowrap_mode = TextServer.AUTOWRAP_OFF if portrait_compact else TextServer.AUTOWRAP_WORD_SMART if is_phone else TextServer.AUTOWRAP_OFF
-	status_label.custom_minimum_size = Vector2(content_width, 26.0 if portrait_compact else 30.0 if compact_landscape else 40.0 if is_phone else 34.0)
-	status_label.autowrap_mode = TextServer.AUTOWRAP_OFF if portrait_compact else TextServer.AUTOWRAP_WORD_SMART
-	status_label.clip_text = portrait_compact
+	status_label.custom_minimum_size = Vector2(content_width, 26.0 if portrait_compact else 28.0 if compact_landscape_hud else 40.0 if is_phone else 34.0)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_OFF if portrait_compact or short_desktop else TextServer.AUTOWRAP_WORD_SMART
+	status_label.clip_text = portrait_compact or short_desktop
 	event_log_label.custom_minimum_size.x = content_width
 	quest_title_label.clip_text = portrait_phone
-	quest_title_label.add_theme_font_size_override("font_size", 17 if portrait_phone else 20 if compact_landscape else 22)
-	language_button.custom_minimum_size = Vector2(48, 44) if portrait_phone else Vector2(54, 50) if compact_landscape else Vector2(56, 54) if is_phone else Vector2(58, 60)
-	language_button.add_theme_font_size_override("font_size", 14 if portrait_phone else 16 if compact_landscape else 17)
-	menu_button.custom_minimum_size = Vector2(54, 44) if portrait_phone else Vector2(66, 50) if compact_landscape else Vector2(66, 54) if is_phone else Vector2(70, 60)
-	menu_button.add_theme_font_size_override("font_size", 15 if portrait_phone else 17 if compact_landscape else 18 if is_phone else 19)
+	quest_title_label.add_theme_font_size_override("font_size", 17 if portrait_phone else 18 if compact_landscape_hud else 20 if is_phone else 22)
+	language_button.custom_minimum_size = Vector2(48, 44) if portrait_phone else Vector2(54, 48) if compact_landscape_hud else Vector2(56, 54) if is_phone else Vector2(58, 60)
+	language_button.add_theme_font_size_override("font_size", 14 if portrait_phone else 15 if compact_landscape_hud else 17)
+	menu_button.custom_minimum_size = Vector2(54, 44) if portrait_phone else Vector2(66, 48) if compact_landscape_hud else Vector2(66, 54) if is_phone else Vector2(70, 60)
+	menu_button.add_theme_font_size_override("font_size", 15 if portrait_phone else 16 if compact_landscape_hud else 18 if is_phone else 19)
 	portrait_hud_button.add_theme_font_size_override("font_size", 20 if portrait_phone else 18)
 	_refresh_portrait_hud_button()
 	subtitle_label.add_theme_font_size_override("font_size", 17 if is_phone else 16)
-	private_map_button.custom_minimum_size.y = 42 if compact_landscape else 48 if is_phone else 42
-	private_map_button.add_theme_font_size_override("font_size", 16 if compact_landscape else 17 if is_phone else 15)
+	private_map_button.custom_minimum_size.y = 42 if compact_landscape_hud else 48 if is_phone else 42
+	private_map_button.add_theme_font_size_override("font_size", 16 if compact_landscape_hud else 17 if is_phone else 15)
 	mission_select_row.visible = not portrait_compact
 	party_panel.visible = true
 	party_heading.visible = true
 	party_row.visible = true
-	mission_selector.custom_minimum_size.y = 48 if is_phone else 42
-	mission_selector.add_theme_font_size_override("font_size", 17 if is_phone else 15)
-	mission_select_label.add_theme_font_size_override("font_size", 15 if is_phone else 14)
+	mission_selector.custom_minimum_size.y = 40 if short_desktop else 48 if is_phone else 42
+	mission_selector.add_theme_font_size_override("font_size", 17 if is_phone else 14 if short_desktop else 15)
+	mission_select_label.add_theme_font_size_override("font_size", 15 if is_phone else 13 if short_desktop else 14)
 	help_label.add_theme_font_size_override("font_size", 17 if compact_landscape or is_phone else 15)
-	selected_label.add_theme_font_size_override("font_size", 15 if portrait_compact else 19 if compact_landscape else 20 if is_phone else 17)
-	var mobile_action_height := 44.0 if portrait_compact else 48.0 if compact_landscape else 64.0 if is_phone else 54.0
-	start_pause_button.custom_minimum_size.y = 46 if portrait_compact else 48 if compact_landscape else 64 if is_phone else 56
-	start_pause_button.add_theme_font_size_override("font_size", 16 if portrait_compact else 19 if compact_landscape else 20 if is_phone else 19)
+	selected_label.add_theme_font_size_override("font_size", 15 if portrait_compact else 17 if compact_landscape_hud else 20 if is_phone else 17)
+	var mobile_action_height := 44.0 if portrait_compact or compact_landscape_hud else 64.0 if is_phone else 54.0
+	start_pause_button.custom_minimum_size.y = 46 if portrait_compact else 44 if short_desktop else 48 if compact_landscape else 64 if is_phone else 56
+	start_pause_button.add_theme_font_size_override("font_size", 16 if portrait_compact or compact_landscape_hud else 20 if is_phone else 19)
 	spark_button.custom_minimum_size.y = mobile_action_height
-	spark_button.add_theme_font_size_override("font_size", 18 if compact_landscape else 19 if is_phone else 17)
+	spark_button.add_theme_font_size_override("font_size", 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
 	talk_button.custom_minimum_size.y = mobile_action_height
-	talk_button.add_theme_font_size_override("font_size", 18 if compact_landscape else 19 if is_phone else 17)
+	talk_button.add_theme_font_size_override("font_size", 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
 	focus_button.custom_minimum_size.y = mobile_action_height
-	focus_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 18 if compact_landscape else 19 if is_phone else 17)
+	focus_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
 	save_button.custom_minimum_size.y = 48 if compact_landscape else 60 if is_phone else 50
 	save_button.add_theme_font_size_override("font_size", 17 if compact_landscape else 18 if is_phone else 16)
 	load_button.custom_minimum_size.y = 48 if compact_landscape else 60 if is_phone else 50
 	load_button.add_theme_font_size_override("font_size", 17 if compact_landscape else 18 if is_phone else 16)
 	frost_button.custom_minimum_size.y = mobile_action_height
-	frost_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 18 if compact_landscape else 19 if is_phone else 17)
-	health_bar.custom_minimum_size.y = 10 if portrait_compact else 12
+	frost_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
+	health_bar.custom_minimum_size.y = 10 if portrait_compact or short_desktop else 12
 	main_action_row.visible = true
 	ability_row.visible = true
-	save_row.visible = not compact_landscape and not portrait_compact
-	status_label.add_theme_font_size_override("font_size", 13 if portrait_compact else 17 if compact_landscape else 18 if is_phone else 15)
+	save_row.visible = not compact_landscape_hud and not portrait_compact
+	status_label.add_theme_font_size_override("font_size", 13 if portrait_compact else 14 if short_desktop else 17 if compact_landscape else 18 if is_phone else 15)
 	event_log_label.add_theme_font_size_override("font_size", 14 if is_phone else 12)
-	menu_content.add_theme_constant_override("separation", 3 if portrait_compact else 4 if compact_landscape else 5)
+	menu_content.add_theme_constant_override("separation", 3 if portrait_compact or short_desktop else 4 if compact_landscape else 5)
 	mission_panel.reset_size()
 	party_panel.reset_size()
 	party_panel.size = party_panel.get_combined_minimum_size()
@@ -902,17 +914,26 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	else:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
-	_layout_spellbook(effective_size, portrait_phone)
+	_layout_spellbook(effective_size)
 
-func _layout_spellbook(effective_size: Vector2, portrait_phone: bool) -> void:
+func _layout_spellbook(effective_size: Vector2) -> void:
 	if spellbook_panel == null:
 		return
-	spellbook_panel.custom_minimum_size.x = minf(232.0, maxf(190.0, effective_size.x - 24.0))
+	var safe_margin := 12.0
+	var maximum_width := maxf(140.0, effective_size.x - safe_margin * 2.0)
+	var maximum_height := maxf(96.0, effective_size.y - safe_margin * 2.0)
+	spellbook_panel.custom_minimum_size.x = minf(232.0, maximum_width)
+	var frame_minimum_height := 20.0
+	var frame_style := spellbook_panel.get_theme_stylebox("panel", "WindowPanel")
+	if frame_style != null:
+		frame_minimum_height = frame_style.get_minimum_size().y
+	var maximum_content_height := maxf(48.0, maximum_height - frame_minimum_height)
+	spellbook_scroll.custom_minimum_size.y = minf(spellbook_column.get_combined_minimum_size().y, maximum_content_height)
 	spellbook_panel.reset_size()
-	spellbook_panel.size = spellbook_panel.get_combined_minimum_size()
-	var x := maxf(8.0, effective_size.x - spellbook_panel.size.x - 12.0)
-	var y := 12.0 if portrait_phone else maxf(8.0, effective_size.y - spellbook_panel.size.y - 12.0)
-	spellbook_panel.position = Vector2(x, y)
+	var measured_size := spellbook_panel.get_combined_minimum_size()
+	spellbook_panel.size = Vector2(minf(measured_size.x, maximum_width), minf(measured_size.y, maximum_height))
+	var x := maxf(safe_margin, effective_size.x - spellbook_panel.size.x - safe_margin)
+	spellbook_panel.position = Vector2(x, safe_margin)
 
 func _toggle_locale() -> void:
 	var current := TranslationServer.get_locale().substr(0, 2)
