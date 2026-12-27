@@ -38,6 +38,7 @@ func _run() -> void:
 		_test_input_router_and_gestures()
 		_test_ability_resolver(loaded.data)
 		_test_enemy_ai_budget_and_cache(loaded.data)
+		_test_party_ai_attacks_nearby_hostiles(loaded.data)
 		_test_dialogue_quests_and_inventory(loaded.data)
 		_test_campaign_terminal_states(loaded.data)
 		_test_save_service()
@@ -193,11 +194,15 @@ func _test_click_to_move_uses_existing_simulation(data: Dictionary) -> void:
 	_check(sim.queued_commands.size() == 1 and str(sim.queued_commands[0].get("type", "")) == "move" and sim.queued_commands[0].get("target", Vector2i(-1, -1)) == target_cell, "tap on an open square cell queues the existing move command for that exact cell")
 	_check(view.destination_marker.visible and view.destination_cell == target_cell, "movement tap shows the square target marker on the selected cell")
 	sim.step()
+	for index in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS - 1):
+		sim.step()
 	view.sync_view()
 	var moved_cell: Vector2i = mission.units_by_id["hero_lyra"].cell
 	_check(moved_cell != start_cell and mission.grid.occupied_cells.get(moved_cell, "") == "hero_lyra", "the tapped hero moves through the existing pathfinding and fixed-tick simulation")
-	for index in range(12):
+	for index in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS * 12):
 		sim.step()
+		if mission.units_by_id["hero_lyra"].cell == target_cell:
+			break
 	_check(mission.units_by_id["hero_lyra"].cell == target_cell, "the tapped hero arrives at the exact requested cell")
 	_check(not view.destination_marker.visible, "the target marker clears when the simulation reports arrival")
 	router.queue_free()
@@ -216,7 +221,11 @@ func _test_simulation_commands(data: Dictionary) -> void:
 	sim.advance(0.041)
 	_check(sim.tick_count == 1, "simulation advances on its fixed 20 Hz tick")
 	var hero = mission.units_by_id["hero_lyra"]
-	_check(hero.cell != Vector2i(4, 5), "Move command advances the hero along its path")
+	var initial_hero_cell: Vector2i = hero.cell
+	_check(hero.cell == initial_hero_cell, "movement waits for the slower actor-action interval after its command is accepted")
+	for index in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS - 1):
+		sim.step()
+	_check(hero.cell != initial_hero_cell, "Move command advances the hero after the six-tick action interval")
 	_check(_events_contain(observed, "move_started"), "Move command emits a start event")
 
 	var enemy = mission.units_by_id["enemy_ashfang"]
@@ -224,8 +233,11 @@ func _test_simulation_commands(data: Dictionary) -> void:
 	var old_hero_cell: Vector2i = hero.cell
 	mission.grid.move_unit(hero.id, old_hero_cell, Vector2i(16, 10))
 	hero.cell = Vector2i(16, 10)
+	sim.pending_paths.erase(hero.id)
 	sim.queue_command({"type": "use_ability", "unit_id": hero.id, "target_unit_id": enemy.id})
-	sim.step()
+	var paused_action_tick: int = sim.tick_count
+	_check(sim.resolve_paused_commands() == 1, "paused simulation resolves queued combat actions immediately")
+	_check(sim.tick_count == paused_action_tick and hero.cell == Vector2i(16, 10), "paused combat does not advance time or movement")
 	_check(enemy.hp == old_enemy_hp - hero.damage, "UseAbility command applies bounded deterministic damage")
 	_check(_events_contain(observed, "ability_hit"), "ability use emits a combat event")
 	_check(_events_contain(observed, "ai_profile"), "simulation emits per-tick AI profiling evidence")
@@ -235,7 +247,9 @@ func _test_simulation_commands(data: Dictionary) -> void:
 	mission.grid.move_unit(hero.id, current_hero_cell, Vector2i(8, 5))
 	hero.cell = Vector2i(8, 5)
 	sim.queue_command({"type": "interact", "unit_id": hero.id, "target_unit_id": npc.id})
-	sim.step()
+	var paused_dialogue_tick: int = sim.tick_count
+	_check(sim.resolve_paused_commands() == 1, "paused simulation resolves an adjacent NPC interaction immediately")
+	_check(sim.tick_count == paused_dialogue_tick, "paused dialogue does not advance the simulation clock")
 	_check(_events_contain(observed, "interaction"), "Interact command works when a hero is adjacent to an NPC")
 
 func _test_input_router_and_gestures() -> void:
@@ -409,6 +423,99 @@ func _test_enemy_ai_budget_and_cache(data: Dictionary) -> void:
 	mission.grid.set_blocked(Vector2i(22, 22), true)
 	ai.advance(sim)
 	_check(ai.last_path_queries == 1, "AI invalidates its cached route when GridState blocker revision changes")
+
+func _test_party_ai_attacks_nearby_hostiles(data: Dictionary) -> void:
+	var minimal_data: Dictionary = data.duplicate(true)
+	minimal_data.units = []
+	for unit_value in data.units:
+		if str(unit_value.id) == "hero_bram":
+			var hero_data: Dictionary = unit_value.duplicate(true)
+			hero_data.cell = [4, 5]
+			minimal_data.units.append(hero_data)
+		elif str(unit_value.id) == "enemy_ashfang":
+			var enemy_data: Dictionary = unit_value.duplicate(true)
+			enemy_data.cell = [7, 5]
+			minimal_data.units.append(enemy_data)
+	minimal_data.party = ["hero_bram"]
+	minimal_data.starting_inventory = []
+	var mission = MissionStateScript.new()
+	var setup_errors: Array[String] = mission.configure(minimal_data)
+	_check(setup_errors.is_empty(), "party-combat fixture configures with one melee hero and one hostile")
+	if not setup_errors.is_empty():
+		return
+	var simulation = TacticalSimulationScript.new(mission)
+	var observed: Array[Dictionary] = []
+	simulation.event_emitted.connect(func(event: Dictionary): observed.append(event))
+	var view = MissionViewScript.new()
+	root.add_child(view)
+	view.setup(mission, simulation)
+	var hero = mission.units_by_id["hero_bram"]
+	var enemy = mission.units_by_id["enemy_ashfang"]
+	var initial_hero_cell: Vector2i = hero.cell
+	var initial_enemy_hp: int = enemy.hp
+	for tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS):
+		simulation.step()
+	_check(hero.cell != initial_hero_cell and _event_has_action(observed, "hero_bram", "move"), "party hero autonomously moves into range of a nearby hostile")
+	for tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS):
+		simulation.step()
+	var party_attack := _event_for_actor_action(observed, "hero_bram", "attack")
+	_check(not party_attack.is_empty() and str(party_attack.get("target_id", "")) == "enemy_ashfang", "party AI emits a real attack event against the hostile")
+	_check(enemy.hp == initial_enemy_hp - hero.damage, "party attack changes the hostile's canonical HP")
+	_check(int(hero.cooldowns_by_ability.get("basic_attack", 0)) == 20 and int(enemy.cooldowns_by_ability.get("basic_attack", 0)) == 20, "both combatants enter attack cooldown after resolving attacks")
+	_check(hero.hp < hero.max_hp, "hostile attack also changes the party hero's canonical HP")
+	view.sync_view(0.0, true)
+	var hit_flash: Line2D = view.markers_by_id["enemy_ashfang"].get_node("AbilityHitFlash")
+	_check(hit_flash.visible and hit_flash.default_color == Color8(255, 100, 70, 245), "a real party basic attack displays a hit flash on its target")
+	var save_payload: Dictionary = mission.to_save_dictionary()
+	var restored = MissionStateScript.new()
+	var restore_setup_errors: Array[String] = restored.configure(minimal_data)
+	var restore_errors: Array[String] = restored.restore_save_dictionary(save_payload)
+	_check(restore_setup_errors.is_empty() and restore_errors.is_empty() and int(restored.units_by_id["hero_bram"].cooldowns_by_ability.get("basic_attack", 0)) == 20, "party basic-attack cooldown survives save/load")
+	for tick in range(100):
+		simulation.step()
+		if mission.terminal_state != "ongoing":
+			break
+	_check(enemy.hp == 0 and not mission.grid.occupied_cells.has(enemy.cell) and _event_count(observed, "enemy_defeated") == 1, "autonomous attacks defeat the enemy once and release its occupied grid cell")
+	_check(mission.terminal_state == "victory" and _events_contain(observed, "mission_victory"), "party AI kills use the existing mission victory flow")
+	view.queue_free()
+
+	var ordered_mission = MissionStateScript.new()
+	ordered_mission.configure(minimal_data)
+	var ordered_sim = TacticalSimulationScript.new(ordered_mission)
+	ordered_sim.enemy_ai.action_budget_per_tick = 0
+	var ordered_hero = ordered_mission.units_by_id["hero_bram"]
+	var order_events: Array[Dictionary] = []
+	ordered_sim.event_emitted.connect(func(event: Dictionary): order_events.append(event))
+	ordered_sim.queue_command({"type": "move", "unit_id": ordered_hero.id, "target": Vector2i(4, 8)})
+	for tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS):
+		ordered_sim.step()
+	_check(ordered_sim.pending_paths.has(ordered_hero.id) and not _event_has_action(order_events, ordered_hero.id, "move"), "manual movement takes priority over autonomous pursuit")
+	for tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS * 8):
+		ordered_sim.step()
+		if not ordered_sim.pending_paths.has(ordered_hero.id):
+			break
+	_check(ordered_hero.cell == Vector2i(4, 8), "the hero completes a manual move order even with a nearby hostile")
+
+	var ranged_data: Dictionary = minimal_data.duplicate(true)
+	for unit_value in ranged_data.units:
+		if str(unit_value.id) == "hero_bram":
+			unit_value.id = "hero_lyra"
+			unit_value.range = 4
+	ranged_data.party = ["hero_lyra"]
+	var ranged_mission = MissionStateScript.new()
+	var ranged_errors: Array[String] = ranged_mission.configure(ranged_data)
+	_check(ranged_errors.is_empty(), "blocked-line-of-sight combat fixture configures")
+	if ranged_errors.is_empty():
+		ranged_mission.grid.set_blocked(Vector2i(5, 5), true)
+		var ranged_sim = TacticalSimulationScript.new(ranged_mission)
+		ranged_sim.enemy_ai.action_budget_per_tick = 0
+		var ranged_events: Array[Dictionary] = []
+		ranged_sim.event_emitted.connect(func(event: Dictionary): ranged_events.append(event))
+		for tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS * 8):
+			ranged_sim.step()
+			if _event_has_action(ranged_events, "hero_lyra", "attack"):
+				break
+		_check(_event_has_action(ranged_events, "hero_lyra", "move") and _event_has_action(ranged_events, "hero_lyra", "attack") and ranged_mission.units_by_id["enemy_ashfang"].hp < initial_enemy_hp, "a ranged hero moves to clear line of sight before dealing damage")
 
 func _test_dialogue_quests_and_inventory(data: Dictionary) -> void:
 	var mission = MissionStateScript.new()
@@ -593,6 +700,15 @@ func _event_count(events: Array[Dictionary], event_type: String) -> int:
 
 func _events_contain(events: Array[Dictionary], event_type: String) -> bool:
 	return not _event_by_type(events, event_type).is_empty()
+
+func _event_for_actor_action(events: Array[Dictionary], actor_id: String, action: String) -> Dictionary:
+	for event in events:
+		if str(event.get("type", "")) == "ai_action" and str(event.get("actor_id", "")) == actor_id and str(event.get("action", "")) == action:
+			return event
+	return {}
+
+func _event_has_action(events: Array[Dictionary], actor_id: String, action: String) -> bool:
+	return not _event_for_actor_action(events, actor_id, action).is_empty()
 
 func _check(condition: bool, label: String) -> void:
 	checks += 1
