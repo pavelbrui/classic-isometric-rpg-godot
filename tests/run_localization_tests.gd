@@ -21,8 +21,8 @@ func _run() -> void:
 	if bool(catalog_result.get("ok", false)) and bool(loaded.get("ok", false)):
 		var required := CatalogScript.required_keys_from_mission(loaded.data)
 		_check(CatalogScript.validate_required_keys(catalog_result, required).is_empty(), "all fixture localization_keys exist in the catalog")
-		_check(required.size() >= 70 and required.has("event.ability_hit") and required.has("unit.hero_lyra.name"), "coverage includes player messages and stable unit-name keys")
-		_check(str(catalog_result.entries["ability.spark.name"].en) == "Spark" and str(catalog_result.entries["ability.spark.name"].ru) == "Искра", "both locale values are addressable by stable key")
+		_check(required.size() >= 70 and required.has("event.ability_hit") and required.has("unit.hero_lyra.name") and required.has("ability.fireball.name"), "coverage includes player messages, stable unit names, and the Fireball key")
+		_check(str(catalog_result.entries["ability.spark.name"].en) == "Spark" and str(catalog_result.entries["ability.spark.name"].ru) == "Искра" and str(catalog_result.entries["ability.fireball.name"].en) == "Fireball" and str(catalog_result.entries["ability.fireball.name"].ru) == "Огненный шар", "Fireball and Spark have both locale values under stable keys")
 		var missing := catalog_result.duplicate(true)
 		missing.entries.erase("dialogue.milo.greeting")
 		_check(not CatalogScript.validate_required_keys(missing, required).is_empty(), "missing-key checker fails when a required key is removed")
@@ -37,6 +37,7 @@ func _run() -> void:
 		TranslationServer.set_locale("ru")
 		_check(tr("ability.spark.name") == "Искра", "tr() resolves Russian translation")
 		_check(tr("ability.lightning.name") == "Молния", "Lightning spell name resolves in Russian")
+		_check(tr("ability.fireball.name") == "Огненный шар", "Fireball's spellbook name resolves in Russian")
 		_check(tr("ui.party") == "Отряд", "party roster heading resolves in Russian")
 		_check(tr("ui.party_health") == "Здоровье" and tr("ui.party_resource") == "Энергия", "party health and magic labels resolve in Russian")
 		_check(tr("unit.hero_lyra.name") == "Лира", "stable actor name keys resolve in Russian")
@@ -85,6 +86,7 @@ func _run() -> void:
 	TranslationServer.set_locale("en")
 	_check(tr("ability.spark.name") == "Spark", "tr() resolves English translation")
 	_check(tr("ability.lightning.name") == "Lightning", "Lightning spell name resolves in English")
+	_check(tr("ability.fireball.name") == "Fireball", "Fireball's spellbook name resolves in English")
 	_check(tr("ui.party") == "Party" and tr("ui.party_health") == "HP" and tr("ui.party_resource") == "MP", "party roster labels resolve in English")
 	if failures == 0:
 		print("LOCALIZATION_TESTS_OK: %d checks" % checks)

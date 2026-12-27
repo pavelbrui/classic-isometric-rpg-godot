@@ -1,6 +1,7 @@
 keys,en,ru
 ability.spark.name,Spark,Искра
 ability.frost_nova.name,Frost Nova,Ледяная волна
+ability.fireball.name,Fireball,Огненный шар
 ability.stone_curse.name,Stone Curse,Окаменение
 ability.lightning.name,Lightning,Молния
 ability.error.invalid_target,Invalid ability target.,Неверная цель способности.

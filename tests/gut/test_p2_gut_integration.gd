@@ -581,8 +581,9 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var tall_portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
 	var tall_portrait_map_top := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
 	var tall_portrait_map_bottom := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + tall_portrait_bounds.size.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	assert_gte(tall_portrait_map_top, tall_portrait_safe_top, "720×1280 portrait logical viewport keeps the top map edge below touch HUD")
-	assert_lte(tall_portrait_map_bottom, tall_portrait_safe_bottom, "720×1280 portrait logical viewport keeps the bottom map edge above action HUD")
+	# Camera/layout calculations can differ by a few millionths of a logical pixel.
+	assert_gte(tall_portrait_map_top, tall_portrait_safe_top - 0.01, "720×1280 portrait logical viewport keeps the top map edge below touch HUD")
+	assert_lte(tall_portrait_map_bottom, tall_portrait_safe_bottom + 0.01, "720×1280 portrait logical viewport keeps the bottom map edge above action HUD")
 	assert_true(is_equal_approx(portrait_camera.zoom.y, (tall_portrait_safe_bottom - tall_portrait_safe_top) / tall_portrait_bounds.size.y), "720×1280 portrait fits the rendered map to the available safe height")
 	main.call("_apply_responsive_layout", Vector2(1280, 720))
 	assert_eq(portrait_camera.zoom, Vector2(float(main.get("settings_camera_zoom")), float(main.get("settings_camera_zoom"))), "landscape layout restores the saved zoom without portrait composition changes")

@@ -334,6 +334,8 @@ func _spell_flash_color(ability_id: String) -> Color:
 			return Color8(255, 211, 91, 245)
 		"frost_nova":
 			return Color8(122, 224, 255, 245)
+		"fireball":
+			return Color8(255, 128, 48, 245)
 		"stone_curse":
 			return Color8(188, 202, 207, 245)
 		"lightning":
@@ -487,6 +489,17 @@ func _spawn_spell_hit_visual(event: Dictionary) -> void:
 			var source_marker: Node2D = markers_by_id.get(source_id) as Node2D
 			if source_marker != null:
 				_spawn_lightning_arc_visual(source_marker.position, target_marker.position, source_id != actor_id)
+		"fireball":
+			var actor_marker: Node2D = markers_by_id.get(actor_id) as Node2D
+			if actor_marker != null:
+				var cast_cell_value: Variant = event.get("cast_target_cell", Vector2i(-1, -1))
+				var cast_position: Vector2 = target_marker.position
+				if typeof(cast_cell_value) == TYPE_VECTOR2I and mission_state.grid.is_in_bounds(cast_cell_value):
+					cast_position = GridMathScript.cell_to_local(cast_cell_value)
+				var cast_id := str(event.get("cast_id", ""))
+				if cast_id.is_empty():
+					cast_id = "%s:%s:%s:%s" % [actor_id, ability_id, str(event.get("tick", -1)), str(cast_cell_value)]
+				_spawn_fireball_visual(actor_marker.position, cast_position, cast_id)
 
 func _spawn_spark_visual(start_position: Vector2, target_position: Vector2) -> void:
 	spell_effect_sequence += 1
@@ -573,8 +586,77 @@ func _spawn_frost_hit_visual(target_position: Vector2) -> void:
 	active_spell_effects.append({
 		"kind": "frost_nova",
 		"root": root,
-		"duration": 0.48,
-		"elapsed": 0.0
+			"duration": 0.48,
+			"elapsed": 0.0
+		})
+
+func _spawn_fireball_visual(start_position: Vector2, target_position: Vector2, cast_id: String) -> void:
+	if not cast_id.is_empty():
+		for active_effect in active_spell_effects:
+			if str(active_effect.get("kind", "")) == "fireball" and str(active_effect.get("cast_id", "")) == cast_id:
+				return
+	spell_effect_sequence += 1
+	var root := Node2D.new()
+	root.name = "SpellEffectFireball_%d" % spell_effect_sequence
+	spell_effects_root.add_child(root)
+	var trail := Line2D.new()
+	trail.name = "FireballTrail"
+	trail.points = PackedVector2Array([start_position, target_position])
+	trail.width = 8.0
+	trail.default_color = Color8(255, 91, 26, 150)
+	trail.antialiased = false
+	root.add_child(trail)
+	var projectile := Polygon2D.new()
+	projectile.name = "FireballProjectile"
+	projectile.polygon = _diamond_points(8.0)
+	projectile.color = Color8(255, 222, 119, 255)
+	projectile.position = start_position
+	root.add_child(projectile)
+	var core := Polygon2D.new()
+	core.name = "FireballCore"
+	core.polygon = _diamond_points(4.0)
+	core.color = Color8(255, 112, 37, 250)
+	core.position = start_position
+	root.add_child(core)
+	var impact := Node2D.new()
+	impact.name = "FireballImpact"
+	impact.position = target_position
+	impact.scale = Vector2.ONE * 0.24
+	root.add_child(impact)
+	var burst := Polygon2D.new()
+	burst.name = "FireBurst"
+	var burst_points := PackedVector2Array()
+	for point_index in range(16):
+		var angle := -PI * 0.5 + TAU * float(point_index) / 16.0
+		var radius := 32.0 if point_index % 2 == 0 else 20.0
+		burst_points.append(Vector2(cos(angle), sin(angle)) * radius)
+	burst.polygon = burst_points
+	burst.color = Color8(239, 76, 23, 225)
+	impact.add_child(burst)
+	var outer_ring := Line2D.new()
+	outer_ring.name = "FireRing"
+	outer_ring.points = _circle_points(42.0, 24)
+	outer_ring.closed = true
+	outer_ring.width = 3.0
+	outer_ring.default_color = Color8(255, 150, 48, 245)
+	impact.add_child(outer_ring)
+	var inner_flash := Polygon2D.new()
+	inner_flash.name = "FireCoreFlash"
+	inner_flash.polygon = _circle_points(12.0, 18)
+	inner_flash.color = Color8(255, 220, 122, 245)
+	impact.add_child(inner_flash)
+	active_spell_effects.append({
+		"kind": "fireball",
+		"cast_id": cast_id,
+		"root": root,
+		"duration": 0.72,
+		"elapsed": 0.0,
+		"start": start_position,
+		"target": target_position,
+		"projectile": projectile,
+		"core": core,
+		"trail": trail,
+		"impact": impact
 	})
 
 func _spawn_stone_curse_visual(target_position: Vector2) -> void:
@@ -698,17 +780,39 @@ func _update_spell_effects(delta: float) -> void:
 					var impact_progress := clampf((progress - 0.45) / 0.55, 0.0, 1.0)
 					impact.scale = Vector2.ONE * (0.2 + impact_progress)
 					impact.modulate = Color(1.0, 1.0, 1.0, impact_progress * (1.0 - progress))
+			"fireball":
+				var start_position: Vector2 = effect.get("start", Vector2.ZERO)
+				var target_position: Vector2 = effect.get("target", Vector2.ZERO)
+				var flight_progress := clampf(progress / 0.52, 0.0, 1.0)
+				var projectile: Polygon2D = effect.get("projectile") as Polygon2D
+				if projectile != null:
+					projectile.position = start_position.lerp(target_position, _ease_movement_progress(flight_progress))
+					projectile.rotation = progress * TAU * 1.35
+					projectile.scale = Vector2.ONE * (0.9 + 0.24 * sin(flight_progress * PI))
+					projectile.visible = progress < 0.58
+				var core: Polygon2D = effect.get("core") as Polygon2D
+				if core != null:
+					core.position = projectile.position if projectile != null else start_position
+					core.rotation = -progress * TAU
+					core.visible = projectile.visible if projectile != null else progress < 0.58
+				var trail: Line2D = effect.get("trail") as Line2D
+				if trail != null:
+					trail.modulate = Color(1.0, 1.0, 1.0, 0.82 * (1.0 - flight_progress * 0.55))
+				var impact: Node2D = effect.get("impact") as Node2D
+				if impact != null:
+					var impact_progress := clampf((progress - 0.24) / 0.76, 0.0, 1.0)
+					var impact_eased := _ease_movement_progress(impact_progress)
+					impact.scale = Vector2.ONE * (0.24 + impact_eased * 1.3)
+					impact.modulate = Color(1.0, 1.0, 1.0, impact_progress * (1.0 - progress) * 1.7)
 			"frost_nova":
 				root.scale = Vector2.ONE * (0.22 + eased_progress * 1.15)
 				root.rotation = progress * 0.35
-				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
 			"stone_curse":
 				root.scale = Vector2.ONE * (0.32 + eased_progress * 0.48)
 				root.rotation = -0.18 + progress * 0.24
-				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
 			"lightning_primary", "lightning_chain":
 				root.scale = Vector2.ONE * (0.92 + 0.14 * sin(progress * PI))
-				root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
+		root.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
 		effect["elapsed"] = elapsed
 		if progress >= 1.0:
 			root.queue_free()
@@ -1001,13 +1105,16 @@ func _draw() -> void:
 			draw_circle(to_position, 3.5, Color8(221, 255, 239, 240))
 	if not ability_preview.is_empty():
 		var is_valid_spell_target := bool(ability_preview.get("ok", false))
+		var is_fireball_targeting := selected_ability_id == "fireball"
+		var affected_tint := Color(1.0, 0.36, 0.08, 0.22) if is_fireball_targeting else Color(0.28, 0.78, 0.96, 0.20)
 		for affected_cell in ability_preview.get("affected_cells", []):
 			var affected_center := GridMathScript.cell_to_local(affected_cell)
-			draw_rect(Rect2(affected_center - Vector2(21, 21), Vector2(42, 42)), Color(0.28, 0.78, 0.96, 0.20), true)
+			draw_rect(Rect2(affected_center - Vector2(21, 21), Vector2(42, 42)), affected_tint, true)
 		var spell_target_cell: Vector2i = ability_preview.get("target_cell", Vector2i(-1, -1))
 		if mission_state.grid.is_in_bounds(spell_target_cell):
 			var spell_target_center := GridMathScript.cell_to_local(spell_target_cell)
-			var spell_tint := Color(0.26, 0.88, 0.98, 0.34) if is_valid_spell_target else Color(0.90, 0.24, 0.22, 0.30)
+			var valid_tint := Color(1.0, 0.46, 0.10, 0.38) if is_fireball_targeting else Color(0.26, 0.88, 0.98, 0.34)
+			var spell_tint := valid_tint if is_valid_spell_target else Color(0.90, 0.24, 0.22, 0.30)
 			draw_rect(Rect2(spell_target_center - Vector2(22, 22), Vector2(44, 44)), spell_tint, true)
 			draw_rect(Rect2(spell_target_center - Vector2(22, 22), Vector2(44, 44)), spell_tint.lightened(0.38), false, 3.0)
 			var caster = _caster_for_ability(selected_ability_id)
