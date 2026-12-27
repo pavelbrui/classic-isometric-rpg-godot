@@ -9,6 +9,8 @@ const InputRouterScript = preload("res://input/input_router.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 const TradeSystemScript = preload("res://simulation/trade_system.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
+const ForgeSystemScript = preload("res://simulation/forge_system.gd")
+const CampaignTransitionScript = preload("res://simulation/campaign_transition.gd")
 const PrivateLocalOriginalUIScript = preload("res://presentation/private_local_original_ui.gd")
 const PrivateLocalOriginalWorldScript = preload("res://presentation/private_local_original_world.gd")
 const MissionBriefingScreenScript = preload("res://presentation/mission_briefing_screen.gd")
@@ -55,6 +57,7 @@ var input_router: Node
 var save_service: RefCounted
 var trade_system: Variant
 var mission_fixture_data: Dictionary = {}
+var forge_system: Variant
 var known_item_def_ids: Array[String] = []
 var startup_message: String = ""
 var is_simulation_running: bool = false
@@ -96,6 +99,7 @@ var load_button: Button
 var has_started: bool = false
 var settings_camera_zoom: float = BASE_CAMERA_ZOOM.x
 const USER_SETTINGS_PATH := "user://classic_isometric_rpg_settings.cfg"
+const ACTIVE_MISSION_PATH := "user://classic_isometric_rpg_active_mission.cfg"
 
 func _ready() -> void:
 	_load_user_settings()
@@ -107,6 +111,7 @@ func _ready() -> void:
 	var mission_switch_reset := bool(root_window.get_meta("mission_switch_reset", false))
 	var mission_switch_label := str(root_window.get_meta("mission_switch_label", ""))
 	var summary_start_fresh := bool(root_window.get_meta("summary_start_fresh", false))
+	var campaign_transition: Variant = root_window.get_meta("campaign_transition") if root_window.has_meta("campaign_transition") else null
 	if root_window.has_meta("summary_start_fresh"):
 		root_window.remove_meta("summary_start_fresh")
 	if root_window.has_meta("private_local_map_switch_reset"):
@@ -117,7 +122,12 @@ func _ready() -> void:
 		root_window.remove_meta("mission_switch_reset")
 	if root_window.has_meta("mission_switch_label"):
 		root_window.remove_meta("mission_switch_label")
-	selected_mission_id = str(root_window.get_meta("selected_mission_id", "green_march_01"))
+	if root_window.has_meta("campaign_transition"):
+		root_window.remove_meta("campaign_transition")
+	var has_explicit_mission_selection := root_window.has_meta("selected_mission_id")
+	selected_mission_id = str(root_window.get_meta("selected_mission_id", "")) if has_explicit_mission_selection else _load_last_active_mission_id()
+	if selected_mission_id.is_empty():
+		selected_mission_id = "green_march_01"
 	if _mission_catalog_entry(selected_mission_id).is_empty():
 		selected_mission_id = "green_march_01"
 	root_window.set_meta("selected_mission_id", selected_mission_id)
@@ -144,6 +154,10 @@ func _ready() -> void:
 	if not state_errors.is_empty():
 		push_error("Mission state failed validation: %s" % str(state_errors))
 		return
+	if typeof(campaign_transition) == TYPE_DICTIONARY:
+		var transition_errors: Array[String] = CampaignTransitionScript.apply_payload(mission_state, campaign_transition)
+		if not transition_errors.is_empty():
+			push_warning("Some unsupported transition inventory was skipped: %s" % str(transition_errors))
 	save_service = SaveServiceScript.new()
 	for item_id in mission_state.item_defs_by_id.keys():
 		known_item_def_ids.append(str(item_id))
@@ -161,6 +175,8 @@ func _ready() -> void:
 			push_warning("Saved game could not be loaded: %s" % str(saved.get("errors", [])))
 	trade_system = TradeSystemScript.new()
 	trade_system.configure(mission_state.inventory, mission_state.campaign, mission_state.shop_stock)
+	forge_system = ForgeSystemScript.new()
+	forge_system.configure(mission_state.inventory, mission_state.campaign)
 
 	simulation = TacticalSimulationScript.new(mission_state)
 	mission_view = MissionViewScript.new()
@@ -466,6 +482,7 @@ func _build_mission_ui() -> void:
 	private_classic_ui.sell_requested.connect(_sell_inventory_item)
 	private_classic_ui.equip_requested.connect(_equip_inventory_item)
 	private_classic_ui.unequip_requested.connect(_unequip_inventory_item)
+	private_classic_ui.armor_upgrade_requested.connect(_upgrade_armor)
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
 	canvas.add_child(private_classic_ui)
@@ -839,7 +856,7 @@ func _save_user_settings() -> void:
 		push_warning("Local display settings could not be saved: %s" % error_string(error))
 
 func _open_gameplay_page(page_name: String) -> void:
-	if private_classic_ui == null or page_name not in ["trade", "equipment", "settings"]:
+	if private_classic_ui == null or page_name not in ["trade", "equipment", "settings", "town"]:
 		return
 	if not private_classic_ui.is_menu_open():
 		_toggle_menu()
@@ -894,6 +911,18 @@ func _unequip_inventory_item(owner_id: String, slot: String) -> void:
 	var definition = mission_state.item_defs_by_id.get(str(instance_record.get("item_def_id", "")))
 	var item_name := tr(str(definition.name_key)) if definition != null else str(instance_record.get("item_def_id", ""))
 	_on_feedback_changed("ui.unequip_complete", [item_name])
+	_on_selection_changed(owner_id)
+
+func _upgrade_armor(owner_id: String, instance_id: String) -> void:
+	var result: Dictionary = forge_system.upgrade_armor(owner_id, instance_id)
+	if not bool(result.get("ok", false)):
+		var failure_key := "ui.not_enough_gold" if str(result.get("reason", "")) == "not_enough_gold" else "ui.forge_maxed" if str(result.get("reason", "")) == "max_level" else "ui.forge_unavailable"
+		_on_feedback_changed(failure_key, [])
+		return
+	_refresh_gameplay_windows()
+	var definition = mission_state.item_defs_by_id.get(str(result.get("item_def_id", "")))
+	var item_name := tr(str(definition.name_key)) if definition != null else str(result.get("item_def_id", ""))
+	_on_feedback_changed("ui.forge_success", [item_name, int(result.get("upgrade_level", 0)), int(result.get("cost", 0))])
 	_on_selection_changed(owner_id)
 
 func _inventory_item_record(owner_id: String, instance_id: String) -> Dictionary:
@@ -982,15 +1011,63 @@ func _on_mission_summary_action(action: String) -> void:
 		target_mission_id = str(upcoming.get("id", ""))
 	elif action != "retry":
 		return
+	var transition_payload := CampaignTransitionScript.build_payload(mission_state)
+	if not _save_transition_state(target_mission_id, transition_payload):
+		return
 	if not _prepare_mission_transition(target_mission_id):
 		return
+	get_tree().root.set_meta("campaign_transition", transition_payload)
 	get_tree().reload_current_scene()
+
+func _load_last_active_mission_id() -> String:
+	var config := ConfigFile.new()
+	if config.load(_active_mission_path()) != OK:
+		return ""
+	var mission_id := str(config.get_value("campaign", "active_mission_id", ""))
+	return mission_id if not _mission_catalog_entry(mission_id).is_empty() else ""
+
+func _persist_last_active_mission_id(mission_id: String) -> bool:
+	if _mission_catalog_entry(mission_id).is_empty():
+		return false
+	var config := ConfigFile.new()
+	config.set_value("campaign", "active_mission_id", mission_id)
+	return config.save(_active_mission_path()) == OK
+
+func _active_mission_path() -> String:
+	var override_path := str(get_tree().root.get_meta("active_mission_path_override", ""))
+	return override_path if not override_path.is_empty() else ACTIVE_MISSION_PATH
+
+func _save_transition_state(target_mission_id: String, transition_payload: Dictionary) -> bool:
+	var entry := _mission_catalog_entry(target_mission_id)
+	var loaded := MissionLoaderScript.load_fixture(str(entry.get("path", "")))
+	if not bool(loaded.get("ok", false)):
+		_on_feedback_changed("ui.save_failed", ["; ".join(loaded.get("errors", []))])
+		return false
+	var target_state = MissionStateScript.new()
+	var configure_errors: Array[String] = target_state.configure(loaded.data)
+	if not configure_errors.is_empty():
+		_on_feedback_changed("ui.save_failed", ["; ".join(configure_errors)])
+		return false
+	var transition_errors: Array[String] = CampaignTransitionScript.apply_payload(target_state, transition_payload)
+	if not transition_errors.is_empty():
+		push_warning("Some unsupported transition inventory was skipped before durable save: %s" % str(transition_errors))
+	var result: Dictionary = save_service.save_state(target_state.to_save_dictionary(), _mission_save_path(target_mission_id))
+	if not bool(result.get("ok", false)):
+		_on_feedback_changed("ui.save_failed", ["; ".join(result.get("errors", []))])
+		return false
+	if not _persist_last_active_mission_id(target_mission_id):
+		_on_feedback_changed("ui.save_failed", ["Could not save the active mission selection."])
+		return false
+	return true
 
 func _close_mission_summary() -> void:
 	if mission_summary_screen != null:
 		mission_summary_screen.hide_summary()
 
 func _mission_save_path(mission_id: String) -> String:
+	var prefix := str(get_tree().root.get_meta("mission_save_path_prefix_override", ""))
+	if not prefix.is_empty():
+		return prefix + mission_id + ".json"
 	if mission_id == "green_march_01":
 		return SaveServiceScript.DEFAULT_SAVE_PATH
 	return "user://classic_isometric_rpg_save_%s.json" % mission_id

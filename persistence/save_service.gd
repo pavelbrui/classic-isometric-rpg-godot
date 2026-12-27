@@ -92,6 +92,18 @@ func _migrate_payload(from_version: int, payload: Dictionary) -> Dictionary:
 
 func _validate_payload(payload: Dictionary, known_item_def_ids: Array[String] = []) -> Array[String]:
 	var errors: Array[String] = []
+	var recognized_item_def_ids: Dictionary = {}
+	for known_item_def_id in known_item_def_ids:
+		recognized_item_def_ids[str(known_item_def_id)] = true
+	var embedded_definitions: Variant = payload.get("item_definitions", {})
+	if typeof(embedded_definitions) == TYPE_DICTIONARY:
+		for item_id_value in embedded_definitions.keys():
+			var item_id := str(item_id_value)
+			if item_id.is_empty() or typeof(embedded_definitions[item_id_value]) != TYPE_DICTIONARY:
+				continue
+			var definition_data: Dictionary = embedded_definitions[item_id_value]
+			if str(definition_data.get("id", item_id)) == item_id:
+				recognized_item_def_ids[item_id] = true
 	for field in ["campaign_id", "party_member_ids", "completed_mission_ids"]:
 		if not payload.has(field):
 			errors.append("Save payload is missing '%s'." % field)
@@ -120,7 +132,7 @@ func _validate_payload(payload: Dictionary, known_item_def_ids: Array[String] = 
 						errors.append("Inventory item snapshot must be an object.")
 						continue
 					var item_def_id := str(item_value.get("item_def_id", ""))
-					if item_def_id.is_empty() or (not known_item_def_ids.is_empty() and not known_item_def_ids.has(item_def_id)):
+					if item_def_id.is_empty() or (not known_item_def_ids.is_empty() and not recognized_item_def_ids.has(item_def_id)):
 						errors.append("Inventory references missing item definition '%s'." % item_def_id)
 	return errors
 

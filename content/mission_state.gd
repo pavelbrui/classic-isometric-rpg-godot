@@ -169,7 +169,7 @@ func armor_bonus_for(owner_id: String) -> int:
 		var item_record: Dictionary = items_by_id.get(str(instance_id_value), {})
 		var definition = item_defs_by_id.get(str(item_record.get("item_def_id", "")))
 		if definition != null:
-			total += int(definition.armor_bonus)
+			total += int(definition.armor_bonus) + int(item_record.get("upgrade_level", 0))
 	return total
 
 func apply_triggers(event: Dictionary) -> Array[Dictionary]:
@@ -205,7 +205,9 @@ func campaign_snapshot() -> Dictionary:
 		if party_unit != null:
 			campaign.party_state[party_id] = party_unit.to_save_dictionary()
 	campaign.inventory_snapshot = inventory.to_dictionary()
-	return campaign.to_dictionary()
+	var result: Dictionary = campaign.to_dictionary()
+	result["item_definitions"] = _item_definitions_to_dictionary()
+	return result
 
 func to_save_dictionary() -> Dictionary:
 	var result := campaign_snapshot()
@@ -317,8 +319,19 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 	var saved_inventory: Variant = data.get("inventory", {"owners": {}})
 	if typeof(saved_inventory) != TYPE_DICTIONARY:
 		errors.append("Saved inventory must be an object.")
+	var candidate_item_defs: Dictionary = item_defs_by_id.duplicate()
+	var saved_definitions: Variant = data.get("item_definitions", {})
+	if typeof(saved_definitions) == TYPE_DICTIONARY:
+		for item_id_value in saved_definitions.keys():
+			var item_id := str(item_id_value)
+			if candidate_item_defs.has(item_id) or typeof(saved_definitions[item_id_value]) != TYPE_DICTIONARY:
+				continue
+			var definition_data: Dictionary = saved_definitions[item_id_value]
+			if str(definition_data.get("id", item_id)) != item_id or item_id.is_empty():
+				continue
+			candidate_item_defs[item_id] = ItemDefScript.from_dictionary(definition_data)
 	var candidate_inventory = InventorySystemScript.new()
-	candidate_inventory.configure(item_defs_by_id)
+	candidate_inventory.configure(candidate_item_defs)
 	if typeof(saved_inventory) == TYPE_DICTIONARY:
 		var inventory_errors: Array[String] = candidate_inventory.restore(saved_inventory)
 		errors.append_array(inventory_errors)
@@ -331,6 +344,7 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 		party_ids.append(str(party_value))
 	candidate_campaign.party_member_ids = party_ids.duplicate()
 	campaign = candidate_campaign
+	item_defs_by_id = candidate_item_defs
 	inventory = candidate_inventory
 	campaign.inventory_snapshot = inventory.to_dictionary()
 	grid.occupied_cells.clear()
@@ -354,6 +368,21 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 		quest_states_by_id[quest_id] = QuestStateScript.from_definition(quest_definition, quest_saved)
 	terminal_state = requested_terminal_state
 	return []
+
+func _item_definitions_to_dictionary() -> Dictionary:
+	var result: Dictionary = {}
+	for item_id_value in item_defs_by_id.keys():
+		var item_id := str(item_id_value)
+		var definition = item_defs_by_id[item_id_value]
+		result[item_id] = {
+			"id": item_id,
+			"name_key": str(definition.name_key),
+			"stackable": bool(definition.stackable),
+			"max_stack": int(definition.max_stack),
+			"equip_slot": str(definition.equip_slot),
+			"armor_bonus": int(definition.armor_bonus)
+		}
+	return result
 
 static func _weight_for_terrain(kind: String) -> float:
 	match kind:

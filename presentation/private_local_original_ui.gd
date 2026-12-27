@@ -9,6 +9,7 @@ signal buy_requested(owner_id: String, item_def_id: String)
 signal sell_requested(owner_id: String, instance_id: String)
 signal equip_requested(owner_id: String, instance_id: String)
 signal unequip_requested(owner_id: String, slot: String)
+signal armor_upgrade_requested(owner_id: String, instance_id: String)
 signal camera_zoom_changed(value: float)
 signal camera_zoom_reset_requested
 
@@ -19,6 +20,7 @@ const ORIGINAL_INTERFACE_DIR := "/workspace/private-allods2-reference/extracted/
 const ORIGINAL_ARMOR_PATH := "/workspace/private-allods2-reference/decoded-tools/reference-ui/hili_armor_private.png"
 const ORIGINAL_DOCK_MIN_SIZE := Vector2(1280.0, 650.0)
 const CAMERA_ZOOM_DEFAULT := 0.82
+const ForgeSystemScript = preload("res://simulation/forge_system.gd")
 
 var ui_theme: Theme
 var original_ui_dock: Control
@@ -39,6 +41,11 @@ var language_button: Button
 var shop_button: Button
 var equipment_button: Button
 var settings_button: Button
+var town_button: Button
+var town_intro_label: Label
+var town_market_button: Button
+var town_forge_button: Button
+var town_return_button: Button
 var original_menu_texture: Texture2D
 var original_inventory_texture: Texture2D
 var original_spellbook_texture: Texture2D
@@ -173,6 +180,9 @@ func _build_pause_menu() -> void:
 	continue_button = _make_menu_button("MenuContinue")
 	continue_button.pressed.connect(func(): close_requested.emit())
 	column.add_child(continue_button)
+	town_button = _make_menu_button("MenuTown")
+	town_button.pressed.connect(func(): open_page_requested.emit("town"))
+	column.add_child(town_button)
 	shop_button = _make_menu_button("MenuShop")
 	shop_button.pressed.connect(func(): open_page_requested.emit("trade"))
 	column.add_child(shop_button)
@@ -194,7 +204,31 @@ func _build_pause_menu() -> void:
 
 	_build_trade_page()
 	_build_equipment_page()
+	_build_town_page()
 	_build_settings_page()
+
+func _build_town_page() -> void:
+	var page_column := _make_page("town", "ui.town.title", Vector2(960, 690))
+	var panorama := _make_texture_rect(load("res://assets/town/plagat_town_panorama.jpg") as Texture2D, "PlagatTownPanorama")
+	panorama.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	panorama.custom_minimum_size = Vector2(0, 280)
+	panorama.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_column.add_child(panorama)
+	town_intro_label = _make_body_label("TownIntro")
+	town_intro_label.custom_minimum_size.y = 54
+	page_column.add_child(town_intro_label)
+	town_market_button = _make_menu_button("TownMarket")
+	town_market_button.custom_minimum_size.y = 54
+	town_market_button.pressed.connect(func(): open_page_requested.emit("trade"))
+	page_column.add_child(town_market_button)
+	town_forge_button = _make_menu_button("TownForge")
+	town_forge_button.custom_minimum_size.y = 54
+	town_forge_button.pressed.connect(func(): open_page_requested.emit("equipment"))
+	page_column.add_child(town_forge_button)
+	town_return_button = _make_menu_button("TownReturn")
+	town_return_button.custom_minimum_size.y = 54
+	town_return_button.pressed.connect(func(): close_requested.emit())
+	page_column.add_child(town_return_button)
 
 func _build_trade_page() -> void:
 	var page_column := _make_page("trade", "ui.shop", Vector2(800, 570))
@@ -459,14 +493,14 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		spellbook_strip.size = Vector2(480.0, 85.0)
 		spellbook_summary_label.position = Vector2(spellbook_position.x, spellbook_position.y - 23.0)
 		spellbook_summary_label.size = Vector2(480.0, 20.0)
-	if pause_menu_column != null:
-		pause_menu_column.add_theme_constant_override("separation", 2 if compact_phone_landscape else 4 if is_phone else 5)
-		menu_title_label.add_theme_font_size_override("font_size", 18 if compact_phone_landscape else 20 if is_phone else 24)
-		var menu_button_height := 32.0 if compact_phone_landscape else 38.0 if is_phone else 44.0
-		var menu_button_font := 16 if compact_phone_landscape else 17 if is_phone else 18
-		for button in [continue_button, shop_button, equipment_button, settings_button, save_button, load_button, language_button]:
-			button.custom_minimum_size.y = menu_button_height
-			button.add_theme_font_size_override("font_size", menu_button_font)
+		if pause_menu_column != null:
+			pause_menu_column.add_theme_constant_override("separation", 2 if compact_phone_landscape else 4 if is_phone else 5)
+			menu_title_label.add_theme_font_size_override("font_size", 18 if compact_phone_landscape else 20 if is_phone else 24)
+			var menu_button_height := 32.0 if compact_phone_landscape else 38.0 if is_phone else 44.0
+			var menu_button_font := 16 if compact_phone_landscape else 17 if is_phone else 18
+			for button in [continue_button, town_button, shop_button, equipment_button, settings_button, save_button, load_button, language_button]:
+				button.custom_minimum_size.y = menu_button_height
+				button.add_theme_font_size_override("font_size", menu_button_font)
 	if menu_overlay == null:
 		return
 	var fit_scale := minf((viewport_size.x - 32.0) / 640.0, (viewport_size.y - 32.0) / 480.0)
@@ -528,6 +562,7 @@ func _desired_page_size(page_name: String) -> Vector2:
 	match page_name:
 		"trade": base_size = Vector2(800, 570)
 		"equipment": base_size = Vector2(700, 560)
+		"town": base_size = Vector2(960, 690)
 		"settings": base_size = Vector2(520, 390)
 	if is_phone_layout:
 		base_size.x = minf(maxf(280.0, current_viewport_size.x - 24.0), base_size.x)
@@ -718,7 +753,7 @@ func _refresh_equipment_lists() -> void:
 		else:
 			var item_record: Dictionary = items_by_id[instance_id]
 			var definition = current_state.item_defs_by_id.get(str(item_record.get("item_def_id", "")))
-			var bonus := int(definition.armor_bonus) if definition != null else 0
+			var bonus := int(definition.armor_bonus) + int(item_record.get("upgrade_level", 0)) if definition != null else 0
 			var item_name := tr(str(definition.name_key)) if definition != null else instance_id
 			line_label.text = "%s: %s%s" % [_slot_label(slot), item_name, " (+%d)" % bonus if bonus > 0 else ""]
 		line.add_child(line_label)
@@ -729,6 +764,22 @@ func _refresh_equipment_lists() -> void:
 			remove_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
 			remove_button.pressed.connect(func(): unequip_requested.emit(selected_owner_id, slot))
 			line.add_child(remove_button)
+			var slot_item_record: Dictionary = items_by_id.get(instance_id, {})
+			var slot_definition = current_state.item_defs_by_id.get(str(slot_item_record.get("item_def_id", "")))
+			if slot_definition != null and str(slot_definition.equip_slot) == "armor":
+				var upgrade_level := int(slot_item_record.get("upgrade_level", 0))
+				var upgrade_button := _make_menu_button("UpgradeArmor_" + instance_id)
+				if upgrade_level >= ForgeSystemScript.MAX_UPGRADE_LEVEL:
+					upgrade_button.text = tr("ui.forge_maxed")
+					upgrade_button.disabled = true
+				else:
+					var upgrade_cost: int = ForgeSystemScript.upgrade_cost(upgrade_level)
+					upgrade_button.text = tr("ui.forge_upgrade") % [upgrade_level + 1, upgrade_cost]
+					upgrade_button.disabled = current_gold < upgrade_cost
+				upgrade_button.pressed.connect(func(): armor_upgrade_requested.emit(selected_owner_id, instance_id))
+				upgrade_button.custom_minimum_size = Vector2(112, 40) if is_phone_layout else Vector2(152, 42)
+				upgrade_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+				line.add_child(upgrade_button)
 		equipment_slot_list.add_child(line)
 	armor_value_label.text = tr("ui.armor") % current_state.armor_bonus_for(selected_owner_id)
 
@@ -808,6 +859,7 @@ func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
 	if menu_title_label != null:
 		menu_title_label.text = tr("ui.menu")
 		continue_button.text = tr("ui.menu_continue")
+		town_button.text = tr("ui.town.title")
 		shop_button.text = tr("ui.shop")
 		equipment_button.text = tr("ui.equipment")
 		settings_button.text = tr("ui.settings")
@@ -815,8 +867,13 @@ func refresh_localized_ui(state: Variant, mission_view: Variant) -> void:
 		load_button.text = tr("ui.load")
 		var locale := TranslationServer.get_locale().substr(0, 2)
 		language_button.text = tr("ui.language") + ": " + ("EN/RU" if locale == "en" else "RU/EN")
-	for page_name in page_titles.keys():
-		page_titles[page_name].text = tr(str({"trade": "ui.shop", "equipment": "ui.equipment", "settings": "ui.settings"}[page_name]))
+		for page_name in page_titles.keys():
+			page_titles[page_name].text = tr(str({"trade": "ui.shop", "equipment": "ui.equipment", "town": "ui.town.title", "settings": "ui.settings"}[page_name]))
+		if town_intro_label != null:
+			town_intro_label.text = tr("ui.town.intro")
+			town_market_button.text = tr("ui.town.market")
+			town_forge_button.text = tr("ui.town.blacksmith")
+			town_return_button.text = tr("ui.town.return")
 	for back in page_back_buttons.values():
 		back.text = tr("ui.back")
 	_update_settings_labels()
