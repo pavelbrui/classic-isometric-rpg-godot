@@ -3,6 +3,7 @@ extends Control
 const MissionBriefingMapScript = preload("res://presentation/mission_briefing_map.gd")
 const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const UiThemeScript = preload("res://presentation/ui_theme.gd")
+const UiMotionScript = preload("res://presentation/ui_motion.gd")
 
 ## Legend glyph drawn with the exact same marker art as the map.
 class LegendIcon:
@@ -261,6 +262,7 @@ func _build_interface() -> void:
 	back_button.size_flags_stretch_ratio = 1.0
 	back_button.theme_type_variation = &"SecondaryButton"
 	back_button.add_theme_font_size_override("font_size", 17)
+	UiMotionScript.add_press_feedback(back_button)
 	back_button.pressed.connect(func(): back_requested.emit())
 	action_row.add_child(back_button)
 	start_button = Button.new()
@@ -270,6 +272,7 @@ func _build_interface() -> void:
 	start_button.size_flags_stretch_ratio = 1.7
 	start_button.theme_type_variation = &"PrimaryButton"
 	start_button.add_theme_font_size_override("font_size", 20)
+	UiMotionScript.add_press_feedback(start_button)
 	start_button.pressed.connect(func(): start_requested.emit())
 	action_row.add_child(start_button)
 
@@ -443,6 +446,11 @@ func show_briefing() -> void:
 	visible = true
 	if scroll_container != null:
 		scroll_container.scroll_vertical = 0
+	play_entrance()
+
+func play_entrance() -> void:
+	if briefing_panel != null:
+		UiMotionScript.animate_in(briefing_panel)
 
 func hide_briefing() -> void:
 	visible = false

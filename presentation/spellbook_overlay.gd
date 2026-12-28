@@ -8,6 +8,8 @@ extends Control
 ## Pure gating/filter helpers are static so GUT can test them
 ## without a scene.
 
+const UiMotionScript = preload("res://presentation/ui_motion.gd")
+
 signal cast_requested(hero_id: String, spell_id: String)
 signal autocast_mode_requested
 signal offensive_autocast_requested
@@ -380,6 +382,7 @@ func open_book(selected_id: String = "") -> bool:
 	var known := known_spell_ids(hero)
 	selected_spell_id = known[0] if not known.is_empty() else filter_spell_ids("all")[0]
 	visible = true
+	UiMotionScript.animate_fade(self)
 	_grid_signature = ""
 	layout_book(size if size.x > 0.0 else Vector2(1280, 720))
 	refresh()

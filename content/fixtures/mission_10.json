@@ -4321,6 +4321,7 @@
   "shop_stock": [],
   "starting_inventory": [],
   "localization_keys": [
+    "ui.settings.reduce_motion",
     "ui.order.attack_move_short",
     "ui.order.stop_short",
     "ui.order.hold_short",

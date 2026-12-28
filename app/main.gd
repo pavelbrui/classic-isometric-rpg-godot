@@ -30,6 +30,7 @@ const SpellIconScript = preload("res://presentation/spell_icon.gd")
 const SpellbookOverlayScript = preload("res://presentation/spellbook_overlay.gd")
 const DialogueFlowScript = preload("res://presentation/dialogue_flow.gd")
 const UiThemeScript = preload("res://presentation/ui_theme.gd")
+const UiMotionScript = preload("res://presentation/ui_motion.gd")
 
 const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
 const CAMERA_ZOOM_MIN := 0.35
@@ -186,6 +187,7 @@ var settings_autocast_mode: String = "avg"
 var settings_ui_scale: float = 1.0
 var settings_high_contrast: bool = false
 var settings_reduce_flashes: bool = false
+var settings_reduce_motion: bool = false
 var settings_save_slot: int = 1
 var settings_sound: bool = true
 var settings_hero_build: String = "balanced"
@@ -349,6 +351,8 @@ func _ready() -> void:
 	_build_mission_ui()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
+	if _briefing_open and mission_briefing_screen != null:
+		mission_briefing_screen.play_entrance()
 	mission_view.select_unit("hero_lyra")
 	_on_feedback_changed(startup_message, [])
 	if mission_switch_reset:
@@ -490,6 +494,7 @@ func _build_mission_ui() -> void:
 	menu_button.theme_type_variation = &"IconButton"
 	menu_button.add_theme_font_size_override("font_size", 26)
 	menu_button.z_index = 2
+	_add_press_feedback(menu_button)
 	menu_button.pressed.connect(_toggle_menu)
 	ui_root.add_child(menu_button)
 	portrait_hud_button = Button.new()
@@ -752,6 +757,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 		button.custom_minimum_size = Vector2(102, 46)
 		button.add_theme_font_size_override("font_size", 14)
 		_style_classic_button(button)
+		_add_press_feedback(button)
 		button.pressed.connect(definition[1])
 		row.add_child(button)
 		order_buttons[str(definition[0])] = button
@@ -818,6 +824,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	dialogue_next_button.custom_minimum_size = Vector2(128, 46)
 	dialogue_next_button.add_theme_font_size_override("font_size", 16)
 	dialogue_next_button.theme_type_variation = &"PrimaryButton"
+	_add_press_feedback(dialogue_next_button)
 	dialogue_next_button.pressed.connect(_advance_dialogue)
 	dialogue_panel.add_child(dialogue_next_button)
 	_refresh_order_bar()
@@ -987,6 +994,7 @@ func _refresh_potion_belt() -> void:
 		button.tooltip_text = tr("ui.belt.tooltip") % [tr(str(slot.label_key)), int(slot.count)]
 		button.disabled = int(slot.count) <= 0
 		_style_belt_button(button, bool(slot.mana))
+		_add_press_feedback(button)
 		button.pressed.connect(_on_belt_slot_pressed.bind(slot_id))
 		belt_row.add_child(button)
 		belt_buttons[slot_id] = button
@@ -1102,6 +1110,7 @@ func _start_dialogue_lines(lines: Array, requested_mode: String = "", joining: b
 	# except the Next button, which always stays tappable.
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP if dialogue_mode == "scene" else Control.MOUSE_FILTER_PASS
 	dialogue_panel.visible = true
+	UiMotionScript.animate_in(dialogue_panel, 0.18)
 	_layout_hud_extras(get_viewport_rect().size)
 	_show_dialogue_line()
 
@@ -1222,6 +1231,7 @@ func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	_refresh_spellbook()
 
 func _style_combat_side_button(button: Button) -> void:
+	_add_press_feedback(button)
 	button.theme_type_variation = &"IconButton"
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -1370,6 +1380,7 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			name_label.add_theme_constant_override("line_spacing", 0)
 			name_label.add_theme_color_override("font_color", Color8(245, 232, 200))
 			button.add_child(name_label)
+			_add_press_feedback(button)
 			button.pressed.connect(mission_view.select_spell.bind(ability_id))
 			spellbook_grid.add_child(button)
 			_combat_buttons[ability_id] = button
@@ -1429,7 +1440,11 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
 		_layout_spellbook(viewport_size)
 
+func _add_press_feedback(button: Button) -> void:
+	UiMotionScript.add_press_feedback(button)
+
 func _style_classic_button(button: Button, featured: bool = false) -> void:
+	_add_press_feedback(button)
 	# Design-system variants only (docs/UI_DESIGN.md): featured is the
 	# one lantern-gold primary action, the rest are parchment.
 	button.theme_type_variation = &"PrimaryButton" if featured else &"SecondaryButton"
@@ -1466,6 +1481,7 @@ func _build_party_panel(ui_root: Control, ui_theme: Theme) -> void:
 	party_select_all_button.custom_minimum_size = Vector2(56, 44)
 	party_select_all_button.add_theme_font_size_override("font_size", 14)
 	_style_classic_button(party_select_all_button)
+	_add_press_feedback(party_select_all_button)
 	party_select_all_button.pressed.connect(_on_party_select_all_pressed)
 	toolbar.add_child(party_select_all_button)
 	party_inspect_button = Button.new()
@@ -1473,6 +1489,7 @@ func _build_party_panel(ui_root: Control, ui_theme: Theme) -> void:
 	party_inspect_button.custom_minimum_size = Vector2(88, 44)
 	party_inspect_button.add_theme_font_size_override("font_size", 13)
 	_style_classic_button(party_inspect_button)
+	_add_press_feedback(party_inspect_button)
 	party_inspect_button.pressed.connect(_open_selected_hero_equipment)
 	toolbar.add_child(party_inspect_button)
 	party_row = HBoxContainer.new()
@@ -1511,6 +1528,7 @@ func _build_party_status() -> void:
 		portrait.position = Vector2(31, 60)
 		portrait.scale = Vector2(1.18, 1.18)
 		hero_button.add_child(portrait)
+		_add_press_feedback(hero_button)
 		hero_button.pressed.connect(_on_party_hero_pressed.bind(hero_id))
 		card.add_child(hero_button)
 		var name_label := Label.new()
@@ -1900,6 +1918,8 @@ func _load_user_settings() -> void:
 	settings_ui_scale = float(settings.ui_scale)
 	settings_high_contrast = bool(settings.high_contrast)
 	settings_reduce_flashes = bool(settings.reduce_flashes)
+	settings_reduce_motion = bool(settings.get("reduce_motion", false))
+	UiMotionScript.set_reduce_motion(settings_reduce_motion)
 	settings_save_slot = int(settings.save_slot)
 	settings_sound = bool(settings.get("sound", true))
 	settings_hero_build = str(settings.get("hero_build", "balanced"))
@@ -1917,6 +1937,7 @@ func _save_user_settings() -> void:
 		"ui_scale": settings_ui_scale,
 		"high_contrast": settings_high_contrast,
 		"reduce_flashes": settings_reduce_flashes,
+		"reduce_motion": settings_reduce_motion,
 		"save_slot": settings_save_slot,
 		"sound": settings_sound,
 		"hero_build": settings_hero_build,
@@ -2045,6 +2066,7 @@ func _refresh_setting_labels() -> void:
 	private_classic_ui.set_setting_label("ui_scale", tr("ui.settings.ui_scale") % String.num(settings_ui_scale, 2))
 	private_classic_ui.set_setting_label("high_contrast", tr("ui.settings.high_contrast") % tr("ui.on" if settings_high_contrast else "ui.off"))
 	private_classic_ui.set_setting_label("reduce_flashes", tr("ui.settings.reduce_flashes") % tr("ui.on" if settings_reduce_flashes else "ui.off"))
+	private_classic_ui.set_setting_label("reduce_motion", tr("ui.settings.reduce_motion") % tr("ui.on" if settings_reduce_motion else "ui.off"))
 	private_classic_ui.set_setting_label("save_slot", tr("ui.settings.save_slot") % settings_save_slot)
 	private_classic_ui.set_setting_label("sound", tr("ui.settings.sound") % tr("ui.on" if settings_sound else "ui.off"))
 	private_classic_ui.set_setting_label("hero_build", tr("ui.settings.hero_build") % tr("ui." + "build." + settings_hero_build))
@@ -2102,6 +2124,9 @@ func _cycle_setting(setting_id: String) -> void:
 			settings_reduce_flashes = not settings_reduce_flashes
 			if mission_view != null:
 				mission_view.reduce_flashes = settings_reduce_flashes
+		"reduce_motion":
+			settings_reduce_motion = not settings_reduce_motion
+			UiMotionScript.set_reduce_motion(settings_reduce_motion)
 		"save_slot":
 			settings_save_slot = settings_save_slot % 3 + 1
 		"hero_build":
