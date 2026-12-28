@@ -2,19 +2,26 @@ class_name IsoTerrain
 extends Node2D
 
 ## Procedural top-down terrain in the pre-rendered spirit of the
-## original Allods: square 64px cells painted as overlapping
-## painterly blotches (no hard tile grid), neighbour-aware shores
-## and road ribbons, animated water glints, plank bridges, swamp
-## pools and rocky ground. The file/class name is kept from the
-## archived isometric variant so preloads stay stable; the drawing
-## itself is the Allods view from above. All art is drawn from
-## code; no external assets.
+## original Allods: square 64px cells. The ground itself is the
+## restored pre-iso-wave renderer (885a172 synthetic atlas, removed
+## in eea3e67/463c063): per-pixel hash grain dirt/moss tiles on a
+## NEAREST TileMapLayer, not flat vector fills. This node only
+## overlays what tiles cannot: soft moss/dirt patches crossing
+## cells, neighbour-aware shores and road ribbons, animated water
+## glints, plank bridges, swamp pools and rocky ground.
 ##
-## Around the playable rectangle lies a dark spruce-forest apron
-## several cells deep, so the camera never sees empty void at the
-## map edge — the world continues as forest.
+## Around the playable rectangle lies a dense forest apron several
+## cells deep (real tree crowns over forest-floor tiles), so the
+## camera never sees empty void at the map edge.
 
 const GridMathScript = preload("res://simulation/grid_math.gd")
+const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
+const APRON_TREES := [
+	preload("res://assets/original/trees/oak.png"),
+	preload("res://assets/original/trees/pine.png"),
+	preload("res://assets/original/trees/willow.png"),
+	preload("res://assets/original/trees/pine.png"),
+]
 
 const PALETTE := {
 	"grass": [Color8(62, 88, 42), Color8(76, 106, 50), Color8(110, 140, 72), Color8(40, 60, 28)],
@@ -36,108 +43,127 @@ const APRON_RING := 9
 var mission_state: Variant
 var _anim_time: float = 0.0
 var _redraw_accum: float = 0.0
+var _ground_layer: TileMapLayer
+var _has_water: bool = false
 
 func setup(state: Variant) -> void:
 	mission_state = state
 	z_index = 0
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_build_ground_layer()
+	_build_apron_forest()
 	queue_redraw()
+
+## Restored 885a172 ground: grainy synthetic-atlas tiles on a
+## batched TileMapLayer (NEAREST keeps the pixel grain), covering
+## the playable rectangle and the forest-floor apron around it.
+func _build_ground_layer() -> void:
+	_ground_layer = TileMapLayer.new()
+	_ground_layer.name = "GrainGround"
+	_ground_layer.tile_set = SyntheticAtlasScript.build_tile_set()
+	_ground_layer.z_index = -1
+	_ground_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_ground_layer)
+	for y in range(-APRON_RING, mission_state.height + APRON_RING):
+		for x in range(-APRON_RING, mission_state.width + APRON_RING):
+			var cell := Vector2i(x, y)
+			var kind := "forest_floor"
+			if x >= 0 and y >= 0 and x < mission_state.width and y < mission_state.height:
+				kind = mission_state.terrain_kind_at(cell)
+				if kind in ["water", "shallow", "bridge"]:
+					_has_water = true
+			elif _apron_depth(cell) >= 4:
+				kind = "forest_deep"
+			_ground_layer.set_cell(cell, 0, Vector2i(SyntheticAtlasScript.tile_index_for_kind(kind, cell), 0))
+
+func _apron_depth(cell: Vector2i) -> int:
+	var depth := 0
+	if cell.x < 0:
+		depth = maxi(depth, -cell.x)
+	if cell.y < 0:
+		depth = maxi(depth, -cell.y)
+	if cell.x >= mission_state.width:
+		depth = maxi(depth, cell.x - mission_state.width + 1)
+	if cell.y >= mission_state.height:
+		depth = maxi(depth, cell.y - mission_state.height + 1)
+	return depth
+
+## Dense overlapping crowns beyond the playable rectangle: the
+## same project tree sprites as in-map props, NEAREST, darkened
+## with depth. Sprites are built once (no per-frame redraw cost)
+## in north-to-south order so crowns overlap like a real forest
+## edge instead of the old flat fir triangles.
+func _build_apron_forest() -> void:
+	var forest := Node2D.new()
+	forest.name = "ApronForest"
+	forest.z_index = -1
+	add_child(forest)
+	for y in range(-APRON_RING, mission_state.height + APRON_RING):
+		for x in range(-APRON_RING, mission_state.width + APRON_RING):
+			if x >= 0 and y >= 0 and x < mission_state.width and y < mission_state.height:
+				continue
+			var depth := _apron_depth(Vector2i(x, y))
+			var density := 0.78 if depth <= 2 else (0.62 if depth <= 5 else 0.48)
+			if _hash01(x, y, 78) >= density:
+				continue
+			var tree := Sprite2D.new()
+			tree.texture = APRON_TREES[posmod(int(_hash01(x, y, 79) * 100.0), APRON_TREES.size())]
+			tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var height := 150.0 + 55.0 * _hash01(x, y, 80)
+			tree.scale = Vector2.ONE * (height / maxf(tree.texture.get_height(), 1.0))
+			if _hash01(x, y, 81) < 0.5:
+				tree.scale.x = -tree.scale.x
+			var center := GridMathScript.cell_to_local(Vector2i(x, y))
+			tree.position = center + Vector2((_hash01(x, y, 82) - 0.5) * 44.0,
+				14.0 + _hash01(x, y, 83) * 30.0 - height * 0.5)
+			var shade := clampf(0.82 - float(depth) * 0.055, 0.34, 0.82)
+			tree.modulate = Color(shade * 0.92, shade, shade * 0.9)
+			forest.add_child(tree)
 
 func _process(delta: float) -> void:
 	_anim_time += delta
 	_redraw_accum += delta
-	if _redraw_accum >= 0.35:
+	if _has_water and _redraw_accum >= 0.35:
 		_redraw_accum = 0.0
 		queue_redraw()
 
 func _draw() -> void:
 	if mission_state == null:
 		return
-	_draw_apron()
-	# Top-down painter order: north rows first, so southern detail
-	# (shores, road edges) overlaps naturally.
+	_draw_ground_patches()
+	# Overlay detail only; the grainy ground tiles underneath are
+	# the restored synthetic atlas. North rows first.
 	for y in range(mission_state.height):
 		for x in range(mission_state.width):
 			_draw_tile(Vector2i(x, y))
 
-func _draw_apron() -> void:
-	# Dark spruce forest beyond the playable rectangle so the camera
-	# never sees void: layered canopy blobs and tall firs, denser
-	# and darker the further out, like the original's forest walls.
-	for y in range(-APRON_RING, mission_state.height + APRON_RING):
-		for x in range(-APRON_RING, mission_state.width + APRON_RING):
-			if x >= 0 and y >= 0 and x < mission_state.width and y < mission_state.height:
+## Large soft moss/dirt/light patches spanning several cells, so
+## the ground reads as continuous forest floor masses (reference)
+## rather than repeating tiles. Deterministic per 2x2 block.
+func _draw_ground_patches() -> void:
+	for by in range(0, mission_state.height, 2):
+		for bx in range(0, mission_state.width, 2):
+			var kind: String = mission_state.terrain_kind_at(Vector2i(bx, by))
+			if kind not in ["grass", "dark_grass", "moss", "swamp"]:
 				continue
-			var cell := Vector2i(x, y)
-			var depth := 0
-			if x < 0:
-				depth = maxi(depth, -x)
-			if y < 0:
-				depth = maxi(depth, -y)
-			if x >= mission_state.width:
-				depth = maxi(depth, x - mission_state.width + 1)
-			if y >= mission_state.height:
-				depth = maxi(depth, y - mission_state.height + 1)
-			var shade := 0.75 + 0.25 * _hash01(x, y, 77)
-			var base := Color8(24, 40, 24).lerp(Color8(38, 58, 32), shade)
-			base = base.darkened(clampf(float(depth) * 0.045, 0.0, 0.4))
-			draw_colored_polygon(GridMathScript.cell_square(cell, -0.5), base)
-			var center := GridMathScript.cell_to_local(cell)
-			# Canopy mass under the firs so no ground gaps show.
-			_ellipse(center + Vector2((_hash01(x, y, 80) - 0.5) * 34.0, (_hash01(x, y, 81) - 0.5) * 34.0),
-				26.0 + 16.0 * _hash01(x, y, 86), 20.0 + 12.0 * _hash01(x, y, 87), Color(base.lightened(0.10), 0.38))
-			if _hash01(x, y, 78) < 0.80:
-				_draw_apron_fir(center + Vector2((_hash01(x, y, 82) - 0.5) * 40.0, 2.0 + _hash01(x, y, 88) * 26.0), x, y, depth)
-			if _hash01(x, y, 83) < 0.34:
-				_draw_apron_fir(center + Vector2((_hash01(x, y, 84) - 0.5) * 48.0, 10.0 + _hash01(x, y, 89) * 24.0), x + 31, y - 17, depth)
-
-func _draw_apron_fir(foot: Vector2, seed_x: int, seed_y: int, depth: int) -> void:
-	var tree_h := 78.0 + 44.0 * _hash01(seed_x, seed_y, 79)
-	var tree_w := 21.0 + 8.0 * _hash01(seed_x, seed_y, 85)
-	var dark := Color8(18, 36, 22).darkened(clampf(float(depth) * 0.04, 0.0, 0.35))
-	var lit := dark.lightened(0.16)
-	draw_line(foot, foot + Vector2(0, -tree_h * 0.22), Color8(52, 40, 28), 5.0)
-	for tier in range(3):
-		var t := float(tier) / 3.0
-		var tier_base := foot.y - tree_h * (0.10 + t * 0.42)
-		var tier_top := foot.y - tree_h * (0.52 + t * 0.40)
-		var half := tree_w * (1.0 - t * 0.34)
-		draw_colored_polygon(PackedVector2Array([
-			foot + Vector2(-half, tier_base - foot.y),
-			foot + Vector2(0, tier_top - foot.y),
-			foot + Vector2(half, tier_base - foot.y)]), dark if tier % 2 == 0 else lit)
-	# Sunlit edge on the right flank, pre-render style.
-	draw_line(foot + Vector2(tree_w * 0.55, -tree_h * 0.18), foot + Vector2(1, -tree_h * 0.92), Color(lit.lightened(0.25), 0.7), 2.4)
+			var roll := _hash01(bx, by, 301)
+			var center := GridMathScript.cell_to_local(Vector2i(bx, by)) + Vector2(32, 32) \
+				+ Vector2((_hash01(bx, by, 302) - 0.5) * 56.0, (_hash01(bx, by, 303) - 0.5) * 56.0)
+			var radius_x := 58.0 + 46.0 * _hash01(bx, by, 304)
+			var radius_y := radius_x * (0.62 + 0.3 * _hash01(bx, by, 305))
+			if roll < 0.38:
+				_ellipse(center, radius_x, radius_y, Color8(88, 68, 44, 42))
+			elif roll < 0.72:
+				_ellipse(center, radius_x, radius_y, Color8(58, 94, 42, 46))
+			elif roll < 0.88:
+				_ellipse(center, radius_x * 0.8, radius_y * 0.8, Color8(126, 152, 82, 30))
+			else:
+				_ellipse(center, radius_x * 0.9, radius_y * 0.9, Color8(30, 46, 26, 44))
 
 func _draw_tile(cell: Vector2i) -> void:
 	var kind: String = mission_state.terrain_kind_at(cell)
-	if kind == "grass" and sin(float(cell.x) * 0.32 + 1.7) * cos(float(cell.y) * 0.29 - 0.6) > 0.30:
-		kind = "dark_grass"
 	var colors: Array = PALETTE.get(kind, PALETTE["grass"])
-	var variant := _hash01(cell.x, cell.y, 11)
-	var base: Color = colors[0].lerp(colors[1], 0.44 + variant * 0.12)
-	if kind == "dark_grass":
-		# Blend toward plain grass so meadow patches melt instead
-		# of checkerboarding cell by cell.
-		base = base.lerp(PALETTE["grass"][0].lerp(PALETTE["grass"][1], 0.5), 0.45)
-	elif kind == "path":
-		# Dirt ribbon over grass, narrower than the cell.
-		base = PALETTE["grass"][0].lerp(PALETTE["dark_grass"][1], 0.35 + variant * 0.3)
-	elif kind == "bridge":
-		base = PALETTE["water"][0].lerp(PALETTE["water"][1], 0.3 + variant * 0.3)
 	var center := GridMathScript.cell_to_local(cell)
-	draw_colored_polygon(GridMathScript.cell_square(cell, -0.5), base)
-	# Painterly blotches spilling past the cell edge: the pre-rendered
-	# ground never showed a tile grid, only soft colour masses.
-	for i in range(3):
-		var blotch := center + Vector2((_hash01(cell.x * 3 + i, cell.y, 12) - 0.5) * 44.0,
-			(_hash01(cell.x, cell.y * 3 + i, 13) - 0.5) * 44.0)
-		var tone: Color = colors[1] if i % 2 == 0 else colors[3]
-		if kind in ["path", "bridge"]:
-			tone = PALETTE["grass"][1] if kind == "path" else PALETTE["water"][1]
-		_ellipse(blotch, 22.0 + 16.0 * _hash01(cell.x + i, cell.y, 14),
-			16.0 + 12.0 * _hash01(cell.x, cell.y + i, 15), Color(tone, 0.11))
-	_ellipse(center + Vector2((_hash01(cell.x, cell.y, 16) - 0.5) * 26.0, (_hash01(cell.x, cell.y, 17) - 0.5) * 26.0),
-		19.0, 14.0, Color(colors[2], 0.07))
 	match kind:
 		"grass", "dark_grass", "moss":
 			_draw_grass_detail(cell, center, colors)
@@ -153,13 +179,9 @@ func _draw_tile(cell: Vector2i) -> void:
 			_draw_sand_detail(cell, center, colors)
 		"swamp":
 			_draw_swamp_detail(cell, center, colors)
-	# Barely-there cell edge keeps movement readable without a grid.
-	var edge := GridMathScript.cell_square(cell, 0.0)
-	edge.append(edge[0])
-	draw_polyline(edge, Color(0, 0, 0, 0.014), 1.0)
 
 func _draw_grass_detail(cell: Vector2i, center: Vector2, colors: Array) -> void:
-	for i in range(9):
+	for i in range(6):
 		var px := center.x + (_hash01(cell.x * 7 + i, cell.y, 21) - 0.5) * 52.0
 		var py := center.y + (_hash01(cell.x, cell.y * 7 + i, 22) - 0.5) * 52.0
 		var blade: Color = colors[2] if i % 2 == 0 else colors[3]
@@ -173,17 +195,15 @@ func _draw_grass_detail(cell: Vector2i, center: Vector2, colors: Array) -> void:
 		draw_circle(flower + Vector2(-4, 4), 1.6, Color8(214, 170, 190))
 
 func _draw_path_detail(cell: Vector2i, center: Vector2, colors: Array) -> void:
-	_ellipse(center, 21.0, 21.0, Color(colors[0], 0.95))
-	_ellipse(center, 16.0, 16.0, Color(colors[1], 0.55))
 	# Connect to neighbouring road cells so the road reads as one
 	# wide dirt ribbon with soft worn edges, not a chain of tiles.
 	for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var neighbour: Vector2i = cell + offset
 		if mission_state.grid.is_in_bounds(neighbour) and mission_state.terrain_kind_at(neighbour) in ["path", "bridge"]:
 			var toward := GridMathScript.cell_to_local(neighbour)
-			draw_line(center, toward, Color(colors[3], 0.55), 38.0)
-			draw_line(center, toward, Color(colors[0], 0.95), 33.0)
-			draw_line(center, toward, Color(colors[1], 0.75), 26.0)
+			draw_line(center, toward, Color(colors[3], 0.30), 40.0)
+			draw_line(center, toward, Color(colors[0], 0.30), 34.0)
+			draw_line(center, toward, Color(colors[1], 0.22), 26.0)
 			draw_line(center, toward, Color(colors[2], 0.30), 13.0)
 	# Wheel ruts along the ribbon direction.
 	var horizontal := _is_road(cell + Vector2i(1, 0)) or _is_road(cell + Vector2i(-1, 0))

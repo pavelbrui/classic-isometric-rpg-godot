@@ -4,9 +4,15 @@ extends Node2D
 ## Top-down props seen from above-and-slightly-behind, drawn from
 ## code + the project-owned tree PNGs, sized for the 64px cell:
 ## trees tower over the ~66px heroes, houses/towers/ruins read at a
-## glance. Kinds match content/mission_loader.gd prop validation.
+## glance. Kinds match content/mission_loader.gd prop validation
+## ("sapling" is visual-only undergrowth from mission_view scatter).
 ## The node origin is the cell centre (the unit's feet), so y-sort
-## gives correct depth.
+## gives correct depth: a hero north of a tree is partly hidden
+## behind its crown, as in the reference forest.
+##
+## Trees are the full project sprites (crown, trunk, roots) with
+## NEAREST filtering, as before 3ac2022 cropped them to 38px
+## overhead canopies and eea3e67 switched to blurry LINEAR.
 
 const TREE_TEXTURES := {
 	"oak": preload("res://assets/original/trees/oak.png"),
@@ -24,12 +30,15 @@ const PROP_SCALE := 1.3
 func configure(kind: String, variant_index: int = 0) -> void:
 	prop_kind = kind
 	variant = posmod(variant_index, 4)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
 
 func _draw() -> void:
 	if prop_kind in ["oak", "pine", "willow", "autumn"]:
-		_draw_tree(prop_kind)
+		_draw_tree(prop_kind, 1.0)
+		return
+	if prop_kind == "sapling":
+		_draw_tree(["oak", "pine", "willow", "oak"][variant], 0.52)
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(PROP_SCALE, PROP_SCALE))
 	match prop_kind:
@@ -89,17 +98,25 @@ func _shadow(radius_x: float, radius_y: float, alpha: float = 0.32) -> void:
 	_ellipse(Vector2(4, 3), radius_x * 1.35, radius_y * 1.4, Color(0.02, 0.04, 0.02, alpha * 0.45))
 	_ellipse(Vector2(3, 2), radius_x, radius_y, Color(0.02, 0.04, 0.02, alpha))
 
-func _draw_tree(kind: String) -> void:
-	_shadow(30.0, 11.0)
+func _draw_tree(kind: String, size_scale: float) -> void:
+	_shadow(42.0 * size_scale, 14.0 * size_scale)
 	var image: Texture2D = TREE_TEXTURES[kind]
 	var size := image.get_size()
-	var height := 126.0 + float(variant) * 7.0
+	# Reference-scale crowns: roughly 2.5 cells wide, overlapping
+	# neighbours, with per-tree size/flip variation so a grove
+	# never reads as stamped copies.
+	var height := 156.0 + float(variant) * 9.0
 	if kind == "pine":
-		height = 142.0 + float(variant) * 6.0
+		height = 172.0 + float(variant) * 8.0
 	elif kind == "willow":
-		height = 118.0 + float(variant) * 6.0
+		height = 148.0 + float(variant) * 8.0
+	var roll := float(posmod(hash("tree:%d:%d" % [int(position.x), int(position.y)]), 100)) / 100.0
+	height *= size_scale * (0.90 + roll * 0.28)
 	var width := height * size.x / maxf(size.y, 1.0)
-	draw_texture_rect(image, Rect2(Vector2(-width * 0.5, 6.0 - height), Vector2(width, height)), false)
+	var flip := -1.0 if roll < 0.5 else 1.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(flip, 1.0))
+	draw_texture_rect(image, Rect2(Vector2(-width * 0.5, 8.0 - height), Vector2(width, height)), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_dead_tree() -> void:
 	_shadow(16.0, 6.0)
@@ -112,13 +129,21 @@ func _draw_dead_tree() -> void:
 	draw_line(Vector2(-18, -48), Vector2(-26, -52), bark, 2.0)
 
 func _draw_bush() -> void:
-	_shadow(15.0, 6.0, 0.25)
-	_ellipse(Vector2(-8, -6), 11.0, 8.0, Color8(44, 78, 40))
-	_ellipse(Vector2(8, -7), 12.0, 9.0, Color8(52, 92, 44))
-	_ellipse(Vector2(0, -13), 13.0, 9.0, Color8(66, 110, 52))
-	_ellipse(Vector2(-4, -16), 6.0, 4.0, Color8(96, 138, 70))
-	for berry in [Vector2(-9, -10), Vector2(5, -15), Vector2(11, -7)]:
-		draw_circle(berry, 1.7, Color8(178, 64, 58))
+	# Undergrowth from a cropped tree crown (NEAREST grain) instead
+	# of flat vector ellipses, matching the painterly forest floor.
+	_shadow(24.0, 9.0, 0.28)
+	var image: Texture2D = TREE_TEXTURES[["willow", "oak", "willow", "oak"][variant]]
+	var size := image.get_size()
+	var width := 76.0 + float(variant) * 6.0
+	var height := width * 0.62
+	var roll := float(posmod(hash("bush:%d:%d" % [int(position.x), int(position.y)]), 100)) / 100.0
+	var flip := -1.0 if roll < 0.5 else 1.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(flip, 1.0))
+	draw_texture_rect_region(image, Rect2(Vector2(-width * 0.5, 6.0 - height), Vector2(width, height)),
+		Rect2(0.0, 0.0, size.x, size.y * 0.58))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for berry in [Vector2(-14, -18), Vector2(6, -26), Vector2(18, -12)]:
+		draw_circle(berry, 1.8, Color8(178, 64, 58))
 
 func _draw_rock() -> void:
 	_shadow(22.0, 8.0)
