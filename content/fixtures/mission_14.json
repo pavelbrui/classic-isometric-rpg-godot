@@ -3795,6 +3795,7 @@
   "dialogues": [
     {
       "id": "dialogue_tamsin_dragon_slayer",
+      "mode": "scene",
       "speaker_id": "npc_tamsin",
       "text_key": "dialogue.tamsin.dragon_slayer",
       "text": "It nested in the cinder hollow and the cult feeds it tribute. Kill the cultists if you must, but the dragon is the contract — bring it down and the road is free."

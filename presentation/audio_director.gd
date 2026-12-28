@@ -20,10 +20,10 @@ const SFX_SLOTS := ["attack", "cast", "heal", "death", "order", "hurt", "victory
 ## back to the blip honestly. Web export: DisplayServer TTS is
 ## the browser's speechSynthesis — its voice list differs per
 ## browser/OS and may have no gendered/enhanced voices.
-const VOICE_EVENTS := ["select", "move", "attack", "cast", "hurt", "low_health", "death", "join", "victory"]
+const VOICE_EVENTS := ["select", "move", "attack", "cast", "hurt", "low_health", "death", "join", "victory", "dialogue"]
 const VOICE_PITCH := {"lyra": 210.0, "bram": 120.0, "nyx": 180.0, "sella": 195.0, "mira": 225.0}
 const VOICE_COOLDOWN_MSEC := {"select": 4000, "move": 3500, "attack": 6000, "cast": 6000,
-	"hurt": 5000, "low_health": 15000, "death": 0, "join": 0, "victory": 0}
+	"hurt": 5000, "low_health": 15000, "death": 0, "join": 0, "victory": 0, "dialogue": 0}
 const VOICE_GLOBAL_GAP_MSEC := 900
 
 var enabled: bool = true

@@ -331,6 +331,7 @@
   "dialogues": [
     {
       "id": "dialogue_renn_lantern",
+      "mode": "slow",
       "speaker_id": "npc_renn",
       "text_key": "dialogue.renn.lantern",
       "text": "The ford's lantern went dark. A fen hound and a reed wisp are circling the crossing—help me relight it."

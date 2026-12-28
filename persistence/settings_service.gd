@@ -17,6 +17,7 @@ const DEFAULTS := {
 	"sound": true,
 	"hero_build": "balanced",
 	"voice_gender": "auto",
+	"dialogue_mode": "auto",
 }
 
 static func load_settings(path: String) -> Dictionary:
@@ -63,6 +64,8 @@ static func sanitize(settings: Dictionary) -> Dictionary:
 		result["hero_build"] = str(settings.get("hero_build", "balanced"))
 	if str(settings.get("voice_gender", "auto")) in ["auto", "male", "female"]:
 		result["voice_gender"] = str(settings.get("voice_gender", "auto"))
+	if str(settings.get("dialogue_mode", "auto")) in ["auto", "always_pause", "never_pause"]:
+		result["dialogue_mode"] = str(settings.get("dialogue_mode", "auto"))
 	return result
 
 static func cycle(current: String, options: Array) -> String:

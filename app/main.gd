@@ -28,6 +28,7 @@ const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const PotionBeltScript = preload("res://simulation/potion_belt.gd")
 const SpellIconScript = preload("res://presentation/spell_icon.gd")
 const SpellbookOverlayScript = preload("res://presentation/spellbook_overlay.gd")
+const DialogueFlowScript = preload("res://presentation/dialogue_flow.gd")
 
 const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
 const CAMERA_ZOOM_MIN := 0.35
@@ -148,6 +149,13 @@ var dialogue_next_button: Button
 var dialogue_queue: Array[Dictionary] = []
 var dialogue_index: int = 0
 var dialogue_was_running: bool = false
+## Dialogue pacing (DialogueFlow): scene pauses, flow runs over live
+## play, slow runs at x0.35. Pending dialogues queue behind the open
+## one instead of replacing it.
+var dialogue_mode: String = "flow"
+var dialogue_pending: Array[Dictionary] = []
+var _dialogue_user_paused: bool = false
+var _dialogue_line_elapsed: float = 0.0
 var joining_scene_checked: bool = false
 var _dialogue_typewriter_chars: float = 0.0
 var _dialogue_full_text: String = ""
@@ -180,6 +188,7 @@ var settings_save_slot: int = 1
 var settings_sound: bool = true
 var settings_hero_build: String = "balanced"
 var settings_voice_gender: String = "auto"
+var settings_dialogue_mode: String = "auto"
 var _ack_counter: int = 0
 var audio_director: Variant
 const USER_SETTINGS_PATH := "user://classic_isometric_rpg_settings.cfg"
@@ -366,7 +375,7 @@ func _maybe_play_joining_scene() -> void:
 			{"speaker_id": hero_id, "text_key": "dialogue.joining." + short_name + ".1", "text": ""},
 			{"speaker_id": "hero_lyra", "text_key": "dialogue.joining." + short_name + ".2", "text": ""},
 			{"speaker_id": hero_id, "text_key": "dialogue.joining." + short_name + ".3", "text": ""},
-		])
+		], "scene", true)
 		return
 
 func _process(delta: float) -> void:
@@ -400,14 +409,19 @@ func _process(delta: float) -> void:
 		_poll_responsive_layout()
 	if simulation != null:
 		if is_simulation_running:
-			simulation.advance(delta * settings_simulation_speed)
+			var dialogue_factor := DialogueFlowScript.speed_factor(dialogue_mode) if dialogue_panel != null and dialogue_panel.visible else 1.0
+			simulation.advance(delta * settings_simulation_speed * dialogue_factor)
 		else:
 			simulation.resolve_paused_commands()
 	if mission_view != null:
 		mission_view.sync_view(delta, is_simulation_running)
-	if dialogue_panel != null and dialogue_panel.visible and _dialogue_typewriter_chars < float(_dialogue_full_text.length()):
-		_dialogue_typewriter_chars += delta * 55.0
-		dialogue_text_label.text = _dialogue_full_text.substr(0, int(_dialogue_typewriter_chars))
+	if dialogue_panel != null and dialogue_panel.visible:
+		if _dialogue_typewriter_chars < float(_dialogue_full_text.length()):
+			_dialogue_typewriter_chars += delta * 55.0
+			dialogue_text_label.text = _dialogue_full_text.substr(0, int(_dialogue_typewriter_chars))
+		_dialogue_line_elapsed += delta
+		if DialogueFlowScript.auto_advances(dialogue_mode) and _dialogue_typewriter_chars >= float(_dialogue_full_text.length()) and _dialogue_line_elapsed >= DialogueFlowScript.reading_seconds(_dialogue_full_text):
+			_advance_dialogue()
 	_minimap_elapsed += delta
 	if _minimap_elapsed >= 0.2:
 		_minimap_elapsed = 0.0
@@ -795,9 +809,11 @@ func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
 	canvas.add_child(dialogue_panel)
 	dialogue_speaker_label = Label.new()
+	dialogue_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_speaker_label.add_theme_color_override("font_color", Color8(255, 225, 150))
 	dialogue_speaker_label.add_theme_font_size_override("font_size", 17)
 	dialogue_portrait = Panel.new()
+	dialogue_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_portrait.name = "DialoguePortrait"
 	dialogue_portrait.position = Vector2(14, 14)
 	dialogue_portrait.size = Vector2(72, 72)
@@ -812,6 +828,7 @@ func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	dialogue_speaker_label.position = Vector2(100, 10)
 	dialogue_panel.add_child(dialogue_speaker_label)
 	dialogue_text_label = Label.new()
+	dialogue_text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_text_label.add_theme_color_override("font_color", Color8(245, 238, 220))
 	dialogue_text_label.add_theme_font_size_override("font_size", 17)
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -835,7 +852,7 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 	order_bar.visible = show_hud
 	objective_panel.visible = show_hud
 	if belt_panel != null:
-		belt_panel.visible = show_hud and (dialogue_panel == null or not dialogue_panel.visible)
+		belt_panel.visible = show_hud and (dialogue_panel == null or not dialogue_panel.visible or dialogue_mode != "scene")
 	if not show_hud:
 		return
 	var map_aspect := float(mission_state.height) / maxf(float(mission_state.width), 1.0)
@@ -871,7 +888,11 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 	if dialogue_panel != null:
 		var dialogue_width := clampf(effective_size.x * 0.72, 320.0, 860.0)
 		dialogue_panel.size = Vector2(dialogue_width, 132.0)
-		dialogue_panel.position = Vector2((effective_size.x - dialogue_width) * 0.5, effective_size.y - 148.0)
+		# Scene dialogues sit at the bottom (modal); flow/slow barks
+		# ride at the top so orders, spells and the belt stay visible
+		# and tappable while the simulation keeps running.
+		var dialogue_y := effective_size.y - 224.0 if dialogue_mode == "scene" else 116.0
+		dialogue_panel.position = Vector2((effective_size.x - dialogue_width) * 0.5, dialogue_y)
 		dialogue_text_label.size = Vector2(dialogue_width - 242.0, 82.0)
 		dialogue_next_button.position = Vector2(dialogue_width - 138.0, 82.0)
 	_refresh_minimap()
@@ -1057,17 +1078,48 @@ func _start_dialogue(dialogue_id: String) -> void:
 	var dialogue = mission_state.dialogues_by_id.get(dialogue_id)
 	if dialogue == null or dialogue_panel == null:
 		return
-	_start_dialogue_lines(dialogue.lines)
+	_start_dialogue_lines(dialogue.lines, str(dialogue.mode))
 
-func _start_dialogue_lines(lines: Array) -> void:
+## Combat is active while any living enemy is aggroed (alerted).
+func _combat_active() -> bool:
+	if mission_state == null:
+		return false
+	for unit in mission_state.all_units_sorted():
+		if unit.kind == "enemy" and unit.is_alive() and unit.alerted:
+			return true
+	return false
+
+func _dialogue_is_boss_intro(lines: Array) -> bool:
+	if mission_state == null:
+		return false
+	for line in lines:
+		if typeof(line) != TYPE_DICTIONARY:
+			continue
+		var speaker = mission_state.units_by_id.get(str(line.get("speaker_id", "")))
+		if speaker != null and speaker.kind == "enemy" and speaker.is_boss:
+			return true
+	return false
+
+## Open a dialogue in its classified mode (see DialogueFlow). If one
+## is already open the new dialogue queues behind it, in order.
+func _start_dialogue_lines(lines: Array, requested_mode: String = "", joining: bool = false) -> void:
 	if dialogue_panel == null or lines.is_empty():
+		return
+	if dialogue_panel.visible:
+		dialogue_pending.append({"lines": lines.duplicate(true), "mode": requested_mode, "joining": joining})
 		return
 	dialogue_queue.clear()
 	for line in lines:
 		dialogue_queue.append(line.duplicate(true))
 	dialogue_index = 0
+	dialogue_mode = DialogueFlowScript.classify(settings_dialogue_mode, requested_mode, joining, _dialogue_is_boss_intro(lines), _combat_active())
 	dialogue_was_running = is_simulation_running
-	is_simulation_running = false
+	_dialogue_user_paused = false
+	if DialogueFlowScript.pauses_simulation(dialogue_mode):
+		is_simulation_running = false
+	# Flow/slow panels are non-modal: orders pass through everything
+	# except the Next button, which always stays tappable.
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP if dialogue_mode == "scene" else Control.MOUSE_FILTER_PASS
 	dialogue_panel.visible = true
 	_layout_hud_extras(get_viewport_rect().size)
 	_show_dialogue_line()
@@ -1093,8 +1145,13 @@ func _show_dialogue_line() -> void:
 	var localized := tr(text_key) if not text_key.is_empty() else ""
 	_dialogue_full_text = localized if not localized.is_empty() and localized != text_key else str(line.get("text", ""))
 	_dialogue_typewriter_chars = 0.0
+	_dialogue_line_elapsed = 0.0
 	dialogue_text_label.text = ""
 	dialogue_next_button.text = tr("ui.dialogue.next") if dialogue_index + 1 < dialogue_queue.size() else tr("ui.dialogue.close")
+	# Hero lines are voiced in flow/slow too; speaking never blocks
+	# orders (audio director cooldowns still apply).
+	if dialogue_mode != "scene" and audio_director != null and speaker_id.begins_with("hero_"):
+		audio_director.play_voice(speaker_id, "dialogue", _dialogue_full_text)
 
 func _advance_dialogue() -> void:
 	if _dialogue_typewriter_chars < float(_dialogue_full_text.length()):
@@ -1112,10 +1169,19 @@ func _close_dialogue() -> void:
 		dialogue_panel.visible = false
 	dialogue_queue.clear()
 	dialogue_index = 0
-	if dialogue_was_running and mission_state != null and mission_state.terminal_state == "ongoing":
-		is_simulation_running = true
+	var terminal_ongoing: bool = mission_state != null and mission_state.terminal_state == "ongoing"
+	is_simulation_running = DialogueFlowScript.restore_running(dialogue_mode, dialogue_was_running, _dialogue_user_paused, is_simulation_running, terminal_ongoing)
 	dialogue_was_running = false
+	_dialogue_user_paused = false
+	_dialogue_line_elapsed = 0.0
+	if start_pause_button != null and has_started:
+		start_pause_button.text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
 	_layout_hud_extras(get_viewport_rect().size)
+	if not dialogue_pending.is_empty() and terminal_ongoing:
+		var next: Dictionary = dialogue_pending.pop_front()
+		_start_dialogue_lines(next.get("lines", []), str(next.get("mode", "")), bool(next.get("joining", false)))
+	elif not terminal_ongoing:
+		dialogue_pending.clear()
 
 ## Bottom combat ability row for the selected hero (spells +
 ## techniques with stone-tablet icons) plus the spellbook overlay.
@@ -1864,6 +1930,7 @@ func _load_user_settings() -> void:
 	settings_sound = bool(settings.get("sound", true))
 	settings_hero_build = str(settings.get("hero_build", "balanced"))
 	settings_voice_gender = str(settings.get("voice_gender", "auto"))
+	settings_dialogue_mode = str(settings.get("dialogue_mode", "auto"))
 	get_tree().root.content_scale_factor = settings_ui_scale
 
 func _save_user_settings() -> void:
@@ -1880,6 +1947,7 @@ func _save_user_settings() -> void:
 		"sound": settings_sound,
 		"hero_build": settings_hero_build,
 		"voice_gender": settings_voice_gender,
+		"dialogue_mode": settings_dialogue_mode,
 	}
 	if not SettingsServiceScript.save_settings(USER_SETTINGS_PATH, settings):
 		push_warning("Local settings could not be saved.")
@@ -2007,6 +2075,7 @@ func _refresh_setting_labels() -> void:
 	private_classic_ui.set_setting_label("sound", tr("ui.settings.sound") % tr("ui.on" if settings_sound else "ui.off"))
 	private_classic_ui.set_setting_label("hero_build", tr("ui.settings.hero_build") % tr("ui." + "build." + settings_hero_build))
 	private_classic_ui.set_setting_label("voice_gender", tr("ui.settings.voice_gender") % tr("ui." + "voice_gender." + settings_voice_gender))
+	private_classic_ui.set_setting_label("dialogue_mode", tr("ui.settings.dialogue_mode") % tr("ui." + "dialogue_mode." + settings_dialogue_mode))
 	_refresh_voice_diagnostic()
 	var slot_state := tr("ui.settings.slot_saved") if SaveServiceScript.slot_exists(selected_mission_id, settings_save_slot) else tr("ui.settings.slot_empty")
 	private_classic_ui.set_setting_label("save_slot", tr("ui.settings.save_slot") % settings_save_slot + " (" + slot_state + ")")
@@ -2071,6 +2140,8 @@ func _cycle_setting(setting_id: String) -> void:
 			settings_voice_gender = SettingsServiceScript.cycle(settings_voice_gender, ["auto", "male", "female"])
 			if audio_director != null:
 				audio_director.voice_gender_setting = settings_voice_gender
+		"dialogue_mode":
+			settings_dialogue_mode = SettingsServiceScript.cycle(settings_dialogue_mode, ["auto", "always_pause", "never_pause"])
 	_save_user_settings()
 	_refresh_setting_labels()
 	_refresh_order_bar()
@@ -2631,6 +2702,10 @@ func _toggle_menu() -> void:
 	menu_content.visible = not opening
 
 func _toggle_simulation() -> void:
+	if dialogue_panel != null and dialogue_panel.visible and dialogue_mode == "scene":
+		_dialogue_user_paused = not _dialogue_user_paused
+		_on_feedback_changed("ui.simulation_paused" if _dialogue_user_paused else "ui.simulation_running", [])
+		return
 	if mission_state != null and mission_state.terminal_state != "ongoing":
 		_show_mission_summary(mission_state.terminal_state)
 		return

@@ -710,3 +710,7 @@ ability.curse.desc,A curse that weakens enemies around the target.,"Прокля
 ability.wall_of_earth.desc,Raises a wall of earth that blocks the battlefield.,"Поднимает стену земли, перегораживающую поле боя."
 ability.prismatic_spray.desc,A fan of coloured rays that sears one enemy hard.,"Веер цветных лучей, сильно обжигающий одного врага."
 ability.animate_dead.desc,Raises the fallen to fight again for a while.,"Поднимает павших, чтобы они снова сражались некоторое время."
+ui.settings.dialogue_mode,Dialogues: %s,Диалоги: %s
+ui.dialogue_mode.auto,auto (scenes pause),авто (сцены на паузе)
+ui.dialogue_mode.always_pause,always pause,всегда пауза
+ui.dialogue_mode.never_pause,never pause,без пауз
