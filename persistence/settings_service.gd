@@ -7,6 +7,10 @@ extends RefCounted
 const DEFAULTS := {
 	"locale": "en",
 	"camera_zoom": 1.0,
+	# False until the player zooms explicitly (pinch/wheel/slider);
+	# while false the game opens at the device default zoom, so a
+	# stale saved value never forces a tiny whole-map view.
+	"camera_zoom_user_set": false,
 	"simulation_speed": 1.0,
 	"difficulty": "normal",
 	"autocast_mode": "avg",
@@ -27,7 +31,7 @@ static func load_settings(path: String) -> Dictionary:
 	if config.load(path) != OK:
 		return result
 	for key in DEFAULTS.keys():
-		var section := "display" if key in ["locale", "camera_zoom", "simulation_speed"] else "gameplay"
+		var section := "display" if key in ["locale", "camera_zoom", "camera_zoom_user_set", "simulation_speed"] else "gameplay"
 		if config.has_section_key(section, key):
 			result[key] = config.get_value(section, key, DEFAULTS[key])
 	return sanitize(result)
@@ -36,7 +40,7 @@ static func save_settings(path: String, settings: Dictionary) -> bool:
 	var clean := sanitize(settings)
 	var config := ConfigFile.new()
 	for key in clean.keys():
-		var section := "display" if key in ["locale", "camera_zoom", "simulation_speed"] else "gameplay"
+		var section := "display" if key in ["locale", "camera_zoom", "camera_zoom_user_set", "simulation_speed"] else "gameplay"
 		config.set_value(section, key, clean[key])
 	return config.save(path) == OK
 
@@ -46,7 +50,8 @@ static func sanitize(settings: Dictionary) -> Dictionary:
 		result["locale"] = str(settings.get("locale", "en"))
 	var zoom := float(settings.get("camera_zoom", 1.0))
 	if is_finite(zoom):
-		result["camera_zoom"] = clampf(zoom, 0.35, 2.0)
+		result["camera_zoom"] = clampf(zoom, 0.3, 3.0)
+	result["camera_zoom_user_set"] = bool(settings.get("camera_zoom_user_set", false))
 	var speed := float(settings.get("simulation_speed", 1.0))
 	if is_finite(speed):
 		result["simulation_speed"] = clampf(speed, 0.5, 3.0)

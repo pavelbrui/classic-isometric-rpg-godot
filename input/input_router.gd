@@ -4,7 +4,11 @@ extends Node
 ## RTS input (web AllodisWorld parity):
 ## - Mouse left: select (drag = box, Shift = additive); right: smart order;
 ##   middle drag / WASD / arrows / screen edge: camera; wheel: zoom.
-## - Touch: tap = smart order, drag = pan, pinch = zoom (unchanged).
+## - Touch: tap = smart order, one-finger drag = pan, two-finger
+##   pinch = zoom around the midpoint (plus midpoint pan). A second
+##   finger is claimed before the GUI sees it, so pinch still works
+##   when a finger lands on a HUD panel/button, and the release
+##   after a pinch/pan never fires a tap order or a button.
 ## - Hotkeys: Space pause, 1-4 hero, Tab all, X attack-move, Z stop,
 ##   H hold stance, [ ] speed, F spark, E talk, C center, Home overview,
 ##   Esc cancel, +/- zoom.
@@ -43,6 +47,10 @@ var _left_down_position: Vector2 = Vector2.ZERO
 var _left_dragging: bool = false
 var _mouse_position: Vector2 = Vector2(-1000, -1000)
 var _mouse_inside: bool = false
+## Touch ids claimed in _input (the pinch partner). Their drag/up
+## events are consumed before the GUI so a HUD button under the
+## finger cannot fire when the pinch ends.
+var _claimed_touch_ids: Dictionary = {}
 
 func _process(delta: float) -> void:
 	var direction := Vector2.ZERO
@@ -69,6 +77,42 @@ func _process(delta: float) -> void:
 
 func _screen_to_world(screen_position: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform().affine_inverse() * screen_position
+
+## Runs before GUI input. A lone touch is left alone (buttons and
+## the minimap keep working; map touches fall through to
+## _unhandled_input). Once one finger is tracked on the map, any
+## second finger joins the gesture instead of pressing whatever
+## HUD control happens to be under it.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			if recognizer.active_pointer_count() == 1 and not recognizer.has_pointer(touch.index):
+				_claimed_touch_ids[touch.index] = true
+				_handle_gestures(recognizer.feed({"kind": "down", "id": touch.index, "position": touch.position, "time": _now_seconds(), "source": "touch"}))
+				get_viewport().set_input_as_handled()
+		elif _claimed_touch_ids.has(touch.index):
+			_claimed_touch_ids.erase(touch.index)
+			_handle_gestures(recognizer.feed({"kind": "up", "id": touch.index, "position": touch.position, "time": _now_seconds(), "source": "touch"}))
+			get_viewport().set_input_as_handled()
+		elif recognizer.has_pointer(touch.index) and recognizer.active_pointer_count() >= 2:
+			_handle_gestures(recognizer.feed({"kind": "up", "id": touch.index, "position": touch.position, "time": _now_seconds(), "source": "touch"}))
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if _claimed_touch_ids.has(drag.index):
+			_handle_gestures(recognizer.feed({"kind": "move", "id": drag.index, "position": drag.position, "time": _now_seconds(), "source": "touch"}))
+			get_viewport().set_input_as_handled()
+		elif recognizer.has_pointer(drag.index) and recognizer.active_pointer_count() >= 2:
+			_handle_gestures(recognizer.feed({"kind": "move", "id": drag.index, "position": drag.position, "time": _now_seconds(), "source": "touch"}))
+			get_viewport().set_input_as_handled()
+		elif not recognizer.has_pointer(drag.index) and recognizer.active_pointer_count() == 1:
+			# This finger started on a HUD control (its down went to
+			# the GUI); adopting it now turns the pair into a pinch
+			# and its claimed release will not press that control.
+			_claimed_touch_ids[drag.index] = true
+			_handle_gestures(recognizer.feed({"kind": "down", "id": drag.index, "position": drag.position, "time": _now_seconds(), "source": "touch"}))
+			get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -202,6 +246,7 @@ func _handle_gestures(gestures: Array[Dictionary]) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		recognizer.cancel_all()
+		_claimed_touch_ids.clear()
 		middle_mouse_down = false
 		_left_down = false
 		_left_dragging = false

@@ -2106,6 +2106,8 @@
     "ui.no_hostile_in_range",
     "ui.no_save",
     "ui.pause",
+    "ui.pause_short",
+    "ui.resume_short",
     "ui.prototype",
     "ui.quest.title",
     "ui.ready",
