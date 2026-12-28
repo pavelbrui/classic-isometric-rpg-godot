@@ -46,7 +46,7 @@ patrols, treasure chests), party combat with 31 spells in 6 schools (incl. Wall 
 Blizzard, Prismatic Spray, Animate Dead ultimates), two-axis combat
 (attack-vs-defence, absorption, damage ranges, weapon-class
 resistances, crits), support + offensive autocast, enemy casters,
-succubus charm, downed heroes with bleed-out/revive, aggro/
+succubus charm (mission 19), downed heroes with bleed-out/revive, aggro/
 leash/patrol AI with grades 1–5 and boss phases, party stances,
 3-state fog of war, minimap with event pings, order bar and objective
 tracker, typewriter dialogues with portraits, procedural items
@@ -54,7 +54,7 @@ tracker, typewriter dialogues with portraits, procedural items
 inventory/trade/forge, 3 towns with finite merchant shelves,
 mercenaries, temple/school/forge services, town quest givers, inn
 quest board, attribute training, kill contracts, MagCap enchanting,
-unique items and equipment sets, reputation pricing, chargen-lite,
+unique items and equipment sets (set speed really moves you), reputation pricing, chargen-lite,
 difficulty/speed/autopause,
 accessibility options, mid-mission saves (3 slots) plus versioned
 campaign saves, procedural SFX/music with local overrides, EN/RU
@@ -62,7 +62,10 @@ localization.
 
 ## Local import of the original (your files only)
 
-Put your own original-game files under the Godot user directory and
+Put your own original-game files under the Godot user directory
+(`user://` — on Linux `~/.local/share/godot/app_userdata/<project>`,
+on Windows `%APPDATA%\Godot\app_userdata\<project>`, on macOS
+`~/Library/Application Support/Godot/app_userdata/<project>`) and
 they are picked up at runtime — nothing is copied into this repo:
 
 - `user://maps/*.alm` — original maps appear in the mission selector

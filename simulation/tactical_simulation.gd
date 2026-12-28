@@ -26,6 +26,9 @@ var halt_after_current_advance_requested: bool = false
 var orders: Dictionary = {}
 var pending_destinations: Dictionary = {}
 var blocked_waits: Dictionary = {}
+## Fractional movement credit: set/enchant speed_percent accumulates
+## here so +14% really moves a hero ~14% more cells over time.
+var move_credit: Dictionary = {}
 ## aggressive (engage <=8) | defensive (<=5) | hold (attack in range only).
 var party_stance: String = "aggressive"
 ## Support autocast mode: off|min|avg|max (mana reserve inside Autocast).
@@ -358,46 +361,69 @@ func _advance_pending_paths() -> void:
 	unit_ids.sort()
 	for unit_id_value in unit_ids:
 		var unit_id := str(unit_id_value)
-		var unit = mission_state.units_by_id.get(unit_id)
-		if unit == null or not unit.is_alive() or unit.is_immobilized() or (unit.kind == "hero" and not is_party_active(unit_id)):
-			pending_paths.erase(unit_id)
-			continue
-		var path: Array = pending_paths[unit_id]
-		if path.is_empty():
-			pending_paths.erase(unit_id)
-			continue
-		var next_cell: Vector2i = path[0]
-		if not mission_state.grid.move_unit(unit.id, unit.cell, next_cell):
-			# Blocked by a unit/obstacle: repath around it, wait briefly if
-			# the corridor is jammed, only then give up (stuck recovery).
-			var destination: Vector2i = pending_destinations.get(unit_id, path[path.size() - 1])
-			var waits := int(blocked_waits.get(unit_id, 0)) + 1
-			blocked_waits[unit_id] = waits
-			var repath: Array[Vector2i] = []
-			if destination != unit.cell:
-				repath = mission_state.grid.find_path(unit.cell, destination, unit.id)
-			if repath.size() > 1 and repath[1] != next_cell:
-				pending_paths[unit_id] = repath.slice(1)
-				continue
-			if waits <= 12:
-				continue
-			pending_paths.erase(unit_id)
-			pending_destinations.erase(unit_id)
-			blocked_waits.erase(unit_id)
-			_emit("move_stopped", "event.move_stopped", {"unit_id": unit_id})
-			continue
+		var steps := _movement_steps(unit_id)
+		for _step in range(steps):
+			if not pending_paths.has(unit_id):
+				break
+			if not _advance_one_path_step(unit_id):
+				break
+
+## Cells this action interval: 1 + speed_percent/100 accumulated as
+## fractional credit (heroes only; enemies keep the authored pace).
+func _movement_steps(unit_id: String) -> int:
+	var unit = mission_state.units_by_id.get(unit_id)
+	var percent := 0.0
+	if unit != null and unit.kind == "hero" and mission_state.has_method("enchant_totals"):
+		percent = clampf(float(mission_state.enchant_totals(unit_id).get("speed_percent", 0.0)), -50.0, 100.0)
+	var credit := float(move_credit.get(unit_id, 0.0)) + 1.0 + percent / 100.0
+	var steps := clampi(int(floor(credit)), 0, 2)
+	move_credit[unit_id] = credit - float(steps)
+	return steps
+
+## One cell along the pending path. Returns true while the path can
+## continue this interval (moved or repathed), false when done/waiting.
+func _advance_one_path_step(unit_id: String) -> bool:
+	var unit = mission_state.units_by_id.get(unit_id)
+	if unit == null or not unit.is_alive() or unit.is_immobilized() or (unit.kind == "hero" and not is_party_active(unit_id)):
+		pending_paths.erase(unit_id)
+		return false
+	var path: Array = pending_paths[unit_id]
+	if path.is_empty():
+		pending_paths.erase(unit_id)
+		return false
+	var next_cell: Vector2i = path[0]
+	if not mission_state.grid.move_unit(unit.id, unit.cell, next_cell):
+		# Blocked by a unit/obstacle: repath around it, wait briefly if
+		# the corridor is jammed, only then give up (stuck recovery).
+		var destination: Vector2i = pending_destinations.get(unit_id, path[path.size() - 1])
+		var waits := int(blocked_waits.get(unit_id, 0)) + 1
+		blocked_waits[unit_id] = waits
+		var repath: Array[Vector2i] = []
+		if destination != unit.cell:
+			repath = mission_state.grid.find_path(unit.cell, destination, unit.id)
+		if repath.size() > 1 and repath[1] != next_cell:
+			pending_paths[unit_id] = repath.slice(1)
+			return true
+		if waits <= 12:
+			return false
+		pending_paths.erase(unit_id)
+		pending_destinations.erase(unit_id)
 		blocked_waits.erase(unit_id)
-		unit.cell = next_cell
-		moved_this_action[unit_id] = true
-		path.remove_at(0)
-		if path.is_empty():
-			pending_paths.erase(unit_id)
-			pending_destinations.erase(unit_id)
-			_emit("move_complete", "event.move_arrived", {"unit_id": unit_id, "cell": next_cell})
-			_on_unit_arrived(unit_id)
-		else:
-			pending_paths[unit_id] = path
-			_emit("unit_moved", "event.unit_moved", {"unit_id": unit_id, "cell": next_cell})
+		_emit("move_stopped", "event.move_stopped", {"unit_id": unit_id})
+		return false
+	blocked_waits.erase(unit_id)
+	unit.cell = next_cell
+	moved_this_action[unit_id] = true
+	path.remove_at(0)
+	if path.is_empty():
+		pending_paths.erase(unit_id)
+		pending_destinations.erase(unit_id)
+		_emit("move_complete", "event.move_arrived", {"unit_id": unit_id, "cell": next_cell})
+		_on_unit_arrived(unit_id)
+	else:
+		pending_paths[unit_id] = path
+		_emit("unit_moved", "event.unit_moved", {"unit_id": unit_id, "cell": next_cell})
+	return pending_paths.has(unit_id)
 
 ## Defence waves, caravan and escort routes (fixture "mechanics").
 func _advance_mechanics() -> void:

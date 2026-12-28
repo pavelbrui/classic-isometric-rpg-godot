@@ -497,6 +497,7 @@ unit.enemy_amulet_cultist_19.name,Amulet Cultist,Культист амулета
 unit.enemy_amulet_blade_19.name,Amulet Blade,Клинок амулета
 unit.enemy_amulet_spider_19.name,Ruin Spider,Паук руины
 unit.enemy_amulet_guardian_19.name,Amulet Guardian,Страж амулета
+unit.enemy_amulet_succubus_19.name,Amulet Succubus,Суккуб амулета
 unit.npc_amulet_lever.name,Ruin Gate Lever,Рычаг ворот руины
 quest.oracle.title,The Oracle,Оракул
 dialogue.tamsin.oracle,The oracle's keeper sells prophecies to the dead and charges the living double. Clear the shrine road and ask your question over his silence.,"Хранитель оракула продаёт пророчества мёртвым, а с живых берёт вдвое. Расчистите дорогу к святилищу и задайте свой вопрос над его молчанием."

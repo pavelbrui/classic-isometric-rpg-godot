@@ -235,9 +235,10 @@ separate commit with tests and EN/RU localization:
   4 unique items + 2 equipment sets (never sold, set bonuses merge
   into enchant totals).
 Remaining ◐: balance/feel of A–E in real play (crit/miss rates,
-charm, downed timer, inn economy), voice playback on a real device,
-succubus placement in authored missions (form/mechanic/import exist;
-no fixture spawns one yet), set speed bonus is totals-only.
+charm, downed timer, inn economy), voice playback on a real device.
+(Final cleanup: a succubus now spawns in mission 19 «Amulet Riddle»;
+the roadwarden 3-piece +14% speed bonus really moves the hero via
+fractional movement credit, both test-covered.)
 
 ## Order rationale
 Foundation first (maps + controls were the visible problem), then the
@@ -245,3 +246,29 @@ systems the player touches every mission (fog/minimap/HUD, party,
 content), then depth systems (items, magic, AI, town), then comfort and
 presentation, and only then the import machinery — there must be a game
 worth importing into.
+
+## Final cleanup (2026-12-28, after PR #16 merge `afd57ff`)
+
+Verified from a fresh clone of remote `main`, not the local tree:
+headless import + `./tools/check.sh` pass; `localization/*.translation`
+regenerate from `ui.csv` on editor import, so a checkout without the
+binaries still localizes. Orphaned screenshot `.import` files whose
+PNGs never reached GitHub (snapshot-push is text-only) were removed;
+no README/docs image links pointed at them. Succubus placement and
+set-speed movement (above) closed the last two code remainders.
+
+### Honest remainder — needs Pavel's files or play, not more code
+
+- Real archive files: import `.alm`/`.res`/`.reg`/`.256`/`.16a`/
+  `.pal`/`data.bin`/music/event texts are synthetic-tested only.
+  Drop originals into `user://maps` + `user://import` and report
+  divergences; undocumented spec corners stay approximations.
+- Balance/feel: missions 9–21, packages A–E (crit/miss, charm,
+  downed timer, inn economy, set/unique power), solo/party scaling,
+  controls feel, difficulty.
+- Sound/TTS on a real device (headless has no voices); procedural
+  SFX/music are placeholders for local overrides.
+- Optional polish, not parity blockers: 10-slot paper doll,
+  encumbrance effect, repair-service UI, spellbook learning gates,
+  guard/follow AI programs, per-item storage page, richer chargen,
+  save-slot timestamps. Pick from play feedback, in that spirit.

@@ -176,3 +176,31 @@ func test_uniques_sets_and_never_sold() -> void:
 	var granted := TownSystemScript.grant_special_item(state, hero_id)
 	assert_false(granted.is_empty(), "special item granted")
 	assert_false(granted in ["set_roadwarden_helm", "set_roadwarden_mail"], "owned skipped")
+
+func test_succubus_spawns_in_authored_mission() -> void:
+	var state = _mission("res://content/fixtures/mission_19.json")
+	var succubus = state.units_by_id.get("enemy_amulet_succubus_19")
+	assert_not_null(succubus, "amulet riddle spawns a succubus")
+	assert_eq(str(succubus.form), "succubus")
+	assert_eq(str(succubus.kind), "enemy")
+	assert_true(succubus.is_alive())
+	assert_gt(int(succubus.range_cells), 1, "ranged charmer, not a melee clone")
+
+func test_set_speed_bonus_moves_hero_faster() -> void:
+	var state = _mission()
+	var hero_id := str(state.party_ids[0])
+	for item_id in ["set_roadwarden_helm", "set_roadwarden_mail", "set_roadwarden_boots"]:
+		assert_true(bool(state.inventory.add_item(hero_id, item_id, "speed_" + item_id, 1).ok))
+		assert_true(state.inventory.equip(hero_id, "speed_" + item_id))
+	assert_eq(float(state.enchant_totals(hero_id).get("speed_percent", 0.0)), 14.0,
+		"3-piece roadwarden speed in totals")
+	var simulation = TacticalSimulationScript.new(state)
+	var boosted := 0
+	for i in range(100):
+		boosted += int(simulation.call("_movement_steps", hero_id))
+	assert_eq(boosted, 114, "+14% set speed = 114 cells per 100 intervals")
+	var plain_id := str(state.party_ids[1])
+	var plain := 0
+	for i in range(100):
+		plain += int(simulation.call("_movement_steps", plain_id))
+	assert_eq(plain, 100, "no set = authored pace")
