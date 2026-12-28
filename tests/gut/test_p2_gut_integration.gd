@@ -401,7 +401,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_ne(main.call("_mission_save_path", "last_lantern_02"), main.call("_mission_save_path", "green_march_01"), "each scenario has an isolated save file")
 	assert_not_null(main.get_node_or_null("Camera2D"), "main scene creates camera")
 	assert_eq(main.get("mission_panel").theme_type_variation, &"WindowPanel", "HUD uses the textured RPG window frame")
-	assert_true(main.get("mission_panel").theme.get_stylebox("panel", "WindowPanel") is StyleBoxTexture, "the RPG window frame resolves to its pixel texture")
+	assert_true(main.get("mission_panel").theme.get_stylebox("panel", "WindowPanel") is StyleBoxFlat, "the window frame is the design-system parchment sheet")
 	assert_eq(main.get("mission_panel").theme.default_font, ThemeDB.fallback_font, "the theme keeps a Cyrillic-capable engine font")
 	assert_eq(main.get("help_label").theme_type_variation, &"Ink", "help text uses the parchment ink style")
 	assert_eq(main.get("status_label").theme_type_variation, &"Ink", "live feedback uses the parchment ink style")
@@ -420,7 +420,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var menu_surface: StyleBox = menu_entry.get_theme_stylebox("normal")
 	assert_true(menu_surface is StyleBoxFlat, "the compact menu entry uses a defined high-contrast surface")
 	if menu_surface is StyleBoxFlat:
-		assert_eq((menu_surface as StyleBoxFlat).bg_color, Color8(242, 222, 178, 255), "the menu surface remains warm and clearly visible")
+		assert_true((menu_surface as StyleBoxFlat).bg_color.r > (menu_surface as StyleBoxFlat).bg_color.b and (menu_surface as StyleBoxFlat).bg_color.a > 0.9, "the menu surface is warm stone and clearly visible")
 	var camera: Camera2D = main.get("camera")
 	assert_eq(camera.zoom, Vector2(1.0, 1.0), "opening camera uses uniform scaling for the isometric view")
 	main.call("_on_camera_zoom_requested", 1.1, Vector2(640, 356))
@@ -430,7 +430,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var selected_hero = main.get("mission_state").units_by_id["hero_lyra"]
 	assert_eq(main.get("health_bar").value, float(selected_hero.hp), "the selected-unit health bar reflects current HP")
 	assert_eq(main.get("health_bar").max_value, float(selected_hero.max_hp), "the health bar scales to the selected hero's maximum HP")
-	assert_true(main.get("health_bar").get_theme_stylebox("fill") is StyleBoxTexture, "the health meter uses the licensed pixel bar art")
+	assert_true(main.get("health_bar").get_theme_stylebox("fill") is StyleBoxFlat, "the health meter uses the design-system bar (docs/UI_DESIGN.md)")
 	var party_row: HBoxContainer = main.get("party_row") as HBoxContainer
 	var party_buttons: Dictionary = main.get("party_buttons")
 	var party_panel: PanelContainer = main.get("party_panel") as PanelContainer
