@@ -5,17 +5,21 @@ extends Node
 ## in user://audio/<slot>.wav override the generated defaults, same
 ## local-import rule as sprites: nothing third-party is committed.
 
+const VoicePickScript = preload("res://presentation/voice_pick.gd")
 const SAMPLE_RATE := 22050
 const LOCAL_DIR := "user://audio"
 const SFX_SLOTS := ["attack", "cast", "heal", "death", "order", "hurt", "victory", "defeat"]
-## Hero voice acknowledgements (batch 10 tail, web parity): short
-## per-hero lines on orders/combat/joining. Player recordings in
-## user://audio/voice_<hero>_<event>.wav (or voice_<event>.wav) win;
-## otherwise a procedural formant blip pitched per hero plays, and
-## when the platform offers a real TTS voice for the UI language and
-## use_tts is on, the line text is spoken instead. No external
-## service is ever contacted; headless/no-voice platforms fall back
-## to the procedural blip honestly.
+## Hero voices (web PR #26 parity): per-hero TTS profiles picked
+## by VoicePick from the full platform voice list (gender match
+## dominates, quality markers break ties, pitch compensation
+## when only a wrong-gender voice exists). Priority: player
+## recordings in user://audio/voice_<hero>_<event>.wav (or
+## voice_<event>.wav) first, then a real TTS voice for the UI
+## language, then the procedural formant blip. No external
+## service is ever contacted; headless/no-voice platforms fall
+## back to the blip honestly. Web export: DisplayServer TTS is
+## the browser's speechSynthesis — its voice list differs per
+## browser/OS and may have no gendered/enhanced voices.
 const VOICE_EVENTS := ["select", "move", "attack", "cast", "hurt", "low_health", "death", "join", "victory"]
 const VOICE_PITCH := {"lyra": 210.0, "bram": 120.0, "nyx": 180.0, "sella": 195.0, "mira": 225.0}
 const VOICE_COOLDOWN_MSEC := {"select": 4000, "move": 3500, "attack": 6000, "cast": 6000,
@@ -27,7 +31,9 @@ var _players: Array[AudioStreamPlayer] = []
 var _music_player: AudioStreamPlayer
 var _current_zone: String = ""
 var _stream_cache: Dictionary = {}
-var use_tts: bool = false
+var use_tts: bool = true
+## Settings voice_gender: auto|male|female (auto = hero's own).
+var voice_gender_setting: String = "auto"
 var _voice_last_msec: Dictionary = {}
 var _voice_global_last_msec: int = -100000
 var last_voice: Dictionary = {}
@@ -63,11 +69,86 @@ static func voice_short_name(hero_id: String) -> String:
 static func voice_slot(hero_id: String, event: String) -> String:
 	return "voice_%s_%s" % [voice_short_name(hero_id), event]
 
+## Full platform voice list as [{id, name, language}].
+static func tts_voices() -> Array:
+	var result: Array = []
+	for voice_value in DisplayServer.tts_get_voices():
+		if typeof(voice_value) == TYPE_DICTIONARY:
+			result.append({
+				"id": str(voice_value.get("id", "")),
+				"name": str(voice_value.get("name", "")),
+				"language": str(voice_value.get("language", "")),
+			})
+	return result
+
 ## True only when the OS actually provides a voice for the language;
 ## on headless CI this is false and callers get the procedural blip.
 static func tts_available(language: String = "") -> bool:
 	var lang := language if not language.is_empty() else TranslationServer.get_locale()
-	return not DisplayServer.tts_get_voices_for_language(lang).is_empty()
+	return not VoicePickScript.pick(tts_voices(), lang, "").is_empty()
+
+## The voice this hero would speak with right now ({} = none).
+func pick_voice_for_hero(hero_id: String, language: String = "") -> Dictionary:
+	var lang := language if not language.is_empty() else TranslationServer.get_locale()
+	var profile := VoicePickScript.profile_for_hero(hero_id, voice_gender_setting)
+	var picked := VoicePickScript.pick(tts_voices(), lang, str(profile.get("gender", "")))
+	if picked.is_empty():
+		return {}
+	var compensation := VoicePickScript.compensation(str(profile.get("gender", "")), str(picked.get("gender", "")))
+	picked["pitch"] = clampf(float(profile.get("pitch", 1.0)) * float(compensation.pitch_factor), 0.4, 2.0)
+	picked["rate"] = clampf(float(profile.get("rate", 1.0)) * float(compensation.rate_factor), 0.5, 2.0)
+	picked["wanted_gender"] = str(profile.get("gender", ""))
+	return picked
+
+## Settings diagnostic: chosen voice names for men and women.
+func voice_diagnostic(language: String = "") -> Dictionary:
+	var lang := language if not language.is_empty() else TranslationServer.get_locale()
+	var voices := tts_voices()
+	var male := VoicePickScript.pick(voices, lang, "male")
+	var female := VoicePickScript.pick(voices, lang, "female")
+	return {
+		"male": male, "female": female,
+		"has_male": bool(male.get("gender_matched", false)),
+		"has_female": bool(female.get("gender_matched", false)),
+		"has_any": not male.is_empty() or not female.is_empty(),
+	}
+
+func _has_local_voice(hero_id: String, event: String) -> bool:
+	return FileAccess.file_exists(LOCAL_DIR + "/" + voice_slot(hero_id, event) + ".wav") \
+		or FileAccess.file_exists(LOCAL_DIR + "/voice_" + event + ".wav")
+
+## Speak one line for a hero: local recording > TTS > blip.
+func _speak_hero(hero_id: String, event: String, line_text: String) -> bool:
+	if _has_local_voice(hero_id, event):
+		last_voice["via"] = "local"
+	elif use_tts and not line_text.is_empty():
+		var picked := pick_voice_for_hero(hero_id)
+		if not picked.is_empty():
+			DisplayServer.tts_speak(line_text, str(picked.id), 50, float(picked.pitch), float(picked.rate))
+			last_voice["via"] = "tts"
+			last_voice["voice_name"] = str(picked.name)
+			last_voice["voice_gender"] = str(picked.gender)
+			last_voice["gender_matched"] = bool(picked.gender_matched)
+			last_voice["pitch"] = float(picked.pitch)
+			last_voice["rate"] = float(picked.rate)
+			return true
+		last_voice["via"] = "procedural"
+	else:
+		last_voice["via"] = "procedural"
+	for player in _players:
+		if not player.playing:
+			player.stream = _voice_stream_for(hero_id, event)
+			player.volume_db = -8.0
+			player.play()
+			return true
+	return true
+
+## Settings preview: bypasses cooldowns, speaks the sample line.
+func preview_voice(hero_id: String, line_text: String) -> bool:
+	if not enabled or hero_id.is_empty():
+		return false
+	last_voice = {"hero_id": hero_id, "event": "preview", "slot": voice_slot(hero_id, "select")}
+	return _speak_hero(hero_id, "select", line_text)
 
 ## Play a hero acknowledgement. Returns true when a line actually
 ## sounded (cooldowns/global gap suppress repeats). now_msec is
@@ -85,19 +166,7 @@ func play_voice(hero_id: String, event: String, line_text: String = "", now_msec
 	_voice_last_msec[key] = now
 	_voice_global_last_msec = now
 	last_voice = {"hero_id": hero_id, "event": event, "slot": key, "msec": now}
-	if use_tts and not line_text.is_empty() and tts_available():
-		var voices := DisplayServer.tts_get_voices_for_language(TranslationServer.get_locale())
-		DisplayServer.tts_speak(line_text, str(voices[0]), 50, 1.0, 1.0)
-		last_voice["via"] = "tts"
-		return true
-	last_voice["via"] = "local" if FileAccess.file_exists(LOCAL_DIR + "/" + key + ".wav") else "procedural"
-	for player in _players:
-		if not player.playing:
-			player.stream = _voice_stream_for(hero_id, event)
-			player.volume_db = -8.0
-			player.play()
-			return true
-	return true
+	return _speak_hero(hero_id, event, line_text)
 
 func _voice_stream_for(hero_id: String, event: String) -> AudioStream:
 	var slot := voice_slot(hero_id, event)

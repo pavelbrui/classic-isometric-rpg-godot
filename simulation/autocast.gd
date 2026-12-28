@@ -1,12 +1,15 @@
 class_name Autocast
 extends RefCounted
 
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
+
 ## Support autocast Min/Avg/Max with mana reserve (web/againrom parity).
+## Casters only: non-caster heroes never autocast (engine guard).
 
 const THRESHOLDS := {"min": 0.35, "avg": 0.55, "max": 0.75}
 
 static func decide(caster: Variant, allies: Array, mode: String, spell_cost: int, reserve_fraction: float = 0.25) -> Dictionary:
-	if mode not in THRESHOLDS or caster == null or not caster.is_alive():
+	if mode not in THRESHOLDS or caster == null or not caster.is_alive() or not HeroClassesScript.is_caster(caster):
 		return {}
 	var reserve := int(round(float(caster.max_resource_points) * reserve_fraction))
 	if caster.resource_points - spell_cost < reserve:
@@ -26,7 +29,7 @@ static func decide(caster: Variant, allies: Array, mode: String, spell_cost: int
 ## spell when enough hostiles are caught (boss counts as 3), keeping
 ## the shared mana reserve. Returns {} when not worth casting.
 static func decide_offensive(caster: Variant, enemies: Array, ability: Variant, effect: Variant, min_targets: int, reserve_fraction: float = 0.25) -> Dictionary:
-	if caster == null or not caster.is_standing() or ability == null:
+	if caster == null or not caster.is_standing() or ability == null or not HeroClassesScript.is_caster(caster) or HeroClassesScript.is_technique(str(ability.id)):
 		return {}
 	if caster.resource_points - int(ability.resource_cost) < int(round(float(caster.max_resource_points) * reserve_fraction)):
 		return {}

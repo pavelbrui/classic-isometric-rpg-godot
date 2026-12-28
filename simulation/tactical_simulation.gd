@@ -6,6 +6,7 @@ signal event_emitted(event: Dictionary)
 const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
 const EnemyAIScript = preload("res://simulation/enemy_ai.gd")
 const TownSystemScript = preload("res://simulation/town_system.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const TICK_RATE := 20.0
 const ACTION_INTERVAL_TICKS := 6
 const MAX_CATCH_UP_STEPS := 8
@@ -292,7 +293,13 @@ func _handle_ability(unit_id: String, target_unit_id: String) -> void:
 	var target_cell: Vector2i = Vector2i(-1, -1)
 	if target != null:
 		target_cell = target.cell
-	_handle_cast_ability(unit_id, "spark", target_cell)
+	# Quick cast is class-aware: Bram power-strikes, Sella volleys.
+	var unit = mission_state.units_by_id.get(unit_id)
+	var ability_id := HeroClassesScript.preferred_quick_ability(unit)
+	if ability_id.is_empty():
+		_emit("command_rejected", "event.ability_rejected", {"unit_id": unit_id, "ability_id": "", "target_cell": target_cell, "reason_key": "ability.error.class_restricted"})
+		return
+	_handle_cast_ability(unit_id, ability_id, target_cell)
 
 func _handle_cast_ability(unit_id: String, ability_id: String, target_value: Variant) -> void:
 	if not is_party_active(unit_id):

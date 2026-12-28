@@ -4,6 +4,7 @@ extends RefCounted
 const ItemDefScript = preload("res://simulation/item_def.gd")
 const InventorySystemScript = preload("res://simulation/inventory_system.gd")
 const CampaignStateScript = preload("res://simulation/campaign_state.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 
 static func build_payload(state: Variant) -> Dictionary:
 	var definitions: Dictionary = {}
@@ -25,6 +26,7 @@ static func apply_payload(state: Variant, payload: Dictionary) -> Array[String]:
 	var target_party: Array[String] = state.party_ids.duplicate()
 	var merged_campaign = CampaignStateScript.from_dictionary(incoming)
 	merged_campaign.party_member_ids = target_party.duplicate()
+	HeroClassesScript.sanitize_campaign_progression(merged_campaign.hero_progression)
 	state.campaign = merged_campaign
 
 	var merged_defs: Dictionary = state.item_defs_by_id.duplicate()

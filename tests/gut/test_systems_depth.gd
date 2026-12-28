@@ -7,8 +7,10 @@ const AlmImporterScript = preload("res://content/alm_importer.gd")
 const UnitStateScript = preload("res://simulation/unit_state.gd")
 
 func _hero(id: String, hp: int, max_hp: int, mana: int) -> Variant:
+	# Autocast is casters-only now: fake casters know mend.
 	return UnitStateScript.from_dictionary({"id": id, "kind": "hero", "cell": [0, 0],
-		"hp": hp, "max_hp": max_hp, "resource": mana, "max_resource": 100})
+		"hp": hp, "max_hp": max_hp, "resource": mana, "max_resource": 100,
+		"abilities": ["mend"]})
 
 func test_autocast_thresholds_and_reserve() -> void:
 	var caster = _hero("hero_a", 100, 100, 100)

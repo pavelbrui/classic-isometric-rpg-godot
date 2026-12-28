@@ -1,6 +1,8 @@
 class_name AbilityResolver
 extends RefCounted
 
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
+
 ## Faction-relative ability resolution: heroes and enemy casters use the
 ## same path. "enemy_unit" means hostile to the caster, "ally_unit" means
 ## same kind as the caster (self allowed), "ground_cell" hits hostiles in
@@ -36,9 +38,10 @@ static func resolve(mission_state: Variant, actor_id: String, ability_id: String
 	var effect: EffectDef = mission_state.effects_by_id[ability.effect_id]
 	var from_scroll := bool(options.get("from_scroll", false))
 	var power := clampf(float(options.get("power", 1.0)), 0.5, 3.0)
-	if actor.has_status("mage_power"):
+	var is_martial: bool = str(ability.school) == "martial"
+	if not is_martial and actor.has_status("mage_power"):
 		power *= 1.25
-	if actor.kind == "hero":
+	if not is_martial and actor.kind == "hero":
 		power *= 1.0 + float(mission_state.enchant_totals(actor.id).get("magic_power", 0.0)) * 0.004
 	if actor.has_status("blessed"):
 		power *= 1.15
@@ -151,6 +154,8 @@ static func _validate(mission_state: Variant, actor_id: String, ability_id: Stri
 	var effect: EffectDef = mission_state.effects_by_id.get(ability.effect_id)
 	if effect == null:
 		return _failure("Unsupported target mode.")
+	if not HeroClassesScript.can_use_ability(actor, ability_id, ability, from_scroll):
+		return _failure("Class cannot use this ability.")
 	var is_ground_targeted := ability.target_mode == "ground_cell"
 	var is_ally_targeted := ability.target_mode == "ally_unit"
 	if ability.target_mode != "enemy_unit" and not is_ground_targeted and not is_ally_targeted:
@@ -279,6 +284,8 @@ static func _failure(reason: String) -> Dictionary:
 			reason_key = "ability.error.not_enough_resource"
 		"Ability is on cooldown.":
 			reason_key = "ability.error.on_cooldown"
+		"Class cannot use this ability.":
+			reason_key = "ability.error.class_restricted"
 		"No living hostile units are affected.":
 			reason_key = "ability.error.no_targets_affected"
 	return {"ok": false, "reason": reason, "reason_key": reason_key}

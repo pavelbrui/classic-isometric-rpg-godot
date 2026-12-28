@@ -36,4 +36,5 @@ func test_sella_is_in_missions_7_and_8_party() -> void:
 		assert_true(state.party_ids.has("hero_sella"), path + " party includes Sella")
 		var sella = state.units_by_id["hero_sella"]
 		assert_eq(sella.range_cells, 4, "Sella is the ranged companion")
-		assert_true(sella.ability_ids.has("frost_shard"))
+		assert_true(sella.ability_ids.has("volley"), "Sella ranger technique, not magic")
+		assert_false(sella.ability_ids.has("frost_shard"), "Sella knows no magic")
