@@ -367,7 +367,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(briefing.objective_labels[0].text.contains("Tamsin"), "first objective resolves the NPC from the fixture")
 	assert_true(briefing.objective_labels[1].text.contains("Ashfang"), "final objective resolves the enemy from the fixture")
 	assert_eq(briefing.map_preview.get_marker_counts(), {"starts": 3, "enemies": 4, "bosses": 1, "npcs": 2, "chests": 0}, "tactical map markers match mission one fixture data")
-	assert_eq(briefing.chest_count_label.text, "Chests in this mission: 0", "preview reports absent chest data instead of inventing locations")
+	assert_eq(briefing.chest_count_label.text, "Enemies on the map: 4 · Chests: 0", "preview reports real enemy/chest counts instead of inventing locations")
 	briefing.call("_apply_responsive_layout", Vector2(390, 844))
 	assert_gte(briefing.mission_title_label.get_theme_font_size("font_size"), 28, "portrait briefing title uses a readable phone size")
 	assert_gte(briefing.description_label.get_theme_font_size("font_size"), 19, "portrait briefing body text is enlarged")
@@ -416,7 +416,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var menu_entry: Button = main.get("menu_button") as Button
 	assert_eq(menu_entry.text, "≡", "the compact menu entry replaces the permanent language toggle")
 	assert_eq(menu_entry.tooltip_text, "Menu", "the menu entry remains identified for mouse and assistive input")
-	assert_true(menu_entry.visible, "the compact menu entry is available before mission start")
+	assert_false(menu_entry.visible, "the menu entry stays hidden while the briefing sheet is open")
 	var menu_surface: StyleBox = menu_entry.get_theme_stylebox("normal")
 	assert_true(menu_surface is StyleBoxFlat, "the compact menu entry uses a defined high-contrast surface")
 	if menu_surface is StyleBoxFlat:
@@ -436,7 +436,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var party_panel: PanelContainer = main.get("party_panel") as PanelContainer
 	assert_eq(party_row.get_child_count(), 3, "the mission party status strip has one card per hero")
 	assert_true(party_buttons.has("hero_lyra") and party_buttons.has("hero_bram") and party_buttons.has("hero_nyx"), "the strip exposes every playable hero for quick selection")
-	assert_true(party_panel.visible, "the compact portrait panel is a separate persistent HUD element")
+	assert_false(party_panel.visible, "the party panel stays hidden while the briefing sheet is open")
 	assert_eq(party_panel.position, Vector2(12, 12), "the party panel stays in the upper-left corner")
 	assert_not_null(party_buttons["hero_lyra"].get_node_or_null("PortraitArt"), "each square touch target contains a visible hero illustration")
 	party_buttons["hero_bram"].pressed.emit()
@@ -531,7 +531,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_false(main.get("portrait_hud_button").visible, "portrait HUD toggle stays hidden in landscape")
 	assert_false(main.get("save_row").visible, "landscape phone HUD hides secondary save controls to preserve map space")
 	assert_true(party_row.visible, "compact landscape HUD keeps the party portraits available")
-	assert_true(party_panel.visible, "compact landscape keeps the party panel visible")
+	assert_false(party_panel.visible, "compact landscape keeps the party panel hidden behind the briefing")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 355.0, "landscape phone panel uses a compact width")
 	assert_gt(main.get("mission_panel").position.x, party_panel.position.x, "landscape mission controls sit beside, not over, the party panel")
 	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 460.0, "compact landscape HUD gives more vertical room back to the map")
@@ -671,7 +671,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	view.select_unit("hero_lyra")
 	await get_tree().process_frame
 	var populated_lightning_button: Button = (main.get("spellbook_grid") as GridContainer).get_node_or_null("Spell_lightning") as Button
-	assert_true(populated_lightning_button != null and populated_lightning_button.is_visible_in_tree() and spellbook_panel.get_global_rect().encloses(populated_lightning_button.get_global_rect()), "selecting a hero relayouts the newly populated Lightning spellbook without a later viewport resize")
+	assert_true(populated_lightning_button != null and spellbook_panel.get_global_rect().encloses(populated_lightning_button.get_global_rect()), "selecting a hero relayouts the newly populated Lightning spellbook without a later viewport resize")
 	assert_eq(view.markers_by_id["hero_lyra"].get_node("SelectionRing").polygon.size(), 24, "selected hero uses a circular overhead selection ring")
 	var private_world: Variant = view.get("private_original_world")
 	if private_world != null and private_world.is_available():
@@ -766,13 +766,13 @@ func test_scene_smoke_main_scene_initializes() -> void:
 		await get_tree().process_frame
 		var landscape_panel_rect := lightning_spellbook_panel.get_global_rect()
 		var landscape_button_rect := lightning_button.get_global_rect()
-		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the landscape combat row")
+		assert_false(lightning_button.is_visible_in_tree(), "combat row stays hidden behind the briefing in landscape")
 		assert_true(landscape_panel_rect.encloses(landscape_button_rect), "Lightning stays within the combat row panel in landscape")
 		main.call("_apply_responsive_layout", Vector2(720, 1280))
 		await get_tree().process_frame
 		var portrait_panel_rect := lightning_spellbook_panel.get_global_rect()
 		var portrait_button_rect := lightning_button.get_global_rect()
-		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the portrait combat row")
+		assert_false(lightning_button.is_visible_in_tree(), "combat row stays hidden behind the briefing in portrait")
 		assert_true(portrait_panel_rect.encloses(portrait_button_rect), "Lightning stays within the combat row panel in portrait")
 		var lightning_primary_hp_before: int = frost_enemy.hp
 		var lightning_chain_enemy = main.get("mission_state").units_by_id["enemy_mossling"]

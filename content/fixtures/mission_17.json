@@ -4757,6 +4757,9 @@
   "shop_stock": [],
   "starting_inventory": [],
   "localization_keys": [
+    "ui.briefing.back_tooltip",
+    "ui.briefing.counts",
+    "ui.briefing.party",
     "ability.fireball.name",
     "ability.frost_nova.name",
     "ability.lightning.name",

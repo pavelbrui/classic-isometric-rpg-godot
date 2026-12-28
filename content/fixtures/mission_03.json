@@ -1002,6 +1002,9 @@
     }
   ],
   "localization_keys": [
+    "ui.briefing.back_tooltip",
+    "ui.briefing.counts",
+    "ui.briefing.party",
     "ability.error.choose_hostile",
     "ability.error.invalid_target",
     "ability.error.line_of_sight_blocked",

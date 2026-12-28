@@ -170,11 +170,14 @@ ui.hud_expand,Show extra controls,Показать дополнительные 
 ui.hud_collapse,Hide extra controls,Скрыть дополнительные кнопки
 ui.mission_switch_action,Change mission,Сменить миссию
 ui.mission_picker,Select mission,Выбор миссии
-ui.briefing.back,Back to mission selection,К выбору миссии
+ui.briefing.back,Back,Назад
+ui.briefing.back_tooltip,Back to mission selection,К выбору миссии
+ui.briefing.party,Your party,Ваш отряд
+ui.briefing.counts,"Enemies on the map: %d · Chests: %d","Врагов на карте: %d · Сундуков: %d"
 ui.briefing.chest_count,Chests in this mission: %d,Сундуки в миссии: %d
 ui.briefing.description,Briefing,Кратко о миссии
 ui.briefing.description.empty,No briefing is available for this mission.,Для этой миссии пока нет описания.
-ui.briefing.legend.boss,Boss / final target,Босс / финальная цель
+ui.briefing.legend.boss,Boss,Босс
 ui.briefing.legend.chest,Chests,Сундуки
 ui.briefing.legend.enemy,Enemies,Враги
 ui.briefing.legend.npc,NPC,Персонаж

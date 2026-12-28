@@ -848,6 +848,9 @@
     }
   ],
   "localization_keys": [
+    "ui.briefing.back_tooltip",
+    "ui.briefing.counts",
+    "ui.briefing.party",
     "ability.spark.name",
     "ability.frost_nova.name",
     "ability.lightning.name",
