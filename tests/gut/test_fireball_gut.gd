@@ -35,7 +35,7 @@ func test_live_fireball_spellbook_ground_target_aoe_and_visual_dedup() -> void:
 
 	var spellbook_grid: GridContainer = game.get("spellbook_grid") as GridContainer
 	var fireball_button: Button = spellbook_grid.get_node_or_null("Spell_fireball") as Button
-	assert_true(fireball_button != null, "Fireball appears as a live spellbook choice for Lyra")
+	assert_true(fireball_button != null, "Fireball appears as a live combat-row choice for Lyra")
 	if fireball_button == null:
 		game.queue_free()
 		await get_tree().process_frame
@@ -44,10 +44,10 @@ func test_live_fireball_spellbook_ground_target_aoe_and_visual_dedup() -> void:
 
 	TranslationServer.set_locale("en")
 	game._refresh_spellbook()
-	assert_eq(fireball_button.text, "Fireball", "the English spellbook name is shown")
+	assert_eq((fireball_button.get_node("Name") as Label).text, "Fireball", "the English combat-row name is shown")
 	TranslationServer.set_locale("ru")
 	game._refresh_spellbook()
-	assert_eq(fireball_button.text, "Огненный шар", "the live spellbook name switches to Russian")
+	assert_eq((fireball_button.get_node("Name") as Label).text, "Огненный шар", "the live combat-row name switches to Russian")
 	TranslationServer.set_locale("en")
 	game._refresh_spellbook()
 

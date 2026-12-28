@@ -655,3 +655,58 @@ ui.voice.preview.bram,"Bram here. My blade is ready.","Брам на месте.
 ui.voice.preview.nyx,"Nyx. I see what the dark hides.","Никс. Я вижу, что прячет тьма."
 ui.voice.preview.sella,"Sella. Keep your lanterns low.","Селла. Держите фонари ниже."
 ui.voice.preview.mira,"Mira. Nobody falls while I stand.","Мира. Никто не падёт, пока я стою."
+ui.spellbook.book,Book,Книга
+ui.spellbook.close,Close book,Закрыть книгу
+ui.spellbook.row_collapse,Hide,Сверн.
+ui.spellbook.row_expand,Row,Ряд
+ui.spellbook.header,%s: learned %d of %d · mana %d/%d,%s: выучено %d из %d · мана %d/%d
+ui.spellbook.school_count,%s %d/%d,%s %d/%d
+ui.spellbook.meta,%s · mana %d · range %d · cooldown %d s · %s,%s · мана %d · дальность %d · перезарядка %d с · %s
+ui.spellbook.seconds,%d s,%d с
+ui.spellbook.cast,Cast,Сотворить
+ui.spellbook.cast_insufficient,Cast (needs %d mana),Сотворить (нужно %d маны)
+ui.spellbook.cast_cooldown,Recharging: %d s,Перезарядка: %d с
+ui.spellbook.cast_locked,Not learned yet,Ещё не выучено
+ui.spellbook.locked_req,"Locked: tier %d spell, learnable around chapter %d of the campaign.","Закрыто: заклинание %d круга, изучается примерно к главе %d кампании."
+ui.spellbook.target.enemy_unit,target: enemy,цель: враг
+ui.spellbook.target.ally_unit,target: ally,цель: союзник
+ui.spellbook.target.ground_cell,target: ground area,цель: область на земле
+ui.school.all,All,Все
+ui.school.fire,Fire,Огонь
+ui.school.frost,Frost,Мороз
+ui.school.storm,Storm,Буря
+ui.school.earth,Earth,Земля
+ui.school.life,Life,Жизнь
+ui.school.shadow,Shadow,Тьма
+ui.school.martial,Martial,Приёмы
+ability.ember_dart.desc,A quick dart of living ember that singes one enemy.,"Быстрый дротик живого угля, обжигающий одного врага."
+ability.fireball.desc,A roaring ball of flame that bursts over a small area.,"Ревущий огненный шар, взрывающийся над небольшой областью."
+ability.flame_wave.desc,A rolling wave of fire that sets nearby enemies burning.,"Каткая волна огня, поджигающая врагов поблизости."
+ability.immolate.desc,Wreathes an enemy in slow flames that keep burning.,"Окутывает врага медленным пламенем, которое долго горит."
+ability.frost_shard.desc,A sharp shard of ice that chills its target.,"Острый осколок льда, сковывающий цель холодом."
+ability.frost_nova.desc,"A ring of frost bursts outward, chilling everyone close.","Кольцо мороза разлетается вокруг, охлаждая всех рядом."
+ability.ice_lance.desc,A long lance of ice hurled with great force.,"Длинное ледяное копьё, брошенное с большой силой."
+ability.blizzard.desc,Calls a howling blizzard down on a wide area.,Призывает воющую метель на широкую область.
+ability.spark.desc,"A cheap, fast spark of storm magic.",Дешёвая и быстрая искра магии бури.
+ability.lightning.desc,A single heavy lightning strike from a clear sky.,Один тяжёлый удар молнии с ясного неба.
+ability.chain_spark.desc,Lightning that leaps from the target to nearby enemies.,"Молния, перескакивающая с цели на врагов рядом."
+ability.thunderclap.desc,A deafening clap of thunder around the caster's target.,Оглушительный раскат грома вокруг цели заклинателя.
+ability.rock_throw.desc,Hurls a heavy stone with magical strength.,Швыряет тяжёлый камень магической силой.
+ability.stone_curse.desc,Turns an enemy to stone for a while.,На время превращает врага в камень.
+ability.quake.desc,The ground heaves and cracks under a wide area.,Земля вздыбливается и трескается под широкой областью.
+ability.stoneskin.desc,"Coats an ally in living stone, hardening their defence.","Покрывает союзника живым камнем, усиливая защиту."
+ability.mend.desc,Warm light knits an ally's wounds closed.,Тёплый свет затягивает раны союзника.
+ability.blessing.desc,A blessing that strengthens an ally for a long while.,"Благословение, надолго усиливающее союзника."
+ability.renewal.desc,Healing rain of light over a friendly area.,Исцеляющий дождь света над дружественной областью.
+ability.sanctuary.desc,A sheltering dome that heals and guards an ally.,"Укрывающий купол, который лечит и защищает союзника."
+ability.shadow_bolt.desc,A bolt of condensed darkness.,"Сгусток сгущённой тьмы, брошенный во врага."
+ability.drain_life.desc,Tears life out of an enemy and feeds the caster.,Вырывает жизнь из врага и питает заклинателя.
+ability.wither.desc,Shadow vines wither an enemy from within.,Теневые лозы иссушают врага изнутри.
+ability.void_nova.desc,A burst of void that tears at everything nearby.,"Вспышка пустоты, рвущая всё вокруг."
+ability.mage_fire_arrow.desc,A cheap arrow of fire that leaves the target burning.,"Дешёвая огненная стрела, оставляющая цель гореть."
+ability.ice_missile.desc,A cheap missile of ice that slows its target.,"Дешёвая ледяная стрела, замедляющая цель."
+ability.stone_missile.desc,"A fast, heavy missile of shaped stone.",Быстрая тяжёлая стрела из обтёсанного камня.
+ability.curse.desc,A curse that weakens enemies around the target.,"Проклятие, ослабляющее врагов вокруг цели."
+ability.wall_of_earth.desc,Raises a wall of earth that blocks the battlefield.,"Поднимает стену земли, перегораживающую поле боя."
+ability.prismatic_spray.desc,A fan of coloured rays that sears one enemy hard.,"Веер цветных лучей, сильно обжигающий одного врага."
+ability.animate_dead.desc,Raises the fallen to fight again for a while.,"Поднимает павших, чтобы они снова сражались некоторое время."

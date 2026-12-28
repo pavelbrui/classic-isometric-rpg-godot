@@ -164,7 +164,7 @@ func test_stone_curse_visual_and_localization_are_bilingual() -> void:
 	await get_tree().process_frame
 	TranslationServer.set_locale(original_locale)
 
-func test_live_spellbook_relocalizes_names_and_stays_in_the_corner() -> void:
+func test_live_combat_row_relocalizes_names_and_stays_in_viewport() -> void:
 	var original_locale := TranslationServer.get_locale()
 	var game := MainScene.instantiate()
 	get_tree().root.add_child(game)
@@ -174,7 +174,7 @@ func test_live_spellbook_relocalizes_names_and_stays_in_the_corner() -> void:
 	view.select_unit("hero_lyra")
 	var spellbook_grid: GridContainer = game.get("spellbook_grid") as GridContainer
 	var spell_button: Button = spellbook_grid.get_node_or_null("Spell_stone_curse") as Button
-	assert_true(spell_button != null, "Lyra's Stone Curse appears as a live spellbook choice")
+	assert_true(spell_button != null, "Lyra's Stone Curse appears as a live combat-row choice")
 	if spell_button == null:
 		game.queue_free()
 		await get_tree().process_frame
@@ -183,7 +183,7 @@ func test_live_spellbook_relocalizes_names_and_stays_in_the_corner() -> void:
 
 	TranslationServer.set_locale("ru")
 	game._refresh_spellbook()
-	assert_eq(spell_button.text, "Окаменение", "the existing spell button refreshes to Russian without rebuilding the spell list")
+	assert_eq((spell_button.get_node("Name") as Label).text, "Окаменение", "the existing spell button refreshes to Russian")
 	view.select_spell("stone_curse")
 	var spellbook_panel: Control = game.get("spellbook_panel") as Control
 	var viewport_size: Vector2 = game.get_viewport_rect().size
@@ -191,7 +191,7 @@ func test_live_spellbook_relocalizes_names_and_stays_in_the_corner() -> void:
 
 	TranslationServer.set_locale("en")
 	game._refresh_spellbook()
-	assert_eq(spell_button.text, "Stone Curse", "the same spell button refreshes back to English")
+	assert_eq((spell_button.get_node("Name") as Label).text, "Stone Curse", "the same spell button refreshes back to English")
 	game.queue_free()
 	await get_tree().process_frame
 	TranslationServer.set_locale(original_locale)
