@@ -5037,6 +5037,13 @@
   "shop_stock": [],
   "starting_inventory": [],
   "localization_keys": [
+    "ui.settings.section.display",
+    "ui.settings.section.game",
+    "ui.settings.section.sound",
+    "ui.shop.stock",
+    "ui.town.section.people",
+    "ui.town.section.places",
+    "ui.town.section.services",
     "ui.settings.reduce_motion",
     "ui.order.attack_move_short",
     "ui.order.stop_short",
