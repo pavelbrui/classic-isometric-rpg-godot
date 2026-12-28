@@ -1649,6 +1649,7 @@
   "dialogues": [
     {
       "id": "dialogue_tamsin",
+      "mode": "scene",
       "speaker_id": "npc_tamsin",
       "text_key": "dialogue.tamsin.greeting",
       "text": "The moss trail is safe again. Ashfang still prowls the old stones.",
@@ -1672,6 +1673,7 @@
     },
     {
       "id": "dialogue_milo",
+      "mode": "flow",
       "speaker_id": "npc_milo",
       "text_key": "dialogue.milo.greeting",
       "text": "Keep your gear ready for the road ahead.",
@@ -2254,6 +2256,10 @@
     "ui.belt.nothing",
     "ui.autocast.no_caster",
     "ui.settings.voice_gender",
+    "ui.settings.dialogue_mode",
+    "ui.dialogue_mode.auto",
+    "ui.dialogue_mode.always_pause",
+    "ui.dialogue_mode.never_pause",
     "ui.voice_gender.auto",
     "ui.voice_gender.male",
     "ui.voice_gender.female",
