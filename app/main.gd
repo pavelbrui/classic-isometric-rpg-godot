@@ -26,6 +26,8 @@ const PackageAScript = preload("res://simulation/package_a.gd")
 const SpellCatalogScript = preload("res://simulation/spell_catalog.gd")
 const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const PotionBeltScript = preload("res://simulation/potion_belt.gd")
+const SpellIconScript = preload("res://presentation/spell_icon.gd")
+const SpellbookOverlayScript = preload("res://presentation/spellbook_overlay.gd")
 
 const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
 const CAMERA_ZOOM_MIN := 0.35
@@ -111,15 +113,19 @@ var spark_button: Button
 var talk_button: Button
 var focus_button: Button
 var frost_button: Button
+## Bottom combat ability row (stone icons) + spellbook overlay.
+## spellbook_panel/grid keep their historic names: the panel is now
+## the combat row, the grid its single row of ability buttons.
 var spellbook_panel: PanelContainer
 var spellbook_scroll: ScrollContainer
-var spellbook_column: VBoxContainer
-var spellbook_title: Label
-var spellbook_hint: Label
 var spellbook_grid: GridContainer
 var spellbook_cancel_button: Button
-var technique_title: Label
-var technique_grid: GridContainer
+var spellbook_overlay: Variant
+var book_button: Button
+var combat_collapse_button: Button
+var combat_row_collapsed: bool = false
+var _combat_signature: String = ""
+var _combat_buttons: Dictionary = {}
 var belt_panel: PanelContainer
 var belt_row: HBoxContainer
 var belt_buttons: Dictionary = {}
@@ -408,6 +414,9 @@ func _process(delta: float) -> void:
 		_refresh_minimap()
 		_refresh_order_bar()
 		_refresh_potion_belt()
+		_refresh_spellbook()
+		if spellbook_overlay != null and spellbook_overlay.is_open():
+			spellbook_overlay.update_dynamic()
 	_refresh_party_status()
 
 func _poll_responsive_layout() -> void:
@@ -696,6 +705,8 @@ func _build_mission_ui() -> void:
 	mission_summary_screen.action_requested.connect(_on_mission_summary_action)
 	mission_summary_screen.dismiss_requested.connect(_close_mission_summary)
 	canvas.add_child(mission_summary_screen)
+	if spellbook_overlay != null:
+		canvas.move_child(spellbook_overlay, -1)
 	_refresh_localized_ui()
 
 
@@ -837,8 +848,10 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 	var narrow := effective_size.x < 700.0
 	for order_button_value in order_buttons.values():
 		var order_button := order_button_value as Button
-		order_button.custom_minimum_size = Vector2(48, 44) if narrow else Vector2(86, 44)
-		order_button.add_theme_font_size_override("font_size", 11 if narrow else 14)
+		var order_button_width := clampf((effective_size.x - 60.0) / 7.0, 44.0, 86.0) if narrow else 86.0
+		order_button.custom_minimum_size = Vector2(order_button_width, 44)
+		order_button.clip_text = narrow
+		order_button.add_theme_font_size_override("font_size", 12 if narrow else 14)
 	order_bar.reset_size()
 	order_bar.size = order_bar.get_combined_minimum_size()
 	var order_x := 12.0 if narrow else maxf(12.0, (effective_size.x - minimap.size.x - 24.0 - order_bar.size.x) * 0.5)
@@ -926,7 +939,7 @@ func _refresh_potion_belt() -> void:
 	var counts: Dictionary = mission_state.belt_counts()
 	var has_caster := PotionBeltScript.party_has_caster(mission_state.party_units())
 	var slots: Array[Dictionary] = PotionBeltScript.visible_slots(counts, has_caster)
-	var signature_parts: Array[String] = [TranslationServer.get_locale()]
+	var signature_parts: Array[String] = [TranslationServer.get_locale(), str(get_viewport_rect().size.x < 700.0)]
 	for slot in slots:
 		signature_parts.append("%s:%d" % [str(slot.slot_id), int(slot.count)])
 	var signature := "|".join(signature_parts)
@@ -944,7 +957,7 @@ func _refresh_potion_belt() -> void:
 		var button := Button.new()
 		button.name = "Belt_" + slot_id
 		button.set_meta("slot_id", slot_id)
-		button.custom_minimum_size = Vector2(50, 48)
+		button.custom_minimum_size = Vector2(44, 48) if get_viewport_rect().size.x < 700.0 else Vector2(50, 48)
 		button.add_theme_font_size_override("font_size", 11)
 		button.icon = load("res://addons/pixel_ui_fantasy/icons/%s.png" % str(icons.get(slot_id, "potion_red"))) as Texture2D
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1104,138 +1117,279 @@ func _close_dialogue() -> void:
 	dialogue_was_running = false
 	_layout_hud_extras(get_viewport_rect().size)
 
+## Bottom combat ability row for the selected hero (spells +
+## techniques with stone-tablet icons) plus the spellbook overlay.
+## The «Книга» button exists only while a caster is in the party;
+## collapsing the row is session-only and keeps Book/belt/orders.
 func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	spellbook_panel = PanelContainer.new()
-	spellbook_panel.name = "CornerSpellbook"
-	spellbook_panel.custom_minimum_size = Vector2(224, 0)
+	spellbook_panel.name = "CombatAbilityRow"
 	spellbook_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	spellbook_panel.theme = ui_theme
-	spellbook_panel.theme_type_variation = &"WindowPanel"
-	spellbook_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spellbook_panel.clip_contents = true
+	var row_style := StyleBoxFlat.new()
+	row_style.bg_color = Color8(36, 28, 20, 242)
+	row_style.border_color = Color8(168, 135, 79)
+	row_style.set_border_width_all(2)
+	row_style.set_corner_radius_all(7)
+	row_style.content_margin_left = 5.0
+	row_style.content_margin_right = 5.0
+	row_style.content_margin_top = 4.0
+	row_style.content_margin_bottom = 4.0
+	spellbook_panel.add_theme_stylebox_override("panel", row_style)
 	canvas.add_child(spellbook_panel)
+	var row := HBoxContainer.new()
+	row.name = "CombatRow"
+	row.add_theme_constant_override("separation", 5)
+	spellbook_panel.add_child(row)
 	spellbook_scroll = ScrollContainer.new()
-	spellbook_scroll.name = "SpellbookScroll"
-	spellbook_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	spellbook_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	spellbook_scroll.name = "CombatRowScroll"
+	spellbook_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	spellbook_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	spellbook_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spellbook_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spellbook_panel.add_child(spellbook_scroll)
-	var column := VBoxContainer.new()
-	spellbook_column = column
-	column.add_theme_constant_override("separation", 4)
-	spellbook_scroll.add_child(column)
-	spellbook_title = Label.new()
-	spellbook_title.name = "SpellbookTitle"
-	spellbook_title.theme_type_variation = &"Ink"
-	spellbook_title.add_theme_font_size_override("font_size", 15)
-	column.add_child(spellbook_title)
-	spellbook_hint = Label.new()
-	spellbook_hint.name = "SpellbookHint"
-	spellbook_hint.theme_type_variation = &"Ink"
-	spellbook_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spellbook_hint.custom_minimum_size = Vector2(192, 30)
-	spellbook_hint.add_theme_font_size_override("font_size", 13)
-	column.add_child(spellbook_hint)
+	row.add_child(spellbook_scroll)
 	spellbook_grid = GridContainer.new()
-	spellbook_grid.name = "SpellbookChoices"
-	spellbook_grid.columns = 2
+	spellbook_grid.name = "CombatAbilities"
+	spellbook_grid.columns = 1
 	spellbook_grid.add_theme_constant_override("h_separation", 4)
-	spellbook_grid.add_theme_constant_override("v_separation", 4)
-	column.add_child(spellbook_grid)
-	# Martial techniques get their own section under the spellbook:
-	# same targeting machinery, never listed as spells.
-	technique_title = Label.new()
-	technique_title.name = "TechniqueTitle"
-	technique_title.theme_type_variation = &"Ink"
-	technique_title.add_theme_font_size_override("font_size", 15)
-	column.add_child(technique_title)
-	technique_grid = GridContainer.new()
-	technique_grid.name = "TechniqueChoices"
-	technique_grid.columns = 2
-	technique_grid.add_theme_constant_override("h_separation", 4)
-	technique_grid.add_theme_constant_override("v_separation", 4)
-	column.add_child(technique_grid)
+	spellbook_grid.add_theme_constant_override("v_separation", 0)
+	spellbook_scroll.add_child(spellbook_grid)
 	spellbook_cancel_button = Button.new()
 	spellbook_cancel_button.name = "CancelSpellTargeting"
-	spellbook_cancel_button.custom_minimum_size = Vector2(0, 46)
-	spellbook_cancel_button.add_theme_font_size_override("font_size", 15)
-	_style_classic_button(spellbook_cancel_button)
+	spellbook_cancel_button.custom_minimum_size = Vector2(64, 62)
+	spellbook_cancel_button.add_theme_font_size_override("font_size", 13)
+	_style_combat_side_button(spellbook_cancel_button)
 	spellbook_cancel_button.pressed.connect(mission_view.cancel_spell_targeting)
-	column.add_child(spellbook_cancel_button)
+	row.add_child(spellbook_cancel_button)
+	book_button = Button.new()
+	book_button.name = "SpellbookBookButton"
+	book_button.custom_minimum_size = Vector2(58, 62)
+	book_button.add_theme_font_size_override("font_size", 14)
+	_style_combat_side_button(book_button)
+	book_button.pressed.connect(_toggle_spellbook)
+	row.add_child(book_button)
+	combat_collapse_button = Button.new()
+	combat_collapse_button.name = "CombatRowCollapse"
+	combat_collapse_button.custom_minimum_size = Vector2(52, 62)
+	combat_collapse_button.add_theme_font_size_override("font_size", 12)
+	_style_combat_side_button(combat_collapse_button)
+	combat_collapse_button.pressed.connect(_toggle_combat_row_collapsed)
+	row.add_child(combat_collapse_button)
+	spellbook_overlay = SpellbookOverlayScript.new()
+	spellbook_overlay.setup(mission_state, mission_view, simulation)
+	spellbook_overlay.cast_requested.connect(_on_spellbook_cast_requested)
+	spellbook_overlay.autocast_mode_requested.connect(_cycle_autocast_mode)
+	spellbook_overlay.offensive_autocast_requested.connect(_cycle_offensive_autocast)
+	canvas.add_child(spellbook_overlay)
 	_refresh_spellbook()
 
-func _refresh_spellbook(_ability_id: String = "") -> void:
-	if spellbook_panel == null or mission_view == null:
+func _style_combat_side_button(button: Button) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color8(58, 44, 28)
+	normal.border_color = Color8(168, 135, 79)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(6)
+	normal.content_margin_left = 4.0
+	normal.content_margin_right = 4.0
+	button.add_theme_stylebox_override("normal", normal)
+	var hover: StyleBoxFlat = normal.duplicate()
+	hover.bg_color = Color8(78, 60, 36)
+	button.add_theme_stylebox_override("hover", hover)
+	var pressed: StyleBoxFlat = normal.duplicate()
+	pressed.bg_color = Color8(110, 87, 54)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_color_override("font_color", Color8(245, 232, 200))
+	button.add_theme_color_override("font_hover_color", Color8(255, 244, 214))
+	button.add_theme_color_override("font_pressed_color", Color8(255, 244, 214))
+
+func _combat_hero() -> Variant:
+	if mission_state == null or mission_view == null:
+		return null
+	var hero = mission_state.units_by_id.get(str(mission_view.selected_unit_id))
+	if hero != null and hero.kind == "hero":
+		return hero
+	for hero_id in mission_view.selected_unit_ids:
+		hero = mission_state.units_by_id.get(str(hero_id))
+		if hero != null and hero.kind == "hero":
+			return hero
+	return null
+
+## Selected hero's row: known catalog spells in catalog order, then
+## any other known magic, then martial techniques.
+func _combat_ability_ids(hero: Variant) -> Array[String]:
+	var result: Array[String] = []
+	if hero == null:
+		return result
+	for spell_id in SpellCatalogScript.spell_ids():
+		if hero.ability_ids.has(spell_id) and mission_state.abilities_by_id.has(spell_id) \
+				and HeroClassesScript.can_use_ability(hero, spell_id, mission_state.abilities_by_id[spell_id]):
+			result.append(spell_id)
+	for ability_id_value in hero.ability_ids:
+		var ability_id := str(ability_id_value)
+		if result.has(ability_id) or HeroClassesScript.is_technique(ability_id):
+			continue
+		if mission_state.abilities_by_id.has(ability_id) \
+				and HeroClassesScript.can_use_ability(hero, ability_id, mission_state.abilities_by_id[ability_id]):
+			result.append(ability_id)
+	for technique_id in HeroClassesScript.techniques_for(str(hero.id)):
+		if hero.ability_ids.has(technique_id) and mission_state.abilities_by_id.has(technique_id):
+			result.append(technique_id)
+	return result
+
+func _toggle_combat_row_collapsed() -> void:
+	combat_row_collapsed = not combat_row_collapsed
+	_combat_signature = ""
+	_refresh_spellbook()
+	_apply_responsive_layout()
+
+func _toggle_spellbook() -> void:
+	if spellbook_overlay == null:
 		return
-	spellbook_title.text = tr("ui.spellbook.title")
-	spellbook_cancel_button.text = tr("ui.cancel")
-	var spell_ids: Array[String] = mission_view.available_spell_ids()
-	var existing_ids: Array[String] = []
-	for child in spellbook_grid.get_children():
-		existing_ids.append(str(child.get_meta("ability_id", "")))
-	if existing_ids != spell_ids:
+	if spellbook_overlay.is_open():
+		spellbook_overlay.close_book()
+		return
+	var selected_id := str(mission_view.selected_unit_id) if mission_view != null else ""
+	if spellbook_overlay.open_book(selected_id):
+		spellbook_overlay.layout_book(get_viewport_rect().size)
+		spellbook_overlay.refresh()
+
+func _on_spellbook_cast_requested(hero_id: String, spell_id: String) -> void:
+	if spellbook_overlay != null:
+		spellbook_overlay.close_book()
+	# Existing targeting: select that hero, arm the spell; the
+	# range ring and walk-and-cast take over from here.
+	mission_view.select_unit(hero_id)
+	if str(mission_view.selected_ability_id) == spell_id:
+		mission_view.cancel_spell_targeting()
+	mission_view.select_spell(spell_id)
+	_refresh_spellbook()
+
+## While the book is open combat hotkeys must not fire: swallow
+## keys here (before the input router), Esc/backquote close it.
+func _input(event: InputEvent) -> void:
+	if spellbook_overlay == null or not spellbook_overlay.is_open():
+		return
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo and key.keycode in [KEY_ESCAPE, KEY_QUOTELEFT]:
+			spellbook_overlay.close_book()
+		get_viewport().set_input_as_handled()
+
+func _refresh_spellbook(_ability_id: String = "") -> void:
+	if spellbook_panel == null or mission_view == null or mission_state == null:
+		return
+	var hero = _combat_hero()
+	var ability_ids := _combat_ability_ids(hero)
+	var has_caster := SpellbookOverlayScript.party_has_caster(mission_state.party_units())
+	var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
+	var state: Dictionary = SpellbookOverlayScript.combat_row_state(
+		combat_row_collapsed, has_caster, targeting)
+	var narrow := get_viewport_rect().size.x < 700.0
+	# Locale is not in the signature: names/tooltips refresh in
+	# place below so a locale switch never frees a live button.
+	var signature := "|".join([
+		str(hero.id) if hero != null else "", ",".join(ability_ids),
+		str(combat_row_collapsed), str(has_caster), str(narrow)])
+	if signature != _combat_signature:
+		_combat_signature = signature
 		for child in spellbook_grid.get_children():
 			spellbook_grid.remove_child(child)
 			child.free()
-		for ability_id in spell_ids:
+		_combat_buttons.clear()
+		spellbook_grid.columns = maxi(1, ability_ids.size())
+		var button_size := Vector2(54, 62) if narrow else Vector2(58, 64)
+		for ability_id in ability_ids:
+			var ability = mission_state.abilities_by_id.get(ability_id)
 			var button := Button.new()
-			button.name = "Spell_%s" % ability_id
+			button.name = ("Technique_" if HeroClassesScript.is_technique(ability_id) else "Spell_") + ability_id
 			button.set_meta("ability_id", ability_id)
-			button.text = mission_view.localized_ability_name(ability_id)
 			button.toggle_mode = true
-			button.custom_minimum_size = Vector2(102, 48)
-			button.add_theme_font_size_override("font_size", 15)
-			_style_classic_button(button)
+			button.custom_minimum_size = button_size
+			button.tooltip_text = mission_view.localized_ability_name(ability_id)
+			var icon = SpellIconScript.new()
+			icon.name = "Icon"
+			icon.position = Vector2((button_size.x - 40.0) * 0.5, 2)
+			icon.size = Vector2(40, 40)
+			icon.setup(ability_id, str(ability.school) if ability != null else "")
+			button.add_child(icon)
+			var badge := Label.new()
+			badge.name = "Badge"
+			badge.position = Vector2(button_size.x - 27.0, 1)
+			badge.size = Vector2(26, 18)
+			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.add_theme_font_size_override("font_size", 11)
+			var badge_style := StyleBoxFlat.new()
+			badge_style.bg_color = Color8(24, 18, 12, 225)
+			badge_style.border_color = Color8(168, 135, 79)
+			badge_style.set_border_width_all(1)
+			badge_style.set_corner_radius_all(6)
+			badge.add_theme_stylebox_override("normal", badge_style)
+			button.add_child(badge)
+			var name_label := Label.new()
+			name_label.name = "Name"
+			name_label.text = mission_view.localized_ability_name(ability_id)
+			name_label.position = Vector2(1, 43)
+			name_label.size = Vector2(button_size.x - 2.0, 19)
+			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_label.clip_text = true
+			name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			name_label.add_theme_font_size_override("font_size", 10)
+			name_label.add_theme_color_override("font_color", Color8(245, 232, 200))
+			button.add_child(name_label)
 			button.pressed.connect(mission_view.select_spell.bind(ability_id))
 			spellbook_grid.add_child(button)
-	for child in spellbook_grid.get_children():
-		var spell_button := child as Button
-		if spell_button != null:
-			var ability_id := str(spell_button.get_meta("ability_id", ""))
-			spell_button.text = mission_view.localized_ability_name(ability_id)
-			spell_button.button_pressed = ability_id == mission_view.selected_ability_id
-	var technique_ids: Array[String] = mission_view.available_technique_ids()
-	technique_title.text = tr("ui.techniques.title")
-	technique_title.visible = not technique_ids.is_empty()
-	technique_grid.visible = not technique_ids.is_empty()
-	var existing_techniques: Array[String] = []
-	for child in technique_grid.get_children():
-		existing_techniques.append(str(child.get_meta("ability_id", "")))
-	if existing_techniques != technique_ids:
-		for child in technique_grid.get_children():
-			technique_grid.remove_child(child)
-			child.free()
-		for ability_id in technique_ids:
-			var button := Button.new()
-			button.name = "Technique_%s" % ability_id
-			button.set_meta("ability_id", ability_id)
-			button.text = mission_view.localized_ability_name(ability_id)
-			button.tooltip_text = tr("ui.techniques.hint")
-			button.toggle_mode = true
-			button.custom_minimum_size = Vector2(102, 48)
-			button.add_theme_font_size_override("font_size", 15)
-			_style_classic_button(button)
-			button.pressed.connect(mission_view.select_spell.bind(ability_id))
-			technique_grid.add_child(button)
-	for child in technique_grid.get_children():
-		var technique_button := child as Button
-		if technique_button != null:
-			var ability_id := str(technique_button.get_meta("ability_id", ""))
-			technique_button.text = mission_view.localized_ability_name(ability_id)
-			technique_button.button_pressed = ability_id == mission_view.selected_ability_id
-	var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
-	spellbook_cancel_button.visible = targeting
-	if targeting:
-		var selected_name: String = mission_view.localized_ability_name(mission_view.selected_ability_id)
-		spellbook_hint.text = tr("ui.spell_target_hint") % [selected_name]
-	elif spell_ids.is_empty() and technique_ids.is_empty():
-		spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
-	elif spell_ids.is_empty():
-		spellbook_hint.text = tr("ui.techniques.hint")
-	else:
-		spellbook_hint.text = tr("ui.spellbook.select_prompt")
-	spellbook_panel.visible = true
+			_combat_buttons[ability_id] = button
+	# In-place dynamic state: badges, cooldowns, targeting highlight.
+	for ability_id in _combat_buttons.keys():
+		var button: Button = _combat_buttons[ability_id]
+		var ability = mission_state.abilities_by_id.get(str(ability_id))
+		if ability == null or hero == null:
+			continue
+		var cooldown := int(hero.cooldowns_by_ability.get(str(ability_id), 0))
+		var is_technique := HeroClassesScript.is_technique(str(ability_id))
+		var insufficient := not is_technique \
+			and HeroClassesScript.effective_resource(hero) < int(ability.resource_cost)
+		var active: bool = str(ability_id) == str(mission_view.selected_ability_id)
+		button.button_pressed = active
+		button.disabled = cooldown > 0 or not hero.is_alive()
+		button.tooltip_text = mission_view.localized_ability_name(str(ability_id))
+		var name_label := button.get_node_or_null("Name") as Label
+		if name_label != null:
+			name_label.text = mission_view.localized_ability_name(str(ability_id))
+		var badge := button.get_node_or_null("Badge") as Label
+		if badge != null:
+			if cooldown > 0:
+				badge.text = tr("ui.spellbook.seconds") % SpellbookOverlayScript.cooldown_seconds(cooldown)
+			elif is_technique:
+				badge.text = tr("ui.spellbook.seconds") % SpellbookOverlayScript.cooldown_seconds(int(ability.cooldown_ticks))
+			else:
+				badge.text = str(int(ability.resource_cost))
+			badge.add_theme_color_override("font_color",
+				Color8(255, 110, 90) if insufficient else Color8(245, 232, 200))
+		var icon = button.get_node_or_null("Icon")
+		if icon != null:
+			icon.set_icon_state(cooldown > 0 or insufficient or not hero.is_alive(), active)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color8(74, 58, 34) if active else Color8(43, 34, 24)
+		style.border_color = Color8(255, 223, 138) if active else Color8(110, 87, 54)
+		style.set_border_width_all(3 if active else 2)
+		style.set_corner_radius_all(6)
+		button.add_theme_stylebox_override("normal", style)
+		var pressed_style: StyleBoxFlat = style.duplicate()
+		pressed_style.bg_color = Color8(96, 74, 42)
+		button.add_theme_stylebox_override("pressed", pressed_style)
+		button.add_theme_stylebox_override("hover", pressed_style)
+		var disabled_style: StyleBoxFlat = style.duplicate()
+		disabled_style.bg_color = Color8(34, 28, 22)
+		button.add_theme_stylebox_override("disabled", disabled_style)
+	spellbook_scroll.visible = bool(state.abilities_visible)
+	spellbook_cancel_button.visible = bool(state.cancel_visible)
+	spellbook_cancel_button.text = tr("ui.cancel")
+	book_button.visible = bool(state.book_visible)
+	book_button.text = tr("ui.spellbook.book")
+	book_button.tooltip_text = tr("ui.spellbook.title")
+	combat_collapse_button.text = tr(str(state.collapse_label_key))
+	spellbook_panel.visible = not town_hub_active
 	var viewport_size := get_viewport_rect().size
 	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
 		_layout_spellbook(viewport_size)
@@ -1578,43 +1732,59 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 		if camera != null:
 			camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
 
+## Combat row sits above the potion belt, left of the minimap on
+## narrow screens; the minimap then lifts above the row so the
+## whole bottom stack (orders / belt / row / minimap) fits 390x844.
 func _layout_spellbook(effective_size: Vector2) -> void:
 	if spellbook_panel == null:
 		return
-	var safe_margin := 12.0
-	var maximum_width := maxf(140.0, effective_size.x - safe_margin * 2.0)
-	var maximum_height := maxf(96.0, effective_size.y - safe_margin * 2.0)
-	spellbook_panel.custom_minimum_size.x = minf(232.0, maximum_width)
-	var frame_minimum_height := 20.0
-	var frame_style := spellbook_panel.get_theme_stylebox("panel", "WindowPanel")
-	if frame_style != null:
-		frame_minimum_height = frame_style.get_minimum_size().y
-	var maximum_content_height := maxf(48.0, maximum_height - frame_minimum_height)
-	spellbook_scroll.custom_minimum_size.y = minf(spellbook_column.get_combined_minimum_size().y, maximum_content_height)
+	var narrow := effective_size.x < 700.0
+	# The scroll area must claim the abilities' width (a
+	# ScrollContainer reports ~0 minimum on its own), capped so
+	# the side buttons always stay on screen.
+	var right_limit0 := effective_size.x - 12.0
+	if minimap != null and minimap.visible:
+		right_limit0 = minimap.position.x - 12.0
+	var side_width := 58.0 + 52.0 + 25.0
+	if spellbook_cancel_button != null and spellbook_cancel_button.visible:
+		side_width += 69.0
+	if book_button != null and not book_button.visible:
+		side_width -= 63.0
+	var grid_width := spellbook_grid.get_combined_minimum_size().x if spellbook_grid != null else 0.0
+	spellbook_scroll.custom_minimum_size.x = 0.0 if combat_row_collapsed else clampf(
+		grid_width, 0.0, maxf(60.0, right_limit0 - 12.0 - side_width))
 	spellbook_panel.reset_size()
-	var measured_size := spellbook_panel.get_combined_minimum_size()
-	spellbook_panel.size = Vector2(minf(measured_size.x, maximum_width), minf(measured_size.y, maximum_height))
-	var x := maxf(safe_margin, effective_size.x - spellbook_panel.size.x - safe_margin)
-	spellbook_panel.position = Vector2(x, safe_margin)
+	var content_size := spellbook_panel.get_combined_minimum_size()
+	var belt_top := effective_size.y - 130.0
+	if belt_panel != null and belt_panel.visible:
+		belt_top = belt_panel.position.y
+	elif order_bar != null and order_bar.visible:
+		belt_top = order_bar.position.y
+	var right_limit := effective_size.x - 12.0
+	if minimap != null and minimap.visible:
+		right_limit = minimap.position.x - 12.0
+	var available_width := maxf(150.0, right_limit - 12.0)
+	var width := minf(content_size.x, available_width)
+	if combat_row_collapsed:
+		width = minf(content_size.x, available_width)
+	spellbook_panel.size = Vector2(width, content_size.y)
+	spellbook_panel.position = Vector2(12.0, belt_top - content_size.y - 8.0)
+	if narrow and minimap != null and minimap.visible:
+		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0,
+			spellbook_panel.position.y - minimap.size.y - 8.0)
+	if spellbook_overlay != null and spellbook_overlay.is_open():
+		spellbook_overlay.layout_book(effective_size)
 
 func _layout_menu_button(effective_size: Vector2) -> void:
-	if menu_button == null or party_panel == null or spellbook_panel == null:
+	if menu_button == null or party_panel == null:
 		return
 	menu_button.size = Vector2(48, 48)
-	var party_right := party_panel.position.x + party_panel.size.x
-	var spellbook_left := spellbook_panel.position.x
-	var gap := spellbook_left - party_right
-	var x := 0.0
+	# Top-right corner; the combat row lives at the bottom now.
+	var x := maxf(8.0, effective_size.x - menu_button.size.x - 12.0)
 	var y := 12.0
-	if gap >= menu_button.size.x + 12.0:
-		x = party_right + (gap - menu_button.size.x) * 0.5
-	else:
-		x = effective_size.x - menu_button.size.x - 12.0
-		y = maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 8.0
-		if y + menu_button.size.y > effective_size.y - 8.0:
-			y = maxf(8.0, effective_size.y - menu_button.size.y - 8.0)
-	var maximum_x := maxf(8.0, effective_size.x - menu_button.size.x - 8.0)
-	menu_button.position = Vector2(clampf(x, 8.0, maximum_x), y)
+	if x < party_panel.position.x + party_panel.size.x + 8.0:
+		y = party_panel.position.y + party_panel.size.y + 8.0
+	menu_button.position = Vector2(x, y)
 
 func _battlefield_world_bounds() -> Rect2:
 	if mission_state == null:
@@ -1628,9 +1798,9 @@ func _battlefield_world_bounds() -> Rect2:
 func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
 	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
 		return
-	var top_controls_bottom := maxf(maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y), menu_button.position.y + menu_button.size.y)
+	var top_controls_bottom := maxf(party_panel.position.y + party_panel.size.y, menu_button.position.y + menu_button.size.y)
 	var safe_top := top_controls_bottom + 16.0
-	var safe_bottom := effective_size.y - 12.0 if has_started else mission_panel.position.y - 16.0
+	var safe_bottom := (spellbook_panel.position.y - 12.0 if spellbook_panel != null and spellbook_panel.visible else effective_size.y - 12.0) if has_started else mission_panel.position.y - 16.0
 	if safe_bottom <= safe_top:
 		return
 	var safe_center_y := (safe_top + safe_bottom) * 0.5
@@ -1732,7 +1902,7 @@ func _set_town_hub_active(active: bool) -> void:
 	town_hub_active = active
 	if active:
 		town_hub_saved_visibility.clear()
-		for item in [mission_view, mission_panel, party_panel, spellbook_panel, menu_button, minimap, order_bar, objective_panel, dialogue_panel, belt_panel]:
+		for item in [mission_view, mission_panel, party_panel, spellbook_panel, spellbook_overlay, menu_button, minimap, order_bar, objective_panel, dialogue_panel, belt_panel]:
 			if item is CanvasItem:
 				town_hub_saved_visibility.append({"item": item, "visible": item.visible})
 				item.visible = false
@@ -2397,6 +2567,10 @@ func _refresh_localized_ui() -> void:
 	_refresh_order_bar()
 	_refresh_objective()
 	_refresh_party_status()
+	_combat_signature = ""
+	_refresh_spellbook()
+	if spellbook_overlay != null and spellbook_overlay.is_open():
+		spellbook_overlay.refresh()
 	if mission_view != null:
 		mission_view.refresh_localized_view()
 		_on_selection_changed(str(mission_view.selected_unit_id))
@@ -2935,6 +3109,9 @@ func _toggle_hold_stance() -> void:
 	simulation.resolve_paused_commands()
 
 func _cancel_current_mode() -> void:
+	if spellbook_overlay != null and spellbook_overlay.is_open():
+		spellbook_overlay.close_book()
+		return
 	if mission_view == null:
 		return
 	if not str(mission_view.selected_ability_id).is_empty():

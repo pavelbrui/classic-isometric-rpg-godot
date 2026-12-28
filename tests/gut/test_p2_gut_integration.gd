@@ -539,7 +539,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_lte(spellbook_panel.position.x + spellbook_panel.size.x, 1298.0, "landscape spellbook stays inside the right edge")
 	assert_lte(spellbook_panel.position.y + spellbook_panel.size.y, 600.0, "landscape spellbook stays inside the bottom edge")
 	assert_gte(menu_entry.position.x, party_panel.position.x + party_panel.size.x, "landscape menu entry sits clear of party touch targets")
-	assert_lte(menu_entry.position.x + menu_entry.size.x, spellbook_panel.position.x, "landscape menu entry stays clear of the spellbook")
+	assert_lte(menu_entry.position.y + menu_entry.size.y, spellbook_panel.position.y, "landscape menu entry stays clear of the combat row")
 	assert_eq(menu_entry.size, Vector2(48, 48), "the compact menu entry keeps a touch-friendly target")
 	main.call("_apply_responsive_layout", Vector2(390, 844))
 	assert_true(main.get("portrait_hud_button").visible, "portrait phone HUD exposes a details toggle")
@@ -555,7 +555,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_gte(spellbook_panel.position.y, 8.0, "portrait spellbook stays below the safe top inset")
 	assert_lte(spellbook_panel.position.x + spellbook_panel.size.x, 390.0, "portrait spellbook stays inside the right edge")
 	assert_lte(spellbook_panel.position.y + spellbook_panel.size.y, 844.0, "portrait spellbook stays inside the bottom edge")
-	assert_gte(menu_entry.position.y, maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y), "narrow portrait menu entry sits below the corner controls")
+	assert_lte(menu_entry.position.y + menu_entry.size.y, spellbook_panel.position.y, "narrow portrait menu entry stays clear of the bottom combat row")
 	assert_lte(menu_entry.position.x + menu_entry.size.x, 390.0, "portrait menu entry stays inside the right edge")
 	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 420.0, "compact portrait HUD leaves most of the map visible")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 354.0, "portrait phone panel stays within the 390 px viewport")
@@ -571,7 +571,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var portrait_map_center := portrait_bounds.get_center()
 	var rendered_map_center_x := 600.0 * 0.5 + (portrait_map_center.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
 	var rendered_map_center_y := 1298.0 * 0.5 + (portrait_map_center.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	var portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
+	var portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, menu_entry.position.y + menu_entry.size.y) + 16.0
 	var portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
 	var active_private_world: Variant = main.get("private_original_world")
 	if active_private_world != null and active_private_world.is_available():
@@ -583,7 +583,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_eq(synthetic_bounds, GridMathScript.map_bounds(portrait_mission.width, portrait_mission.height), "synthetic map bounds fall back to the iso diamond extent")
 	main.set("private_original_world", saved_private_world)
 	assert_true(absf(rendered_map_center_x - 600.0 * 0.5) < 1.0, "portrait battlefield is horizontally centered beneath the top controls")
-	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/spellbook and the action HUD")
+	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/menu and the action HUD")
 	assert_true(is_equal_approx(portrait_camera.zoom.y, (portrait_safe_bottom - portrait_safe_top) / portrait_map_height), "390×844 portrait uses the full safe corridor without an extra world-space gutter")
 	var portrait_map_left_x := 600.0 * 0.5 + (portrait_bounds.position.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
 	var portrait_map_right_x := 600.0 * 0.5 + (portrait_bounds.position.x + portrait_map_width + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
@@ -609,7 +609,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	touch_router.queue_free()
 	main.call("_apply_responsive_layout", Vector2(600, 1066))
 	var tall_portrait_bounds: Rect2 = main.call("_battlefield_world_bounds")
-	var tall_portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, spellbook_panel.position.y + spellbook_panel.size.y) + 16.0
+	var tall_portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, menu_entry.position.y + menu_entry.size.y) + 16.0
 	var tall_portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
 	var tall_portrait_map_top := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
 	var tall_portrait_map_bottom := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + tall_portrait_bounds.size.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
@@ -758,22 +758,22 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var lightning_button: Button = null
 	if lightning_grid != null:
 		lightning_button = lightning_grid.get_node_or_null("Spell_lightning") as Button
-	assert_true(lightning_button != null, "Lightning appears in the corner spellbook as a selectable spell")
+	assert_true(lightning_button != null, "Lightning appears in the combat row as a selectable spell")
 	var lightning_spellbook_panel: PanelContainer = main.get("spellbook_panel") as PanelContainer
-	assert_true(lightning_spellbook_panel != null, "the spellbook panel remains available for responsive layout")
+	assert_true(lightning_spellbook_panel != null, "the combat row panel remains available for responsive layout")
 	if lightning_button != null:
 		main.call("_apply_responsive_layout", Vector2(1280, 720))
 		await get_tree().process_frame
 		var landscape_panel_rect := lightning_spellbook_panel.get_global_rect()
 		var landscape_button_rect := lightning_button.get_global_rect()
-		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the landscape spellbook")
-		assert_true(landscape_panel_rect.encloses(landscape_button_rect), "Lightning stays within the spellbook panel in landscape")
+		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the landscape combat row")
+		assert_true(landscape_panel_rect.encloses(landscape_button_rect), "Lightning stays within the combat row panel in landscape")
 		main.call("_apply_responsive_layout", Vector2(720, 1280))
 		await get_tree().process_frame
 		var portrait_panel_rect := lightning_spellbook_panel.get_global_rect()
 		var portrait_button_rect := lightning_button.get_global_rect()
-		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the portrait spellbook")
-		assert_true(portrait_panel_rect.encloses(portrait_button_rect), "Lightning stays within the spellbook panel in portrait")
+		assert_true(lightning_button.is_visible_in_tree(), "Lightning remains visible in the portrait combat row")
+		assert_true(portrait_panel_rect.encloses(portrait_button_rect), "Lightning stays within the combat row panel in portrait")
 		var lightning_primary_hp_before: int = frost_enemy.hp
 		var lightning_chain_enemy = main.get("mission_state").units_by_id["enemy_mossling"]
 		var lightning_chain_hp_before: int = lightning_chain_enemy.hp
@@ -811,8 +811,8 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("is_simulation_running"), "start button resumes the simulation")
 	assert_false(main.get("mission_panel").visible, "the large utility panel disappears once active play begins")
 	assert_false(main.get("main_action_row").visible, "Hero and Talk controls are not permanently displayed during combat")
-	assert_false(main.get("ability_row").visible, "duplicate spell buttons yield the screen to the corner spellbook")
-	assert_true(main.get("party_panel").visible and main.get("spellbook_panel").visible, "party selection and spell targeting stay accessible during combat")
+	assert_false(main.get("ability_row").visible, "duplicate spell buttons yield the screen to the combat row")
+	assert_true(main.get("party_panel").visible and main.get("spellbook_panel").visible, "party selection and combat row stay accessible during combat")
 	assert_true(menu_entry.visible, "the small menu entry remains available during combat")
 	simulation.accumulator = 0.0
 	var speed_test_tick: int = simulation.tick_count
