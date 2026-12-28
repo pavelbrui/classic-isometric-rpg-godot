@@ -1,161 +1,510 @@
 class_name OriginalActor
 extends Node2D
 
+## Upright isometric figures drawn from code (original art). Origin = feet.
+## `facing` flips the figure, `walk_phase` (0..1, -1 idle) bobs and swings
+## legs/arms so movement reads as walking instead of sliding.
+
 var unit_id: String = ""
 var unit_kind: String = "hero"
+var unit_form: String = ""
+var facing: float = 1.0
+var walk_phase: float = -1.0
+var local_texture: Texture2D = null
+var shadow_texture: Texture2D = null
+var contour_texture: Texture2D = null
+var is_selected: bool = false
+## Equipped gear by slot -> {material, quality, form, base,
+## armor_bonus, damage_bonus, enchanted}. Empty = signature hero
+## gear (authored look); once set_equipment() runs, the figure
+## mirrors the real inventory (batch 10 tail).
+var equipment: Dictionary = {}
+var equipment_known: bool = false
+
+const MATERIAL_COLORS := {
+	"copper": Color8(176, 102, 62), "bronze": Color8(150, 110, 62),
+	"iron": Color8(128, 134, 140), "steel": Color8(172, 182, 192),
+	"silver": Color8(205, 212, 220), "mithril": Color8(150, 205, 215),
+	"adamantine": Color8(96, 88, 120), "gold": Color8(214, 178, 84),
+	"leather": Color8(122, 84, 52), "wood": Color8(120, 86, 52),
+	"cloth": Color8(110, 104, 120), "bone": Color8(216, 206, 182),
+	"crystal": Color8(170, 225, 240), "obsidian": Color8(52, 48, 66),
+	"dragon_leather": Color8(96, 140, 92), "magic_wood": Color8(140, 104, 160),
+	"meteor": Color8(150, 96, 80),
+}
+
+const SpriteSlotsScript := preload("res://presentation/sprite_slots.gd")
 
 func configure(unit: Variant) -> void:
 	unit_id = str(unit.get("id"))
 	unit_kind = str(unit.get("kind"))
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	unit_form = str(unit.get("form"))
+	# Player's own extracted sprite for this form, when present under
+	# user://sprites; procedural drawing remains the fallback.
+	local_texture = null
+	shadow_texture = null
+	contour_texture = null
+	if unit_kind in ["enemy", "npc"]:
+		var slot := SpriteSlotsScript.slot_for_form(unit_form)
+		if not slot.is_empty():
+			var owner := int(unit.get("script_owner")) if unit.get("script_owner") != null else 0
+			var grade := int(unit.get("grade")) if unit.get("grade") != null else 1
+			local_texture = SpriteSlotsScript.load_local_sprite_recolored(slot, owner, grade)
+			if local_texture != null:
+				shadow_texture = SpriteSlotsScript.silhouette_texture(slot, owner, grade, "shadow")
+				contour_texture = SpriteSlotsScript.silhouette_texture(slot, owner, grade, "contour")
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	queue_redraw()
 
+func set_equipment(next_equipment: Dictionary) -> void:
+	if equipment_known and equipment == next_equipment:
+		return
+	equipment = next_equipment.duplicate(true)
+	equipment_known = true
+	queue_redraw()
+
+func _gear_color(slot: String, fallback: Color) -> Color:
+	var record: Dictionary = equipment.get(slot, {})
+	return MATERIAL_COLORS.get(str(record.get("material", "")), fallback)
+
+func _gear_form(slot: String) -> String:
+	var record: Dictionary = equipment.get(slot, {})
+	var form := str(record.get("form", ""))
+	return form if not form.is_empty() else str(record.get("base", ""))
+
+func set_selected(next_selected: bool) -> void:
+	if is_selected != next_selected:
+		is_selected = next_selected
+		queue_redraw()
+
+func set_pose(next_facing: float, next_walk_phase: float) -> void:
+	var changed := not is_equal_approx(facing, next_facing) or not is_equal_approx(walk_phase, next_walk_phase)
+	facing = next_facing
+	walk_phase = next_walk_phase
+	if changed:
+		queue_redraw()
+
+func _bob() -> float:
+	if walk_phase < 0.0:
+		return 0.0
+	return -absf(sin(walk_phase * TAU)) * 2.2
+
+func _swing() -> float:
+	if walk_phase < 0.0:
+		return 0.0
+	return sin(walk_phase * TAU) * 5.0
+
 func _draw() -> void:
-	if unit_kind == "enemy":
+	_ellipse(Vector2(2, 2), 13.0, 5.0, Color(0.02, 0.04, 0.02, 0.42))
+	if local_texture != null:
+		var size := local_texture.get_size()
+		var target_height := 54.0
+		var target_width := target_height * size.x / maxf(size.y, 1.0)
+		var rect := Rect2(Vector2(-target_width * 0.5, -target_height + _bob()), Vector2(target_width, target_height))
+		if shadow_texture != null:
+			var shadow_size := shadow_texture.get_size()
+			var shadow_width := target_height * shadow_size.x / maxf(shadow_size.y, 1.0)
+			# Sheared silhouette anchored at the feet row.
+			draw_texture_rect(shadow_texture, Rect2(Vector2(-target_width * 0.5, -target_height), Vector2(shadow_width, target_height)), false, Color.WHITE, facing < 0.0)
+		if is_selected and contour_texture != null:
+			draw_texture_rect(contour_texture, rect, false, Color.WHITE, facing < 0.0)
+		draw_texture_rect(local_texture, rect, false, Color.WHITE, facing < 0.0)
+		return
+	if unit_form == "caravan":
+		_draw_caravan()
+	elif unit_form == "lever":
+		_draw_lever()
+	elif unit_kind == "enemy":
 		_draw_enemy()
 	else:
 		_draw_humanoid()
 
-func _draw_humanoid() -> void:
-	var coat := Color8(57, 105, 111)
-	var trim := Color8(190, 154, 83)
-	var hair := Color8(82, 52, 36)
-	var cloth := Color8(72, 57, 47)
-	var accent := Color8(129, 167, 152)
-	var skin := Color8(203, 164, 127)
-	var broad := false
+func _palette() -> Dictionary:
+	var p := {"coat": Color8(57, 105, 111), "trim": Color8(190, 154, 83), "hair": Color8(82, 52, 36),
+		"cloth": Color8(72, 57, 47), "accent": Color8(129, 167, 152), "skin": Color8(203, 164, 127), "broad": false}
 	match unit_id:
 		"hero_lyra":
-			coat = Color8(39, 91, 107)
-			trim = Color8(215, 181, 97)
-			hair = Color8(78, 44, 31)
-			cloth = Color8(54, 64, 69)
-			accent = Color8(95, 166, 171)
-			skin = Color8(215, 171, 132)
+			p.merge({"coat": Color8(39, 91, 107), "trim": Color8(215, 181, 97), "hair": Color8(78, 44, 31), "cloth": Color8(54, 64, 69), "accent": Color8(95, 166, 171), "skin": Color8(215, 171, 132)}, true)
 		"hero_bram":
-			coat = Color8(126, 77, 43)
-			trim = Color8(205, 167, 82)
-			hair = Color8(101, 59, 32)
-			cloth = Color8(81, 83, 71)
-			accent = Color8(157, 153, 126)
-			skin = Color8(183, 139, 103)
-			broad = true
+			p.merge({"coat": Color8(126, 77, 43), "trim": Color8(205, 167, 82), "hair": Color8(101, 59, 32), "cloth": Color8(81, 83, 71), "accent": Color8(157, 153, 126), "skin": Color8(183, 139, 103), "broad": true}, true)
 		"hero_nyx":
-			coat = Color8(67, 54, 91)
-			trim = Color8(169, 142, 204)
-			hair = Color8(41, 35, 50)
-			cloth = Color8(55, 48, 65)
-			accent = Color8(135, 109, 181)
-			skin = Color8(186, 151, 126)
+			p.merge({"coat": Color8(67, 54, 91), "trim": Color8(169, 142, 204), "hair": Color8(41, 35, 50), "cloth": Color8(55, 48, 65), "accent": Color8(135, 109, 181), "skin": Color8(186, 151, 126)}, true)
+		"hero_sella":
+			p.merge({"coat": Color8(66, 104, 58), "trim": Color8(196, 164, 92), "hair": Color8(52, 38, 26), "cloth": Color8(62, 66, 50), "accent": Color8(148, 196, 104), "skin": Color8(198, 150, 110)}, true)
+		"hero_mira":
+			p.merge({"coat": Color8(168, 144, 92), "trim": Color8(240, 220, 160), "hair": Color8(96, 64, 38), "cloth": Color8(120, 104, 76), "accent": Color8(250, 232, 170), "skin": Color8(222, 180, 140)}, true)
 		"npc_tamsin":
-			coat = Color8(108, 111, 58)
-			trim = Color8(204, 183, 101)
-			hair = Color8(133, 73, 39)
-			cloth = Color8(80, 83, 55)
-			accent = Color8(171, 157, 88)
-			skin = Color8(211, 166, 119)
+			p.merge({"coat": Color8(108, 111, 58), "trim": Color8(204, 183, 101), "hair": Color8(133, 73, 39), "cloth": Color8(80, 83, 55), "accent": Color8(171, 157, 88), "skin": Color8(211, 166, 119)}, true)
 		"npc_milo":
-			coat = Color8(126, 66, 48)
-			trim = Color8(210, 170, 98)
-			hair = Color8(80, 51, 38)
-			cloth = Color8(91, 81, 59)
-			accent = Color8(188, 138, 67)
-			skin = Color8(201, 157, 116)
+			p.merge({"coat": Color8(126, 66, 48), "trim": Color8(210, 170, 98), "hair": Color8(80, 51, 38), "cloth": Color8(91, 81, 59), "accent": Color8(188, 138, 67), "skin": Color8(201, 157, 116)}, true)
+	return p
 
-	_ellipse(Vector2(0, 3), 11.0 if broad else 9.0, 4.5, Color(0.025, 0.035, 0.03, 0.56))
-	# Cloak and shoulders are laid out as a plan view: head at north, boots at south.
-	var body_width := 8.0 if broad else 6.8
-	_poly(PackedVector2Array([
-		Vector2(-body_width, -3), Vector2(-body_width + 1, -8), Vector2(-3, -12),
-		Vector2(3, -12), Vector2(body_width - 1, -8), Vector2(body_width, -3),
-		Vector2(5, 5), Vector2(-5, 5)
-	]), Color8(32, 36, 34))
-	_poly(PackedVector2Array([
-		Vector2(-body_width + 1, -3), Vector2(-body_width, -7), Vector2(-3, -10),
-		Vector2(3, -10), Vector2(body_width, -6), Vector2(body_width - 1, -2),
-		Vector2(4, 4), Vector2(-4, 4)
-	]), coat)
-	_poly(PackedVector2Array([Vector2(-4, -4), Vector2(-2, -8), Vector2(2, -8), Vector2(4, -4), Vector2(3, 3), Vector2(-3, 3)]), cloth)
-	_poly(PackedVector2Array([Vector2(-2, -7), Vector2(0, -9), Vector2(2, -7), Vector2(1, 0), Vector2(-1, 0)]), accent.darkened(0.10))
-	# Short arm/gear marks read as limbs and equipment without showing a frontal pose.
-	_poly(PackedVector2Array([Vector2(-body_width, -6), Vector2(-body_width - 3, -3), Vector2(-5, 0), Vector2(-4, -3)]), coat.darkened(0.22))
-	_poly(PackedVector2Array([Vector2(body_width, -6), Vector2(body_width + 3, -3), Vector2(5, 0), Vector2(4, -3)]), coat.lightened(0.08))
-	_poly(PackedVector2Array([Vector2(-4, 4), Vector2(-1, 4), Vector2(-2, 8), Vector2(-5, 8)]), Color8(44, 38, 33))
-	_poly(PackedVector2Array([Vector2(1, 4), Vector2(4, 4), Vector2(5, 8), Vector2(2, 8)]), Color8(44, 38, 33))
-	_poly(PackedVector2Array([Vector2(-2, -2), Vector2(0, -3), Vector2(2, -2), Vector2(0, 1)]), trim)
-	_poly(PackedVector2Array([Vector2(-3, -8), Vector2(0, -10), Vector2(3, -8), Vector2(2, -6), Vector2(-2, -6)]), skin.darkened(0.08))
-	_ellipse(Vector2(0, -9), 4.2, 3.6, hair)
-	_ellipse(Vector2(0, -8), 2.3, 1.5, skin)
-	_poly(PackedVector2Array([Vector2(-3, -10), Vector2(-2, -12), Vector2(2, -12), Vector2(3, -10), Vector2(1, -9), Vector2(-2, -9)]), hair.lightened(0.05))
-	if unit_id == "hero_bram":
-		_ellipse(Vector2(-7, -3), 3.2, 3.2, Color8(116, 124, 117))
-		_ellipse(Vector2(-7, -3), 1.8, 1.8, Color8(196, 188, 149))
-	elif unit_id == "hero_lyra" or unit_id == "npc_tamsin":
-		_poly(PackedVector2Array([Vector2(7, -8), Vector2(10, -10), Vector2(11, 7), Vector2(9, 8)]), Color8(102, 72, 44))
-		_ellipse(Vector2(10, -10), 2.0, 2.0, accent.lightened(0.20))
-	elif unit_id == "hero_nyx":
-		_ellipse(Vector2(7, -4), 3.2, 3.2, Color8(100, 72, 134))
-		_ellipse(Vector2(7, -4), 1.4, 1.4, Color8(223, 198, 244))
-	elif unit_id == "npc_milo":
-		_poly(PackedVector2Array([Vector2(-8, -1), Vector2(-11, 0), Vector2(-10, 5), Vector2(-6, 4)]), Color8(104, 70, 44))
-		_poly(PackedVector2Array([Vector2(-9, 0), Vector2(-10, 1), Vector2(-9, 3), Vector2(-8, 1)]), trim)
+func _draw_humanoid() -> void:
+	var p := _palette()
+	var bob := _bob()
+	var swing := _swing()
+	var broad: bool = p["broad"]
+	var half_w := 9.5 if broad else 7.5
+	# Legs (swing while walking). Boots recolor the feet when worn.
+	var leg_color: Color = p["cloth"].darkened(0.15)
+	var boot_color := _gear_color("boots", Color8(44, 36, 28)) if equipment.has("boots") else Color8(44, 36, 28)
+	draw_line(Vector2(-3.5, -16 + bob), Vector2(-3.5 + swing, 0), leg_color, 5.0)
+	draw_line(Vector2(3.5, -16 + bob), Vector2(3.5 - swing, 0), leg_color.darkened(0.12), 5.0)
+	_ellipse(Vector2(-3.5 + swing, 0), 3.4, 1.8, boot_color)
+	_ellipse(Vector2(3.5 - swing, 0), 3.4, 1.8, boot_color.darkened(0.12))
+	# Cloak behind.
+	_poly(PackedVector2Array([Vector2(-half_w - 2, -34 + bob), Vector2(half_w + 2, -34 + bob), Vector2(half_w + 3, -4 + bob * 0.5), Vector2(-half_w - 3, -4 + bob * 0.5)]), p["coat"].darkened(0.38))
+	# Torso: worn armor replaces the coat color with its material;
+	# enchanted pieces get a trim-colored rune stripe.
+	var torso_color: Color = _gear_color("armor", p["coat"]) if equipment.has("armor") else p["coat"]
+	_poly(PackedVector2Array([Vector2(-half_w, -36 + bob), Vector2(half_w, -36 + bob), Vector2(half_w - 1.5, -15 + bob), Vector2(-half_w + 1.5, -15 + bob)]), torso_color)
+	_poly(PackedVector2Array([Vector2(0, -36 + bob), Vector2(half_w, -36 + bob), Vector2(half_w - 1.5, -15 + bob), Vector2(0, -15 + bob)]), torso_color.darkened(0.14))
+	if equipment.has("armor"):
+		draw_line(Vector2(-half_w + 1, -31 + bob), Vector2(half_w - 1, -31 + bob), torso_color.lightened(0.3), 1.6)
+		draw_line(Vector2(0, -36 + bob), Vector2(0, -16 + bob), torso_color.darkened(0.28), 1.4)
+		if bool(equipment["armor"].get("enchanted", false)):
+			draw_circle(Vector2(0, -27 + bob), 2.0, Color8(140, 220, 255))
+	draw_line(Vector2(-half_w + 1, -20 + bob), Vector2(half_w - 1, -20 + bob), p["trim"], 2.6)
+	_poly(PackedVector2Array([Vector2(-3, -36 + bob), Vector2(3, -36 + bob), Vector2(0, -27 + bob)]), p["accent"])
+	# Arms.
+	var arm_color: Color = p["coat"].darkened(0.08)
+	draw_line(Vector2(-half_w, -34 + bob), Vector2(-half_w - 3, -19 + bob - swing * 0.7), arm_color, 4.6)
+	draw_line(Vector2(half_w, -34 + bob), Vector2(half_w + 3, -19 + bob + swing * 0.7), arm_color.darkened(0.1), 4.6)
+	draw_circle(Vector2(-half_w - 3, -18 + bob - swing * 0.7), 2.6, p["skin"])
+	draw_circle(Vector2(half_w + 3, -18 + bob + swing * 0.7), 2.6, p["skin"])
+	# Head + hair.
+	draw_circle(Vector2(0, -42 + bob), 6.4, p["skin"])
+	_poly(PackedVector2Array([Vector2(-6.6, -43 + bob), Vector2(-5, -49 + bob), Vector2(5, -49 + bob), Vector2(6.6, -43 + bob), Vector2(4, -45.5 + bob), Vector2(-4, -45.5 + bob)]), p["hair"])
+	_poly(PackedVector2Array([Vector2(-6.6, -43 + bob), Vector2(-4, -45.5 + bob), Vector2(-4.5, -34 + bob), Vector2(-7, -34 + bob)]), p["hair"].darkened(0.1))
+	draw_circle(Vector2(2.2 * facing, -41.5 + bob), 0.9, Color8(36, 30, 26))
+	if equipment.has("helm"):
+		var helm_color := _gear_color("helm", Color8(140, 146, 152))
+		draw_arc(Vector2(0, -43 + bob), 6.8, PI, TAU, 16, helm_color, 4.2)
+		draw_line(Vector2(-6.8, -43 + bob), Vector2(6.8, -43 + bob), helm_color.darkened(0.2), 1.8)
+		draw_line(Vector2(0, -50 + bob), Vector2(0, -44 + bob), helm_color.lightened(0.25), 2.0)
+	if equipment.has("charm"):
+		draw_circle(Vector2(0, -33 + bob), 2.4, Color8(120, 230, 200))
+		draw_circle(Vector2(0, -33 + bob), 1.1, Color8(235, 255, 248))
+	if equipment_known:
+		_draw_equipment_gear(half_w, bob, p)
+		return
+	# Gear by hero (signature look until real equipment is known).
+	match unit_id:
+		"hero_bram":
+			_ellipse(Vector2(-half_w - 5, -26 + bob), 6.5, 8.5, Color8(116, 124, 117))
+			_ellipse(Vector2(-half_w - 5, -26 + bob), 4.0, 5.5, Color8(150, 142, 116))
+			draw_line(Vector2(half_w + 3, -18 + bob), Vector2(half_w + 9, -34 + bob), Color8(196, 200, 204), 3.0)
+		"hero_lyra", "npc_tamsin":
+			draw_line(Vector2(half_w + 4, -6 + bob), Vector2(half_w + 6, -44 + bob), Color8(102, 72, 44), 3.2)
+			draw_circle(Vector2(half_w + 6, -46 + bob), 3.2, p["accent"].lightened(0.25))
+		"hero_sella":
+			draw_arc(Vector2(half_w + 6, -24 + bob), 11.0, -1.25, 1.25, 14, Color8(96, 68, 42), 2.6)
+			draw_line(Vector2(half_w + 2.6, -34.5 + bob), Vector2(half_w + 2.6, -13.5 + bob), Color8(220, 214, 196), 1.2)
+		"hero_mira":
+			draw_line(Vector2(half_w + 4, -6 + bob), Vector2(half_w + 6, -40 + bob), Color8(150, 124, 72), 3.0)
+			draw_circle(Vector2(half_w + 6, -43 + bob), 4.4, Color8(250, 232, 170))
+			draw_circle(Vector2(half_w + 6, -43 + bob), 2.0, Color8(255, 250, 220))
+		"hero_nyx":
+			draw_circle(Vector2(half_w + 5, -24 + bob), 4.6, Color8(100, 72, 134))
+			draw_circle(Vector2(half_w + 5, -24 + bob), 2.2, Color8(223, 198, 244))
+		"npc_milo":
+			_poly(PackedVector2Array([Vector2(-half_w - 8, -26 + bob), Vector2(-half_w - 1, -28 + bob), Vector2(-half_w - 1, -16 + bob), Vector2(-half_w - 8, -14 + bob)]), Color8(104, 70, 44))
+
+## Weapon/shield layers from the real inventory: form decides the
+## silhouette (blade/dagger/mace/axe/pole/bow/crossbow/staff),
+## material the color, enchantment a glow tip.
+func _draw_equipment_gear(half_w: float, bob: float, p: Dictionary) -> void:
+	if equipment.has("shield"):
+		var shield_color := _gear_color("shield", Color8(116, 124, 117))
+		_ellipse(Vector2(-half_w - 5, -26 + bob), 6.5, 8.5, shield_color.darkened(0.15))
+		_ellipse(Vector2(-half_w - 5, -26 + bob), 4.2, 5.8, shield_color)
+		draw_circle(Vector2(-half_w - 5, -26 + bob), 1.8, p["trim"])
+	if not equipment.has("weapon"):
+		return
+	var weapon: Dictionary = equipment["weapon"]
+	var metal := _gear_color("weapon", Color8(196, 200, 204))
+	var hand := Vector2(half_w + 3, -18 + bob)
+	match _gear_form("weapon"):
+		"dagger":
+			draw_line(hand, hand + Vector2(5, -10), metal, 2.4)
+		"mace":
+			draw_line(hand, hand + Vector2(4, -13), Color8(96, 68, 42), 2.8)
+			draw_circle(hand + Vector2(5, -16), 4.2, metal)
+		"axe":
+			draw_line(hand, hand + Vector2(3, -15), Color8(96, 68, 42), 2.8)
+			_poly(PackedVector2Array([hand + Vector2(3, -19), hand + Vector2(10, -16), hand + Vector2(9, -9), hand + Vector2(3, -11)]), metal)
+		"pole", "spear", "halberd":
+			draw_line(hand + Vector2(1, 8), hand + Vector2(5, -26), Color8(110, 80, 50), 2.6)
+			_poly(PackedVector2Array([hand + Vector2(3, -26), hand + Vector2(7, -26), hand + Vector2(5, -33)]), metal)
+		"bow":
+			draw_arc(hand + Vector2(3, -6), 11.0, -1.25, 1.25, 14, Color8(96, 68, 42), 2.6)
+			draw_line(hand + Vector2(-0.4, -16.5), hand + Vector2(-0.4, 4.5), Color8(220, 214, 196), 1.2)
+		"crossbow":
+			draw_line(hand + Vector2(-2, -4), hand + Vector2(9, -9), Color8(96, 68, 42), 3.0)
+			draw_line(hand + Vector2(6, -15), hand + Vector2(6, -3), metal, 2.2)
+		"staff":
+			draw_line(hand + Vector2(1, 12), hand + Vector2(3, -26), Color8(102, 72, 44), 3.2)
+			draw_circle(hand + Vector2(3, -29), 3.4, p["accent"].lightened(0.25))
+		_:  # blade / sword and anything unclassified
+			draw_line(hand, hand + Vector2(6, -16), metal, 3.0)
+			draw_line(hand + Vector2(-2, -3), hand + Vector2(3, -1), p["trim"], 2.0)
+	if bool(weapon.get("enchanted", false)):
+		draw_circle(hand + Vector2(6, -18), 2.2, Color8(150, 225, 255, 200))
+
+func _draw_caravan() -> void:
+	var bob := _bob()
+	# Wagon bed, canvas hood, crates and two big wheels.
+	_poly(PackedVector2Array([Vector2(-20, -16 + bob), Vector2(18, -16 + bob), Vector2(15, -6 + bob), Vector2(-17, -6 + bob)]), Color8(110, 78, 48))
+	_poly(PackedVector2Array([Vector2(-17, -16 + bob), Vector2(-12, -34 + bob), Vector2(8, -36 + bob), Vector2(16, -16 + bob)]), Color8(196, 178, 138))
+	_poly(PackedVector2Array([Vector2(-12, -34 + bob), Vector2(8, -36 + bob), Vector2(10, -28 + bob), Vector2(-9, -27 + bob)]), Color8(214, 198, 160))
+	draw_line(Vector2(-14, -17 + bob), Vector2(-10, -33 + bob), Color8(140, 118, 84), 2.0)
+	draw_line(Vector2(12, -17 + bob), Vector2(7, -35 + bob), Color8(140, 118, 84), 2.0)
+	_poly(PackedVector2Array([Vector2(10, -24 + bob), Vector2(20, -24 + bob), Vector2(20, -15 + bob), Vector2(10, -15 + bob)]), Color8(128, 92, 56))
+	draw_circle(Vector2(-12, -3), 7.0, Color8(74, 54, 36))
+	draw_circle(Vector2(-12, -3), 3.0, Color8(150, 118, 76))
+	draw_circle(Vector2(12, -3), 7.0, Color8(74, 54, 36))
+	draw_circle(Vector2(12, -3), 3.0, Color8(150, 118, 76))
+	draw_line(Vector2(18, -12 + bob), Vector2(30, -8), Color8(96, 68, 42), 3.0)
+
+func _draw_lever() -> void:
+	_poly(PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(5, -10), Vector2(-5, -10)]), Color8(104, 100, 96))
+	_poly(PackedVector2Array([Vector2(-5, -10), Vector2(5, -10), Vector2(3, -16), Vector2(-3, -16)]), Color8(128, 124, 118))
+	draw_line(Vector2(0, -14), Vector2(9, -30), Color8(96, 68, 42), 4.0)
+	draw_circle(Vector2(10, -32), 4.6, Color8(178, 52, 44))
+	draw_circle(Vector2(8.6, -33.6), 1.6, Color8(232, 130, 116))
 
 func _draw_enemy() -> void:
-	match unit_id:
-		"enemy_ashfang":
-			_draw_ashfang()
-		"enemy_mossling":
-			_draw_mossling()
-		"enemy_wisp":
-			_draw_wisp()
-		_:
-			_draw_briar_guard()
+	var form := unit_form if not unit_form.is_empty() else unit_id
+	if form.contains("dragon"):
+		_draw_dragon(form)
+	elif form.contains("spider"):
+		_draw_spider()
+	elif form.contains("ghost") or form.contains("skeleton") or form.contains("zombie"):
+		_draw_undead(form)
+	elif form.contains("bat") or form.contains("bee"):
+		_draw_flyer(form)
+	elif form.contains("turtle"):
+		_draw_turtle()
+	elif form.contains("squirrel"):
+		_draw_beast(Color8(150, 96, 52), Color8(176, 118, 66), Color8(40, 30, 20))
+	elif form.contains("succubus"):
+		_draw_succubus()
+	elif form.contains("shaman") or form.contains("druid") or form.contains("necromancer"):
+		_draw_caster(form)
+	elif unit_id.contains("wisp"):
+		_draw_wisp()
+	elif unit_id.contains("wolf") or unit_id.contains("hound") or unit_id.contains("ashfang"):
+		_draw_beast(Color8(139, 73, 41), Color8(176, 96, 48), Color8(245, 193, 83))
+	elif unit_id.contains("mossling") or unit_id.contains("briar") or unit_id.contains("reed"):
+		_draw_mossling()
+	elif unit_id.contains("troll") or unit_id.contains("ogre") or unit_id.contains("keeper") or unit_id.contains("sage"):
+		_draw_brute(Color8(96, 110, 78), Color8(70, 84, 58))
+	elif unit_id.contains("orc") or unit_id.contains("captain") or unit_id.contains("chief") or unit_id.contains("raider"):
+		_draw_brute(Color8(88, 116, 62), Color8(62, 74, 52))
+	elif unit_id.contains("goblin") or unit_id.contains("scout") or unit_id.contains("archer"):
+		_draw_goblin()
+	else:
+		_draw_brute(Color8(110, 84, 66), Color8(80, 62, 48))
 
-func _draw_ashfang() -> void:
-	_ellipse(Vector2(0, 3), 13.0, 5.0, Color(0.025, 0.035, 0.03, 0.60))
-	_ellipse(Vector2(0, -1), 10.5, 7.0, Color8(54, 37, 30))
-	_ellipse(Vector2(0, -1), 8.0, 5.2, Color8(139, 73, 41))
-	_ellipse(Vector2(0, -7), 5.2, 4.4, Color8(176, 96, 48))
-	_poly(PackedVector2Array([Vector2(-2, -10), Vector2(-5, -14), Vector2(-3, -7)]), Color8(55, 39, 32))
-	_poly(PackedVector2Array([Vector2(2, -10), Vector2(5, -14), Vector2(3, -7)]), Color8(55, 39, 32))
-	for paw in [Vector2(-7, -3), Vector2(7, -3), Vector2(-6, 4), Vector2(6, 4)]:
-		_ellipse(paw, 2.7, 2.0, Color8(75, 51, 37))
-	_ellipse(Vector2(-2, -8), 1.0, 0.8, Color8(245, 193, 83))
-	_ellipse(Vector2(2, -8), 1.0, 0.8, Color8(245, 193, 83))
-	_poly(PackedVector2Array([Vector2(-2, -5), Vector2(0, -3), Vector2(2, -5)]), Color8(56, 35, 29))
+func _draw_beast(body: Color, head: Color, eye: Color) -> void:
+	var bob := _bob()
+	var swing := _swing()
+	for leg in [Vector2(-11, -8), Vector2(-5, -8), Vector2(7, -8), Vector2(12, -8)]:
+		draw_line(leg + Vector2(0, bob), leg + Vector2(swing * 0.6 * signf(leg.x), 8), body.darkened(0.3), 4.0)
+	_ellipse(Vector2(0, -14 + bob), 16.0, 9.0, body.darkened(0.18))
+	_ellipse(Vector2(-2, -16 + bob), 13.0, 7.5, body)
+	var head_pos := Vector2(15.0 * facing, -20 + bob)
+	_ellipse(head_pos, 8.0, 6.5, head)
+	_poly(PackedVector2Array([head_pos + Vector2(4 * facing, -3), head_pos + Vector2(13 * facing, 1), head_pos + Vector2(4 * facing, 4)]), head.darkened(0.15))
+	_poly(PackedVector2Array([head_pos + Vector2(-4, -6), head_pos + Vector2(-7, -13), head_pos + Vector2(0, -7)]), body.darkened(0.35))
+	_poly(PackedVector2Array([head_pos + Vector2(2, -6), head_pos + Vector2(1, -13), head_pos + Vector2(6, -7)]), body.darkened(0.35))
+	draw_circle(head_pos + Vector2(3 * facing, -2), 1.4, eye)
+	draw_line(Vector2(-15, -18 + bob), Vector2(-24, -10 + bob + swing), body.darkened(0.25), 4.0)
 
 func _draw_mossling() -> void:
-	_ellipse(Vector2(0, 3), 11.0, 4.6, Color(0.025, 0.04, 0.03, 0.58))
-	_ellipse(Vector2(0, 0), 9.0, 8.5, Color8(39, 70, 42))
-	_ellipse(Vector2(0, -1), 7.2, 6.8, Color8(79, 126, 57))
-	_ellipse(Vector2(0, -2), 4.6, 4.0, Color8(111, 151, 63))
-	for mark in [Vector2(-4, -4), Vector2(3, -5), Vector2(5, 1), Vector2(-3, 3)]:
-		_ellipse(mark, 1.5, 1.1, Color8(151, 176, 86))
-	_ellipse(Vector2(-2, 6), 1.4, 1.5, Color8(61, 98, 49))
-	_ellipse(Vector2(3, 6), 1.4, 1.5, Color8(61, 98, 49))
-	_ellipse(Vector2(-2, 2), 0.9, 0.9, Color8(247, 205, 95))
-	_ellipse(Vector2(2, 2), 0.9, 0.9, Color8(247, 205, 95))
+	var bob := _bob()
+	_ellipse(Vector2(0, -12 + bob), 13.0, 12.0, Color8(46, 82, 48))
+	_ellipse(Vector2(-2, -16 + bob), 10.0, 9.0, Color8(79, 126, 57))
+	_ellipse(Vector2(-3, -20 + bob), 6.5, 5.5, Color8(111, 151, 63))
+	for mark in [Vector2(-8, -18), Vector2(5, -22), Vector2(8, -10), Vector2(-6, -6)]:
+		_ellipse(mark + Vector2(0, bob), 2.6, 1.9, Color8(151, 176, 86))
+	for thorn in [Vector2(-13, -16), Vector2(12, -18), Vector2(0, -28)]:
+		_poly(PackedVector2Array([thorn + Vector2(0, bob), thorn + Vector2(-2, -7 + bob), thorn + Vector2(3, -5 + bob)]), Color8(56, 71, 40))
+	draw_circle(Vector2(-3.5, -14 + bob), 1.7, Color8(247, 205, 95))
+	draw_circle(Vector2(3.5, -14 + bob), 1.7, Color8(247, 205, 95))
+	_ellipse(Vector2(-6, -1), 3.4, 2.0, Color8(61, 98, 49))
+	_ellipse(Vector2(6, -1), 3.4, 2.0, Color8(61, 98, 49))
 
 func _draw_wisp() -> void:
-	_ellipse(Vector2(0, 2), 11.0, 4.5, Color(0.035, 0.07, 0.09, 0.43))
-	_ellipse(Vector2(0, 0), 10.0, 8.5, Color(0.17, 0.50, 0.64, 0.35))
-	_ellipse(Vector2(0, -1), 7.0, 6.0, Color8(48, 119, 150))
-	_ellipse(Vector2(0, -1), 4.3, 3.6, Color8(102, 178, 183))
-	_ellipse(Vector2(-2, -3), 1.4, 1.1, Color8(205, 230, 199))
-	_ellipse(Vector2(3, 2), 1.1, 1.0, Color8(185, 224, 206))
-	for mote in [Vector2(-11, -5), Vector2(10, -7), Vector2(-9, 8), Vector2(9, 7)]:
-		_ellipse(mote, 1.1, 1.1, Color8(137, 214, 205))
+	var bob := sin(walk_phase * TAU) * 2.0 if walk_phase >= 0.0 else 0.0
+	_ellipse(Vector2(0, -20 + bob), 12.0, 11.0, Color(0.17, 0.50, 0.64, 0.35))
+	_ellipse(Vector2(0, -21 + bob), 8.5, 8.0, Color8(48, 119, 150, 220))
+	_ellipse(Vector2(-1, -24 + bob), 5.0, 4.6, Color8(102, 178, 183))
+	_poly(PackedVector2Array([Vector2(-6, -13 + bob), Vector2(0, -4 + bob), Vector2(6, -13 + bob)]), Color(0.3, 0.65, 0.72, 0.5))
+	draw_circle(Vector2(-3, -22 + bob), 1.6, Color8(230, 248, 220))
+	draw_circle(Vector2(3, -22 + bob), 1.6, Color8(230, 248, 220))
+	for mote in [Vector2(-14, -26), Vector2(13, -30), Vector2(-11, -12), Vector2(12, -14)]:
+		draw_circle(mote + Vector2(0, bob), 1.6, Color8(137, 214, 205, 200))
 
-func _draw_briar_guard() -> void:
-	_ellipse(Vector2(0, 3), 12.0, 5.0, Color(0.025, 0.035, 0.03, 0.60))
-	_ellipse(Vector2(0, 0), 10.0, 8.5, Color8(39, 54, 35))
-	_ellipse(Vector2(0, -1), 7.0, 6.2, Color8(96, 104, 57))
-	_ellipse(Vector2(0, 1), 3.5, 3.2, Color8(125, 131, 67))
-	for thorn in [Vector2(-10, -5), Vector2(10, -5), Vector2(-8, 7), Vector2(8, 7), Vector2(0, -10)]:
-		_poly(PackedVector2Array([thorn, thorn + Vector2(-1.5, -3.0), thorn + Vector2(2.0, -1.0)]), Color8(56, 71, 40))
-	_ellipse(Vector2(-2, -2), 1.0, 0.9, Color8(245, 207, 91))
-	_ellipse(Vector2(2, -2), 1.0, 0.9, Color8(245, 207, 91))
-	_poly(PackedVector2Array([Vector2(-1, 2), Vector2(1, 2), Vector2(0, 5)]), Color8(190, 113, 63))
+func _draw_brute(skin: Color, cloth: Color) -> void:
+	var bob := _bob()
+	var swing := _swing()
+	draw_line(Vector2(-5, -18 + bob), Vector2(-5 + swing, 0), cloth.darkened(0.2), 6.5)
+	draw_line(Vector2(5, -18 + bob), Vector2(5 - swing, 0), cloth.darkened(0.3), 6.5)
+	_poly(PackedVector2Array([Vector2(-12, -42 + bob), Vector2(12, -42 + bob), Vector2(9, -16 + bob), Vector2(-9, -16 + bob)]), cloth)
+	_poly(PackedVector2Array([Vector2(-12, -42 + bob), Vector2(0, -42 + bob), Vector2(0, -16 + bob), Vector2(-9, -16 + bob)]), cloth.lightened(0.1))
+	draw_line(Vector2(-12, -40 + bob), Vector2(-17, -20 + bob - swing * 0.7), skin, 6.0)
+	draw_line(Vector2(12, -40 + bob), Vector2(17, -20 + bob + swing * 0.7), skin.darkened(0.12), 6.0)
+	draw_line(Vector2(17, -20 + bob), Vector2(23, -38 + bob), Color8(96, 68, 42), 4.5)
+	_ellipse(Vector2(24, -40 + bob), 4.5, 3.5, Color8(120, 116, 108))
+	draw_circle(Vector2(0, -49 + bob), 7.6, skin)
+	_poly(PackedVector2Array([Vector2(-7.6, -50 + bob), Vector2(-4, -57 + bob), Vector2(4, -57 + bob), Vector2(7.6, -50 + bob), Vector2(4, -52.5 + bob), Vector2(-4, -52.5 + bob)]), Color8(42, 38, 34))
+	draw_circle(Vector2(-2.6, -48 + bob), 1.1, Color8(240, 90, 60))
+	draw_circle(Vector2(2.6, -48 + bob), 1.1, Color8(240, 90, 60))
+	_poly(PackedVector2Array([Vector2(-4, -43 + bob), Vector2(-2.5, -39 + bob), Vector2(-1, -43 + bob)]), Color8(238, 232, 210))
+	_poly(PackedVector2Array([Vector2(1, -43 + bob), Vector2(2.5, -39 + bob), Vector2(4, -43 + bob)]), Color8(238, 232, 210))
+
+func _draw_goblin() -> void:
+	var bob := _bob()
+	var swing := _swing()
+	var skin := Color8(104, 140, 70)
+	draw_line(Vector2(-3, -13 + bob), Vector2(-3 + swing, 0), Color8(84, 66, 48), 4.2)
+	draw_line(Vector2(3, -13 + bob), Vector2(3 - swing, 0), Color8(74, 58, 42), 4.2)
+	_poly(PackedVector2Array([Vector2(-7.5, -30 + bob), Vector2(7.5, -30 + bob), Vector2(6, -12 + bob), Vector2(-6, -12 + bob)]), Color8(110, 84, 54))
+	draw_line(Vector2(-7.5, -28 + bob), Vector2(-12, -15 + bob - swing * 0.7), skin, 4.2)
+	draw_line(Vector2(7.5, -28 + bob), Vector2(12, -15 + bob + swing * 0.7), skin.darkened(0.1), 4.2)
+	if unit_id.contains("archer"):
+		draw_arc(Vector2(13, -22 + bob), 9.0, -1.2, 1.2, 12, Color8(96, 68, 42), 2.4)
+	else:
+		draw_line(Vector2(12, -15 + bob), Vector2(17, -27 + bob), Color8(190, 194, 198), 2.6)
+	draw_circle(Vector2(0, -36 + bob), 6.2, skin)
+	_poly(PackedVector2Array([Vector2(-6, -38 + bob), Vector2(-14, -42 + bob), Vector2(-6, -33 + bob)]), skin.darkened(0.08))
+	_poly(PackedVector2Array([Vector2(6, -38 + bob), Vector2(14, -42 + bob), Vector2(6, -33 + bob)]), skin.darkened(0.08))
+	draw_circle(Vector2(-2.2, -35.5 + bob), 1.0, Color8(245, 193, 83))
+	draw_circle(Vector2(2.2, -35.5 + bob), 1.0, Color8(245, 193, 83))
+
+func _draw_dragon(form: String) -> void:
+	var bob := _bob()
+	var body := Color8(146, 62, 44)
+	var wing := Color8(196, 96, 52)
+	if form.contains("frost"):
+		body = Color8(92, 138, 168); wing = Color8(150, 196, 220)
+	elif form.contains("bone"):
+		body = Color8(196, 188, 164); wing = Color8(168, 158, 132)
+	elif form.contains("green"):
+		body = Color8(76, 128, 66); wing = Color8(112, 168, 84)
+	elif form.contains("ancient"):
+		body = Color8(104, 78, 120); wing = Color8(148, 112, 172)
+	# Wings behind body, flapping with walk phase.
+	var flap := sin(walk_phase * TAU) * 4.0 if walk_phase >= 0.0 else 0.0
+	_poly(PackedVector2Array([Vector2(-4, -34 + bob), Vector2(-34, -52 + bob + flap), Vector2(-26, -30 + bob), Vector2(-36, -22 + bob + flap), Vector2(-8, -22 + bob)]), wing.darkened(0.15))
+	_poly(PackedVector2Array([Vector2(4, -34 + bob), Vector2(34, -52 + bob + flap), Vector2(26, -30 + bob), Vector2(36, -22 + bob + flap), Vector2(8, -22 + bob)]), wing)
+	# Tail + body + neck/head.
+	draw_line(Vector2(-12, -14 + bob), Vector2(-30, -6 + bob), body.darkened(0.25), 6.0)
+	_ellipse(Vector2(0, -18 + bob), 17.0, 12.0, body)
+	_ellipse(Vector2(0, -14 + bob), 11.0, 8.0, body.lightened(0.22))
+	for leg in [Vector2(-10, -8), Vector2(10, -8)]:
+		draw_line(leg + Vector2(0, bob), leg + Vector2(0, 8), body.darkened(0.3), 5.5)
+	var head := Vector2(16.0 * facing, -38 + bob)
+	draw_line(Vector2(8, -26 + bob), head, body, 9.0)
+	_ellipse(head, 9.0, 7.0, body.lightened(0.08))
+	_poly(PackedVector2Array([head + Vector2(5 * facing, -3), head + Vector2(16 * facing, 0), head + Vector2(5 * facing, 4)]), body.darkened(0.1))
+	for horn in [-1.0, 1.0]:
+		_poly(PackedVector2Array([head + Vector2(horn * 4, -6), head + Vector2(horn * 8, -14), head + Vector2(horn * 1, -7)]), Color8(232, 224, 196))
+	draw_circle(head + Vector2(3 * facing, -2), 1.6, Color8(255, 190, 60))
+	for spike in range(4):
+		var sx := -8.0 + float(spike) * 6.0
+		_poly(PackedVector2Array([Vector2(sx, -28 + bob), Vector2(sx + 3, -36 + bob), Vector2(sx + 6, -28 + bob)]), wing.darkened(0.3))
+
+func _draw_spider() -> void:
+	var bob := _bob()
+	for side in [-1.0, 1.0]:
+		for i in range(4):
+			var hip := Vector2(side * 8, -14 + bob + float(i) * 2.0)
+			var knee := Vector2(side * (18 + i * 2), -22 + bob + float(i) * 3.0)
+			var foot := Vector2(side * (24 + i * 2), -2)
+			draw_line(hip, knee, Color8(52, 44, 58), 3.2)
+			draw_line(knee, foot, Color8(52, 44, 58), 2.6)
+	_ellipse(Vector2(-4, -16 + bob), 13.0, 10.0, Color8(74, 60, 88))
+	_ellipse(Vector2(8, -14 + bob), 8.0, 7.0, Color8(92, 74, 108))
+	draw_circle(Vector2(11, -16 + bob), 1.4, Color8(255, 80, 70))
+	draw_circle(Vector2(14, -14 + bob), 1.4, Color8(255, 80, 70))
+
+func _draw_undead(form: String) -> void:
+	var bob := _bob() - 3.0
+	if form.contains("ghost"):
+		_ellipse(Vector2(0, -26 + bob), 11.0, 15.0, Color(0.75, 0.85, 0.9, 0.55))
+		_poly(PackedVector2Array([Vector2(-11, -18 + bob), Vector2(-6, -6 + bob), Vector2(0, -14 + bob), Vector2(6, -6 + bob), Vector2(11, -18 + bob)]), Color(0.75, 0.85, 0.9, 0.45))
+		draw_circle(Vector2(-3.5, -30 + bob), 1.8, Color8(30, 40, 60))
+		draw_circle(Vector2(3.5, -30 + bob), 1.8, Color8(30, 40, 60))
+		return
+	var bone := Color8(222, 216, 196) if form.contains("skeleton") else Color8(128, 148, 104)
+	draw_line(Vector2(-4, -16 + bob), Vector2(-4, 0), bone.darkened(0.2), 4.5)
+	draw_line(Vector2(4, -16 + bob), Vector2(4, 0), bone.darkened(0.3), 4.5)
+	for rib in range(3):
+		draw_arc(Vector2(0, -30 + bob + float(rib) * 5.0), 8.0, 0.2, PI - 0.2, 12, bone, 2.4)
+	draw_line(Vector2(-8, -34 + bob), Vector2(-14, -20 + bob), bone, 4.0)
+	draw_line(Vector2(8, -34 + bob), Vector2(15, -24 + bob), bone.darkened(0.1), 4.0)
+	draw_circle(Vector2(0, -42 + bob), 6.8, bone.lightened(0.08))
+	draw_circle(Vector2(-2.4, -42 + bob), 1.5, Color8(40, 36, 30))
+	draw_circle(Vector2(2.4, -42 + bob), 1.5, Color8(40, 36, 30))
+
+func _draw_flyer(form: String) -> void:
+	var bob := sin(walk_phase * TAU) * 3.0 if walk_phase >= 0.0 else -2.0
+	var body := Color8(84, 70, 96) if form.contains("bat") else Color8(226, 178, 52)
+	var flap := sin(walk_phase * TAU * 2.0) * 6.0 if walk_phase >= 0.0 else 0.0
+	_poly(PackedVector2Array([Vector2(-3, -26 + bob), Vector2(-24, -36 + bob + flap), Vector2(-18, -22 + bob), Vector2(-24, -16 + bob + flap), Vector2(-4, -18 + bob)]), body.darkened(0.2))
+	_poly(PackedVector2Array([Vector2(3, -26 + bob), Vector2(24, -36 + bob + flap), Vector2(18, -22 + bob), Vector2(24, -16 + bob + flap), Vector2(4, -18 + bob)]), body.darkened(0.05))
+	_ellipse(Vector2(0, -22 + bob), 8.0, 7.0, body)
+	if form.contains("bee"):
+		draw_line(Vector2(-3, -28 + bob), Vector2(-3, -16 + bob), Color8(48, 40, 28), 3.0)
+		draw_line(Vector2(3, -28 + bob), Vector2(3, -16 + bob), Color8(48, 40, 28), 3.0)
+	draw_circle(Vector2(-2.5, -24 + bob), 1.3, Color8(255, 90, 80))
+	draw_circle(Vector2(2.5, -24 + bob), 1.3, Color8(255, 90, 80))
+
+func _draw_turtle() -> void:
+	var bob := _bob()
+	for leg in [Vector2(-12, -6), Vector2(12, -6)]:
+		_ellipse(leg, 4.5, 3.0, Color8(96, 118, 78))
+	_ellipse(Vector2(0, -14 + bob), 18.0, 11.0, Color8(84, 112, 70))
+	_ellipse(Vector2(0, -17 + bob), 13.0, 8.0, Color8(110, 140, 84))
+	for mark in [Vector2(-7, -18), Vector2(0, -21), Vector2(7, -18), Vector2(0, -13)]:
+		_ellipse(mark + Vector2(0, bob), 3.6, 2.6, Color8(76, 100, 60))
+	var head := Vector2(19.0 * facing, -14 + bob)
+	draw_circle(head, 5.0, Color8(128, 152, 96))
+	draw_circle(head + Vector2(2 * facing, -1), 1.1, Color8(36, 34, 26))
+
+func _draw_succubus() -> void:
+	var bob := _bob()
+	# Bat wings, horns, tail: reads instantly as the charmer (package E).
+	for side in [-1.0, 1.0]:
+		_poly(PackedVector2Array([Vector2(4 * side, -34 + bob), Vector2(26 * side, -48 + bob),
+			Vector2(20 * side, -30 + bob), Vector2(27 * side, -22 + bob), Vector2(8 * side, -18 + bob)]),
+			Color8(92, 44, 66))
+	draw_line(Vector2(0, -14 + bob), Vector2(10 * facing, -2), Color8(150, 70, 90), 3.0)
+	_poly(PackedVector2Array([Vector2(10 * facing, -2), Vector2(16 * facing, -6), Vector2(15 * facing, 2)]), Color8(190, 90, 110))
+	_poly(PackedVector2Array([Vector2(-8, -36 + bob), Vector2(8, -36 + bob), Vector2(11, -6 + bob), Vector2(-11, -6 + bob)]), Color8(128, 52, 78))
+	draw_circle(Vector2(0, -43 + bob), 6.2, Color8(226, 178, 160))
+	for side in [-1.0, 1.0]:
+		draw_arc(Vector2(5 * side, -48 + bob), 4.5, -0.4, 2.4, 10, Color8(60, 36, 44), 2.4)
+	draw_circle(Vector2(2.2 * facing, -42 + bob), 1.1, Color8(220, 60, 90))
+	draw_circle(Vector2(0, -30 + bob), 2.6, Color8(255, 150, 190))
+
+func _draw_caster(form: String) -> void:
+	var bob := _bob()
+	var robe := Color8(88, 64, 104)
+	if form.contains("druid"):
+		robe = Color8(74, 104, 62)
+	elif form.contains("shaman"):
+		robe = Color8(122, 82, 52)
+	_poly(PackedVector2Array([Vector2(-9, -36 + bob), Vector2(9, -36 + bob), Vector2(12, -2 + bob), Vector2(-12, -2 + bob)]), robe)
+	_poly(PackedVector2Array([Vector2(0, -36 + bob), Vector2(9, -36 + bob), Vector2(12, -2 + bob), Vector2(0, -2 + bob)]), robe.darkened(0.16))
+	draw_line(Vector2(11, -4 + bob), Vector2(13, -46 + bob), Color8(96, 68, 42), 3.4)
+	draw_circle(Vector2(13, -48 + bob), 4.2, robe.lightened(0.45))
+	draw_circle(Vector2(0, -43 + bob), 6.4, Color8(168, 138, 104))
+	_poly(PackedVector2Array([Vector2(-7, -44 + bob), Vector2(0, -56 + bob), Vector2(7, -44 + bob), Vector2(4, -46 + bob), Vector2(-4, -46 + bob)]), robe.darkened(0.25))
+	draw_circle(Vector2(-2.2, -42 + bob), 1.1, Color8(255, 170, 70))
+	draw_circle(Vector2(2.2, -42 + bob), 1.1, Color8(255, 170, 70))
 
 func _ellipse(center: Vector2, radius_x: float, radius_y: float, color: Color) -> void:
 	var points := PackedVector2Array()

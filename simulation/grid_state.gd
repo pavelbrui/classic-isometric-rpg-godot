@@ -86,7 +86,8 @@ func find_path(start_cell: Vector2i, goal_cell: Vector2i, moving_unit_id: String
 	var pathfinder := AStarGrid2D.new()
 	pathfinder.region = Rect2i(Vector2i.ZERO, Vector2i(width, height))
 	pathfinder.cell_shape = AStarGrid2D.CELL_SHAPE_SQUARE
-	pathfinder.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ALWAYS
+	# Never cut corners through walls/water (web pathfinding parity).
+	pathfinder.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	pathfinder.update()
 
 	for blocked_cell in blocked_cells.keys():
@@ -102,3 +103,27 @@ func find_path(start_cell: Vector2i, goal_cell: Vector2i, moving_unit_id: String
 	for cell in pathfinder.get_id_path(start_cell, goal_cell):
 		result.append(cell)
 	return result
+
+## Nearest walkable cell to `target` within `max_radius` (Chebyshev rings),
+## or Vector2i(-1, -1). Used to pull orders aimed at blocked/occupied cells
+## to a reachable neighbour instead of rejecting them outright.
+func find_nearest_walkable(target: Vector2i, max_radius: int = 4, ignore_unit_id: String = "") -> Vector2i:
+	if is_walkable(target, ignore_unit_id):
+		return target
+	for radius in range(1, max_radius + 1):
+		var best := Vector2i(-1, -1)
+		var best_distance := 1e9
+		for dy in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if maxi(absi(dx), absi(dy)) != radius:
+					continue
+				var cell := target + Vector2i(dx, dy)
+				if not is_walkable(cell, ignore_unit_id):
+					continue
+				var distance := Vector2(dx, dy).length()
+				if distance < best_distance:
+					best_distance = distance
+					best = cell
+		if best != Vector2i(-1, -1):
+			return best
+	return Vector2i(-1, -1)

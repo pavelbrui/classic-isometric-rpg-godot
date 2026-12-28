@@ -43,6 +43,7 @@ func add_item(owner_id: String, item_def_id: String, instance_id: String, quanti
 	instance.id = instance_id
 	instance.item_def_id = item_def_id
 	instance.quantity = quantity
+	instance.durability = int(definition.durability_max) if int(definition.durability_max) > 0 else -1
 	if not instances_by_owner.has(owner_id):
 		instances_by_owner[owner_id] = []
 	instances_by_owner[owner_id].append(instance)
@@ -98,6 +99,28 @@ func upgrade_armor(owner_id: String, instance_id: String, max_level: int = 3) ->
 	_emit_changed(owner_id, {"type": "armor_upgraded", "instance_id": instance_id, "upgrade_level": instance.upgrade_level})
 	return {"ok": true, "upgrade_level": instance.upgrade_level}
 
+## Wear the item equipped in `slot`; returns true when it just broke.
+func wear_equipped(owner_id: String, slot: String, amount: int = 1) -> bool:
+	var instance_id := str(equipped_by_owner.get(owner_id, {}).get(slot, ""))
+	var instance = _find_instance(owner_id, instance_id)
+	if instance == null or instance.durability <= 0 or amount < 1:
+		return false
+	instance.durability = maxi(0, instance.durability - amount)
+	var broke: bool = instance.durability == 0
+	_emit_changed(owner_id, {"type": "item_worn", "instance_id": instance_id, "slot": slot, "durability": instance.durability, "broke": broke})
+	return broke
+
+func repair(owner_id: String, instance_id: String) -> bool:
+	var instance = _find_instance(owner_id, instance_id)
+	if instance == null or not item_defs.has(instance.item_def_id):
+		return false
+	var durability_max := int(item_defs[instance.item_def_id].durability_max)
+	if durability_max <= 0 or instance.durability >= durability_max:
+		return false
+	instance.durability = durability_max
+	_emit_changed(owner_id, {"type": "item_repaired", "instance_id": instance_id, "durability": durability_max})
+	return true
+
 func unequip(owner_id: String, slot: String) -> bool:
 	if slot.is_empty() or not equipped_by_owner.has(owner_id) or not equipped_by_owner[owner_id].has(slot):
 		return false
@@ -142,6 +165,14 @@ func restore(data: Dictionary) -> Array[String]:
 				errors.append("Saved item '%s' has an invalid armor upgrade level." % str(item_data.get("id", "")))
 			else:
 				item_instance.upgrade_level = upgrade_level
+			var durability := int(item_data.get("durability", -1))
+			var durability_max := int(item_defs[item_instance.item_def_id].durability_max)
+			if durability < -1 or (durability_max > 0 and durability > durability_max) or (durability_max == 0 and durability > 0):
+				errors.append("Saved item '%s' has invalid durability." % str(item_data.get("id", "")))
+			elif durability >= 0:
+				item_instance.durability = durability
+			if typeof(item_data.get("enchantments", null)) == TYPE_ARRAY:
+				item_instance.enchantments = item_data.enchantments.duplicate(true)
 		for slot_value in owner_data.get("equipped", {}).keys():
 			var instance_id := str(owner_data.equipped[slot_value])
 			if not equip(owner_id, instance_id):

@@ -183,10 +183,10 @@ func test_spell_hit_feedback_is_distinct_and_visual_only() -> void:
 	assert_true(chain_lightning_root.has_node("LightningArcCore") and chain_lightning_root.has_node("ChainOriginSpark") and chain_lightning_root.has_node("ChainFork"), "secondary Lightning shows a separate forked arc from the primary impact")
 	var primary_lightning_core: Line2D = primary_lightning_root.get_node("LightningArcCore") as Line2D
 	var chain_lightning_core: Line2D = chain_lightning_root.get_node("LightningArcCore") as Line2D
-	assert_eq(primary_lightning_core.points[0], actor_position, "primary Lightning arc begins at the caster")
-	assert_eq(primary_lightning_core.points[primary_lightning_core.points.size() - 1], target_position, "primary Lightning arc ends at the selected hostile")
-	assert_eq(chain_lightning_core.points[0], target_position, "chain arc starts at the primary impact rather than the caster")
-	assert_eq(chain_lightning_core.points[chain_lightning_core.points.size() - 1], chain_position, "chain arc ends at the secondary hostile")
+	assert_eq(primary_lightning_core.points[0], actor_position + Vector2(0, -28), "primary Lightning arc begins at the caster")
+	assert_eq(primary_lightning_core.points[primary_lightning_core.points.size() - 1], target_position + Vector2(0, -28), "primary Lightning arc ends at the selected hostile")
+	assert_eq(chain_lightning_core.points[0], target_position + Vector2(0, -28), "chain arc starts at the primary impact rather than the caster")
+	assert_eq(chain_lightning_core.points[chain_lightning_core.points.size() - 1], chain_position + Vector2(0, -28), "chain arc ends at the secondary hostile")
 	var chain_flash: Line2D = view.markers_by_id[chain_enemy.id].get_node("AbilityHitFlash") as Line2D
 	assert_eq(chain_flash.default_color, Color8(184, 138, 255, 245), "Lightning marks the chained target in violet")
 	view.sync_view(0.14, false)
@@ -342,7 +342,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 			previous_file.close()
 	var test_settings := ConfigFile.new()
 	test_settings.set_value("display", "locale", "en")
-	test_settings.set_value("display", "camera_zoom", 0.82)
+	test_settings.set_value("display", "camera_zoom", 1.0)
 	test_settings.set_value("display", "simulation_speed", 1.0)
 	assert_eq(test_settings.save(settings_path), OK, "test uses a known local display-settings baseline")
 	TranslationServer.set_locale("en")
@@ -377,7 +377,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_false(briefing.visible, "Back closes the briefing without starting combat")
 	main.call("_open_briefing")
 	assert_true(briefing.visible, "the pre-start HUD action reopens the briefing")
-	assert_eq(mission_selector.item_count, 8, "mission selector offers the demo and seven adapted campaign scenarios")
+	assert_eq(mission_selector.item_count, 21, "mission selector offers the full twenty-one-mission campaign")
 	assert_eq(mission_selector.get_item_metadata(0), "green_march_01", "the demo remains the first mission")
 	assert_eq(mission_selector.get_item_metadata(1), "last_lantern_02", "The Last Lantern is available as mission two")
 	assert_eq(mission_selector.get_item_metadata(2), "riverwatch_03", "The Two Crossings is available as mission three")
@@ -386,6 +386,10 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_eq(mission_selector.get_item_metadata(5), "reedbed_06", "Whispers in the Reedbed is available as mission six")
 	assert_eq(mission_selector.get_item_metadata(6), "hollow_watch_07", "Watchers of the Hollow is available as mission seven")
 	assert_eq(mission_selector.get_item_metadata(7), "cinderward_08", "The Cinderward Spire is available as mission eight")
+	assert_eq(mission_selector.get_item_metadata(8), "bandit_treasure_09", "Bandit Treasure continues the campaign")
+	assert_eq(mission_selector.get_item_metadata(10), "lost_caravan_11", "Lost Caravan is mission eleven")
+	assert_eq(mission_selector.get_item_metadata(14), "druid_grove_15", "Druid Grove is mission fifteen")
+	assert_eq(mission_selector.get_item_metadata(20), "sword_chase_21", "Sword Chase closes the campaign")
 	main.call("_on_mission_selected", 1)
 	assert_eq(main.get("pending_mission_id"), "last_lantern_02", "choosing another mission opens a pending confirmation")
 	assert_eq(main.get("mission_switch_dialog").dialog_text, tr("ui.mission_switch_confirm") % ["The Last Lantern"], "confirmation names the selected scenario and warns about unsaved progress")
@@ -418,11 +422,11 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	if menu_surface is StyleBoxFlat:
 		assert_eq((menu_surface as StyleBoxFlat).bg_color, Color8(242, 222, 178, 255), "the menu surface remains warm and clearly visible")
 	var camera: Camera2D = main.get("camera")
-	assert_eq(camera.zoom, Vector2(0.82, 0.82), "opening camera uses uniform scaling for the direct square-grid view")
+	assert_eq(camera.zoom, Vector2(1.0, 1.0), "opening camera uses uniform scaling for the isometric view")
 	main.call("_on_camera_zoom_requested", 1.1, Vector2(640, 356))
 	assert_true(is_equal_approx(camera.zoom.y, camera.zoom.x), "camera zoom stays uniform on both axes")
 	main.call("_reset_camera_to_overview")
-	assert_eq(camera.zoom, Vector2(0.82, 0.82), "overview reset restores the square-grid starting camera framing")
+	assert_eq(camera.zoom, Vector2(1.0, 1.0), "overview reset restores the isometric starting camera framing")
 	var selected_hero = main.get("mission_state").units_by_id["hero_lyra"]
 	assert_eq(main.get("health_bar").value, float(selected_hero.hp), "the selected-unit health bar reflects current HP")
 	assert_eq(main.get("health_bar").max_value, float(selected_hero.max_hp), "the health bar scales to the selected hero's maximum HP")
@@ -576,20 +580,20 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var saved_private_world: Variant = main.get("private_original_world")
 	main.set("private_original_world", null)
 	var synthetic_bounds: Rect2 = main.call("_battlefield_world_bounds")
-	assert_eq(synthetic_bounds.size, Vector2(float(portrait_mission.width) * float(GridMathScript.TILE_SIZE.x), float(portrait_mission.height) * float(GridMathScript.TILE_SIZE.y)), "synthetic map bounds fall back to the stable grid extent")
+	assert_eq(synthetic_bounds, GridMathScript.map_bounds(portrait_mission.width, portrait_mission.height), "synthetic map bounds fall back to the iso diamond extent")
 	main.set("private_original_world", saved_private_world)
 	assert_true(absf(rendered_map_center_x - 600.0 * 0.5) < 1.0, "portrait battlefield is horizontally centered beneath the top controls")
 	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/spellbook and the action HUD")
 	assert_true(is_equal_approx(portrait_camera.zoom.y, (portrait_safe_bottom - portrait_safe_top) / portrait_map_height), "390×844 portrait uses the full safe corridor without an extra world-space gutter")
-	var portrait_map_left_x := 600.0 * 0.5 + (portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
-	var portrait_map_right_x := 600.0 * 0.5 + (portrait_map_width + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
+	var portrait_map_left_x := 600.0 * 0.5 + (portrait_bounds.position.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
+	var portrait_map_right_x := 600.0 * 0.5 + (portrait_bounds.position.x + portrait_map_width + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
 	assert_lte(portrait_map_left_x, 0.0, "portrait map fills the left screen edge instead of leaving an unused gutter")
 	assert_gte(portrait_map_right_x, 600.0, "portrait map fills the right screen edge instead of leaving an unused gutter")
-	var portrait_map_top_y := 1298.0 * 0.5 + (portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	var portrait_map_bottom_y := 1298.0 * 0.5 + (portrait_map_height + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	var portrait_map_top_y := 1298.0 * 0.5 + (portrait_bounds.position.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
+	var portrait_map_bottom_y := 1298.0 * 0.5 + (portrait_bounds.position.y + portrait_map_height + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
 	assert_gte(portrait_map_top_y, portrait_safe_top - 0.1, "portrait battlefield clears the top touch panels")
 	assert_lte(portrait_map_bottom_y, portrait_safe_bottom + 0.1, "portrait battlefield clears the bottom action panel")
-	assert_true(is_equal_approx(portrait_camera.zoom.x, portrait_camera.zoom.y), "portrait fit keeps square map cells undistorted")
+	assert_true(is_equal_approx(portrait_camera.zoom.x, portrait_camera.zoom.y), "portrait fit keeps iso diamonds undistorted")
 	var input_router_script: Script = load("res://input/input_router.gd") as Script
 	var touch_router: Node = input_router_script.new()
 	get_tree().root.add_child(touch_router)
@@ -986,10 +990,10 @@ func test_hostile_ai_limits_burst_to_one_attack_per_action() -> void:
 	var hp_before: int = hero.hp
 	for _tick in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS):
 		simulation.step()
-	assert_eq(hostile_attacks.size(), 1, "only one hostile strike resolves in a tactical action even when two enemies are adjacent")
-	if not hostile_attacks.is_empty():
-			assert_eq(str(hostile_attacks[0].get("target_id", "")), hero.id, "the single incoming strike is directed at the test hero")
-			assert_eq(hero.hp, hp_before - int(hostile_attacks[0].get("damage", 0)), "the first hit applies its real damage without a same-action follow-up burst")
+	assert_eq(hostile_attacks.size(), 2, "both adjacent hostiles strike in one tactical action (web parity, no artificial cap)")
+	if hostile_attacks.size() == 2:
+		var total_damage := int(hostile_attacks[0].get("damage", 0)) + int(hostile_attacks[1].get("damage", 0))
+		assert_eq(hero.hp, hp_before - total_damage, "both hits apply their real damage")
 
 func test_lethal_enemy_strike_pauses_before_damage_and_allows_response() -> void:
 	var original_locale := TranslationServer.get_locale()
@@ -1115,6 +1119,8 @@ func test_critical_health_pause_halts_catch_up_and_focuses_hero() -> void:
 		TranslationServer.set_locale(original_locale)
 		return
 	var simulation = main.get("simulation")
+	simulation.autocast_mode = "off"  # isolate lethal-pause from support autocast
+	simulation.enemy_ai.crit_roll_override = 0.5  # package D: guarantee the hit lands, no crit
 	var hostile_attacks: Array[Dictionary] = []
 	simulation.event_emitted.connect(func(event: Dictionary):
 		if str(event.get("type", "")) == "ai_action" and str(event.get("action", "")) == "attack" and str(event.get("target_id", "")) == hero.id:
@@ -1159,7 +1165,8 @@ func test_adapted_missions_04_to_08_have_playable_routes_and_objective_flows() -
 		assert_eq(mission.id, str(fixture_ids[fixture_path]), "%s retains its stable campaign ID" % fixture_path)
 		assert_eq(mission.victory_rule, "eliminate_all_enemies", "%s defines the supported eliminate-all victory rule" % mission.id)
 		assert_eq(mission.defeat_rule, "no_living_heroes", "%s defines the supported no-living-heroes defeat rule" % mission.id)
-		assert_eq(mission.party_ids.size(), 3, "%s provides all three playable heroes" % mission.id)
+		var expected_party := 4 if mission.id in ["hollow_watch_07", "cinderward_08"] else 3
+		assert_eq(mission.party_ids.size(), expected_party, "%s provides its playable heroes (Sella joins in chapter 7)" % mission.id)
 
 		var interaction_trigger: Dictionary = {}
 		var boss_trigger: Dictionary = {}

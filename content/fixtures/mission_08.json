@@ -13,20 +13,351 @@
       "moss": 3
     },
     "blocked": [
-      [0, 7], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [7, 7], [8, 7], [9, 7], [10, 7], [11, 7], [12, 7], [16, 7], [17, 7], [18, 7], [19, 7], [20, 7], [21, 7], [22, 7], [23, 7], [24, 7], [25, 7], [26, 7], [27, 7],
-      [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [16, 8], [17, 8], [18, 8], [19, 8], [20, 8], [21, 8], [22, 8], [23, 8], [24, 8], [25, 8], [26, 8], [27, 8],
-      [0, 16], [1, 16], [2, 16], [3, 16], [4, 16], [5, 16], [6, 16], [7, 16], [8, 16], [9, 16], [10, 16], [11, 16], [12, 16], [16, 16], [17, 16], [18, 16], [19, 16], [20, 16], [21, 16], [22, 16], [23, 16], [24, 16], [25, 16], [26, 16], [27, 16],
-      [0, 17], [1, 17], [2, 17], [3, 17], [4, 17], [5, 17], [6, 17], [7, 17], [8, 17], [9, 17], [10, 17], [11, 17], [12, 17], [16, 17], [17, 17], [18, 17], [19, 17], [20, 17], [21, 17], [22, 17], [23, 17], [24, 17], [25, 17], [26, 17], [27, 17]
+      [0, 7],
+      [1, 7],
+      [2, 7],
+      [3, 7],
+      [4, 7],
+      [5, 7],
+      [6, 7],
+      [7, 7],
+      [8, 7],
+      [9, 7],
+      [10, 7],
+      [11, 7],
+      [12, 7],
+      [16, 7],
+      [17, 7],
+      [18, 7],
+      [19, 7],
+      [20, 7],
+      [21, 7],
+      [22, 7],
+      [23, 7],
+      [24, 7],
+      [25, 7],
+      [26, 7],
+      [27, 7],
+      [0, 8],
+      [1, 8],
+      [2, 8],
+      [3, 8],
+      [4, 8],
+      [5, 8],
+      [6, 8],
+      [7, 8],
+      [8, 8],
+      [9, 8],
+      [10, 8],
+      [11, 8],
+      [12, 8],
+      [16, 8],
+      [17, 8],
+      [18, 8],
+      [19, 8],
+      [20, 8],
+      [21, 8],
+      [22, 8],
+      [23, 8],
+      [24, 8],
+      [25, 8],
+      [26, 8],
+      [27, 8],
+      [0, 16],
+      [1, 16],
+      [2, 16],
+      [3, 16],
+      [4, 16],
+      [5, 16],
+      [6, 16],
+      [7, 16],
+      [8, 16],
+      [9, 16],
+      [10, 16],
+      [11, 16],
+      [12, 16],
+      [16, 16],
+      [17, 16],
+      [18, 16],
+      [19, 16],
+      [20, 16],
+      [21, 16],
+      [22, 16],
+      [23, 16],
+      [24, 16],
+      [25, 16],
+      [26, 16],
+      [27, 16],
+      [0, 17],
+      [1, 17],
+      [2, 17],
+      [3, 17],
+      [4, 17],
+      [5, 17],
+      [6, 17],
+      [7, 17],
+      [8, 17],
+      [9, 17],
+      [10, 17],
+      [11, 17],
+      [12, 17],
+      [16, 17],
+      [17, 17],
+      [18, 17],
+      [19, 17],
+      [20, 17],
+      [21, 17],
+      [22, 17],
+      [23, 17],
+      [24, 17],
+      [25, 17],
+      [26, 17],
+      [27, 17]
     ],
     "decor": [],
     "terrain": [
-      {"cell": [13, 7], "kind": "path"}, {"cell": [14, 7], "kind": "path"}, {"cell": [15, 7], "kind": "path"},
-      {"cell": [13, 8], "kind": "path"}, {"cell": [14, 8], "kind": "path"}, {"cell": [15, 8], "kind": "path"},
-      {"cell": [13, 16], "kind": "path"}, {"cell": [14, 16], "kind": "path"}, {"cell": [15, 16], "kind": "path"},
-      {"cell": [13, 17], "kind": "path"}, {"cell": [14, 17], "kind": "path"}, {"cell": [15, 17], "kind": "path"},
-      {"cell": [1, 20], "kind": "moss"}, {"cell": [2, 20], "kind": "moss"}, {"cell": [3, 20], "kind": "moss"},
-      {"cell": [20, 12], "kind": "moss"}, {"cell": [21, 12], "kind": "moss"}, {"cell": [22, 12], "kind": "moss"},
-      {"cell": [20, 4], "kind": "moss"}, {"cell": [21, 4], "kind": "moss"}, {"cell": [22, 4], "kind": "moss"}
+      {
+        "cell": [13, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [1, 20],
+        "kind": "moss"
+      },
+      {
+        "cell": [2, 20],
+        "kind": "moss"
+      },
+      {
+        "cell": [3, 20],
+        "kind": "moss"
+      },
+      {
+        "cell": [20, 12],
+        "kind": "moss"
+      },
+      {
+        "cell": [21, 12],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 12],
+        "kind": "moss"
+      },
+      {
+        "cell": [20, 4],
+        "kind": "moss"
+      },
+      {
+        "cell": [21, 4],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 4],
+        "kind": "moss"
+      }
+    ],
+    "props": [
+      {
+        "cell": [0, 18],
+        "kind": "pine"
+      },
+      {
+        "cell": [0, 23],
+        "kind": "pine"
+      },
+      {
+        "cell": [0, 24],
+        "kind": "pine"
+      },
+      {
+        "cell": [1, 0],
+        "kind": "autumn"
+      },
+      {
+        "cell": [2, 0],
+        "kind": "bush"
+      },
+      {
+        "cell": [2, 1],
+        "kind": "bush"
+      },
+      {
+        "cell": [6, 14],
+        "kind": "pine"
+      },
+      {
+        "cell": [7, 18],
+        "kind": "oak"
+      },
+      {
+        "cell": [8, 23],
+        "kind": "rock"
+      },
+      {
+        "cell": [10, 12],
+        "kind": "oak"
+      },
+      {
+        "cell": [10, 22],
+        "kind": "bush"
+      },
+      {
+        "cell": [11, 9],
+        "kind": "rock"
+      },
+      {
+        "cell": [11, 13],
+        "kind": "oak"
+      },
+      {
+        "cell": [12, 1],
+        "kind": "willow"
+      },
+      {
+        "cell": [12, 9],
+        "kind": "willow"
+      },
+      {
+        "cell": [12, 11],
+        "kind": "pine"
+      },
+      {
+        "cell": [12, 12],
+        "kind": "autumn"
+      },
+      {
+        "cell": [12, 13],
+        "kind": "pine"
+      },
+      {
+        "cell": [12, 14],
+        "kind": "bush"
+      },
+      {
+        "cell": [12, 22],
+        "kind": "oak"
+      },
+      {
+        "cell": [13, 1],
+        "kind": "autumn"
+      },
+      {
+        "cell": [13, 6],
+        "kind": "bush"
+      },
+      {
+        "cell": [13, 9],
+        "kind": "pine"
+      },
+      {
+        "cell": [13, 11],
+        "kind": "oak"
+      },
+      {
+        "cell": [13, 12],
+        "kind": "pine"
+      },
+      {
+        "cell": [13, 14],
+        "kind": "oak"
+      },
+      {
+        "cell": [14, 10],
+        "kind": "bush"
+      },
+      {
+        "cell": [14, 11],
+        "kind": "pine"
+      },
+      {
+        "cell": [14, 12],
+        "kind": "oak"
+      },
+      {
+        "cell": [14, 23],
+        "kind": "bush"
+      },
+      {
+        "cell": [15, 4],
+        "kind": "willow"
+      },
+      {
+        "cell": [15, 10],
+        "kind": "oak"
+      },
+      {
+        "cell": [15, 13],
+        "kind": "pine"
+      },
+      {
+        "cell": [15, 25],
+        "kind": "oak"
+      },
+      {
+        "cell": [16, 14],
+        "kind": "willow"
+      },
+      {
+        "cell": [16, 15],
+        "kind": "willow"
+      },
+      {
+        "cell": [18, 1],
+        "kind": "bush"
+      },
+      {
+        "cell": [23, 9],
+        "kind": "oak"
+      },
+      {
+        "cell": [25, 13],
+        "kind": "autumn"
+      }
     ]
   },
   "units": [
@@ -42,7 +373,7 @@
       "range": 4,
       "resource": 100,
       "max_resource": 100,
-      "abilities": ["spark", "frost_nova", "stone_curse", "lightning", "fireball"],
+      "abilities": ["spark", "frost_nova", "stone_curse", "lightning", "fireball", "mend", "blessing"],
       "name_key": "unit.hero_lyra.name"
     },
     {
@@ -72,8 +403,23 @@
       "range": 3,
       "resource": 80,
       "max_resource": 80,
-      "abilities": ["spark", "frost_nova", "lightning"],
+      "abilities": ["spark", "frost_nova", "lightning", "mend"],
       "name_key": "unit.hero_nyx.name"
+    },
+    {
+      "id": "hero_sella",
+      "name": "Sella",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [5, 21],
+      "hp": 95,
+      "max_hp": 95,
+      "damage": 23,
+      "range": 4,
+      "resource": 70,
+      "max_resource": 70,
+      "abilities": ["frost_shard", "chain_spark"],
+      "name_key": "unit.hero_sella.name"
     },
     {
       "id": "npc_tamsin",
@@ -142,7 +488,7 @@
       "abilities": []
     }
   ],
-  "party": ["hero_lyra", "hero_bram", "hero_nyx"],
+  "party": ["hero_lyra", "hero_bram", "hero_nyx", "hero_sella"],
   "abilities": [
     {
       "id": "spark",
@@ -293,6 +639,10 @@
     "unit.hero_lyra.name",
     "unit.hero_bram.name",
     "unit.hero_nyx.name",
+    "unit.hero_sella.name",
+    "dialogue.joining.sella.1",
+    "dialogue.joining.sella.2",
+    "dialogue.joining.sella.3",
     "unit.npc_tamsin.name",
     "unit.enemy_mossling.name",
     "unit.enemy_briar.name",

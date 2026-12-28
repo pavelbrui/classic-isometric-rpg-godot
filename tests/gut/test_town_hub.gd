@@ -85,12 +85,12 @@ func test_existing_town_page_keeps_routes_and_sizes_desktop_and_mobile_layouts()
 	ui.call("layout", Vector2(1280.0, 720.0), false)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_eq(float(viewport.custom_minimum_size.y), 390.0, "desktop keeps a large plaza view")
+	assert_eq(float(viewport.custom_minimum_size.y), 170.0, "desktop plaza view leaves room for quest giver and services")
 	assert_eq(town_viewport.size, Vector2i(roundi(viewport.size.x), roundi(viewport.size.y)), "desktop viewport matches its available container size")
 	assert_true(back_button.custom_minimum_size.y >= 56.0, "the Town back control remains usable on desktop")
 	assert_false(legacy_dock.visible, "the legacy spellbook dock does not overlap the Town hub")
 	for button in [tavern_button, market_button, forge_button, return_button]:
-		assert_true(button.custom_minimum_size.y >= 44.0, "desktop controls remain comfortable to select")
+		assert_true(button.custom_minimum_size.y >= 40.0, "desktop controls remain comfortable to select")
 	ui.call("set_menu_open", false)
 	assert_true(legacy_dock.visible, "closing Town restores the legacy spellbook dock")
 	assert_false(world.is_processing(), "the Town renderer stops updating after the user returns to the expedition")

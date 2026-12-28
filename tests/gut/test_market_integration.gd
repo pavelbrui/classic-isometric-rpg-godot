@@ -18,7 +18,7 @@ func test_market_categories_localize_and_keep_touch_sized_purchase_actions() -> 
 	ui.setup(load("res://addons/pixel_ui_fantasy/themes/parchment.tres") as Theme)
 	ui.current_gold = 120
 	ui.refresh_localized_ui(state, null)
-	assert_eq(ui.shop_stock_list.get_child_count(), 3, "all three fixture items remain listed with the All filter")
+	assert_eq(ui.shop_stock_list.get_child_count(), 5, "all five fixture items remain listed with the All filter")
 	assert_gte(ui.shop_category_picker.custom_minimum_size.y, 44.0, "category picker remains easy to tap")
 
 	var armor_index := _category_index(ui.shop_category_picker, "armor")

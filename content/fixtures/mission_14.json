@@ -1,0 +1,3860 @@
+{
+  "id": "dragon_slayer_14",
+  "title": "The Dragon Slayer",
+  "description": "It nested in the cinder hollow and the cult feeds it tribute. Kill the cultists if you must, but the dragon is the contract — bring it down and the road is free.",
+  "boss_unit_id": "enemy_cinder_dragon_14",
+  "map": {
+    "width": 36,
+    "height": 28,
+    "tile_count": 4,
+    "tile_palette": {
+      "grass": 0,
+      "path": 1,
+      "water": 2,
+      "moss": 3
+    },
+    "blocked": [
+      [
+        24,
+        6
+      ],
+      [
+        24,
+        7
+      ],
+      [
+        24,
+        8
+      ],
+      [
+        24,
+        9
+      ],
+      [
+        24,
+        10
+      ],
+      [
+        24,
+        18
+      ],
+      [
+        24,
+        19
+      ],
+      [
+        24,
+        20
+      ],
+      [
+        24,
+        21
+      ],
+      [
+        24,
+        22
+      ],
+      [
+        25,
+        6
+      ],
+      [
+        25,
+        7
+      ],
+      [
+        25,
+        8
+      ],
+      [
+        25,
+        9
+      ],
+      [
+        25,
+        10
+      ],
+      [
+        25,
+        18
+      ],
+      [
+        25,
+        19
+      ],
+      [
+        25,
+        20
+      ],
+      [
+        25,
+        21
+      ],
+      [
+        25,
+        22
+      ]
+    ],
+    "decor": [],
+    "terrain": [
+      {
+        "cell": [
+          0,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          0,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          1,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          2,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          3,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          4,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          4,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          5,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          5,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          6,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          6,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          7,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          7,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          8,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          8,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          9,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          9,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          10,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          10,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          11,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          11,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          12,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          12,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          13,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          14,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          15,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          16,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          17,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          18,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          19,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          20,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          20,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          20,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          21,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          21,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          22,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          22,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          23,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          23,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          24,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          24,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          25,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          25,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          8
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          9
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          10
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          11
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          12
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          13
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          14
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          26,
+          15
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          16
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          17
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          18
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          19
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          26,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          27,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          27,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          28,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          28,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          29,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          29,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          30,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          30,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          31,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          31,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          32,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          32,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          33,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          33,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          34,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          34,
+          23
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          4
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          5
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          6
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          7
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          8
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          9
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          10
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          11
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          12
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          13
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          14
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          15
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          16
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          17
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          18
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          19
+        ],
+        "kind": "stone"
+      },
+      {
+        "cell": [
+          35,
+          20
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          21
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          22
+        ],
+        "kind": "sand"
+      },
+      {
+        "cell": [
+          35,
+          23
+        ],
+        "kind": "sand"
+      }
+    ],
+    "props": [
+      {
+        "cell": [
+          0,
+          0
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          0,
+          11
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          0,
+          15
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          1,
+          3
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          1,
+          22
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          3,
+          0
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          3,
+          4
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          4,
+          2
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          5,
+          7
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          5,
+          17
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          5,
+          23
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          5,
+          27
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          6,
+          5
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          8,
+          18
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          8,
+          21
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          10,
+          8
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          10,
+          11
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          11,
+          9
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          12,
+          7
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          12,
+          23
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          14,
+          18
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          14,
+          26
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          17,
+          4
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          17,
+          13
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          17,
+          16
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          19,
+          26
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          20,
+          2
+        ],
+        "kind": "rock"
+      },
+      {
+        "cell": [
+          22,
+          14
+        ],
+        "kind": "campfire"
+      },
+      {
+        "cell": [
+          22,
+          15
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          23,
+          0
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          23,
+          9
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          25,
+          25
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          26,
+          19
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          27,
+          7
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          27,
+          14
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          28,
+          10
+        ],
+        "kind": "ruin_pillar"
+      },
+      {
+        "cell": [
+          28,
+          18
+        ],
+        "kind": "ruin_pillar"
+      },
+      {
+        "cell": [
+          28,
+          24
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          30,
+          6
+        ],
+        "kind": "pine"
+      },
+      {
+        "cell": [
+          31,
+          7
+        ],
+        "kind": "obelisk"
+      },
+      {
+        "cell": [
+          33,
+          20
+        ],
+        "kind": "chest"
+      },
+      {
+        "cell": [
+          35,
+          8
+        ],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [
+          35,
+          15
+        ],
+        "kind": "bush"
+      }
+    ]
+  },
+  "units": [
+    {
+      "id": "hero_lyra",
+      "name": "Lyra",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        3,
+        14
+      ],
+      "hp": 100,
+      "max_hp": 100,
+      "damage": 18,
+      "range": 4,
+      "resource": 100,
+      "max_resource": 100,
+      "abilities": [
+        "spark",
+        "frost_nova",
+        "lightning",
+        "fireball",
+        "mend",
+        "blessing"
+      ],
+      "name_key": "unit.hero_lyra.name"
+    },
+    {
+      "id": "hero_bram",
+      "name": "Bram",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        3,
+        15
+      ],
+      "hp": 120,
+      "max_hp": 120,
+      "damage": 24,
+      "range": 1,
+      "resource": 60,
+      "max_resource": 60,
+      "abilities": [
+        "spark"
+      ],
+      "name_key": "unit.hero_bram.name"
+    },
+    {
+      "id": "hero_nyx",
+      "name": "Nyx",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        4,
+        14
+      ],
+      "hp": 85,
+      "max_hp": 85,
+      "damage": 20,
+      "range": 3,
+      "resource": 80,
+      "max_resource": 80,
+      "abilities": [
+        "spark",
+        "frost_nova",
+        "lightning",
+        "mend"
+      ],
+      "name_key": "unit.hero_nyx.name"
+    },
+    {
+      "id": "hero_sella",
+      "name": "Sella",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        4,
+        15
+      ],
+      "hp": 95,
+      "max_hp": 95,
+      "damage": 23,
+      "range": 4,
+      "resource": 70,
+      "max_resource": 70,
+      "abilities": [
+        "frost_shard",
+        "chain_spark"
+      ],
+      "name_key": "unit.hero_sella.name"
+    },
+    {
+      "id": "hero_mira",
+      "name": "Mira",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        3,
+        16
+      ],
+      "hp": 90,
+      "max_hp": 90,
+      "damage": 14,
+      "range": 4,
+      "resource": 110,
+      "max_resource": 110,
+      "abilities": [
+        "mend",
+        "blessing",
+        "renewal",
+        "spark"
+      ],
+      "name_key": "unit.hero_mira.name"
+    },
+    {
+      "id": "npc_tamsin",
+      "name": "Tamsin the Guide",
+      "kind": "npc",
+      "faction": "neutral",
+      "cell": [
+        6,
+        14
+      ],
+      "hp": 90,
+      "max_hp": 90,
+      "damage": 0,
+      "range": 1,
+      "abilities": [],
+      "name_key": "unit.npc_tamsin.name"
+    },
+    {
+      "id": "enemy_cult_acolyte_14",
+      "name": "Cult Acolyte",
+      "name_key": "unit.enemy_cult_acolyte_14.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        22,
+        11
+      ],
+      "hp": 58,
+      "max_hp": 58,
+      "damage": 13,
+      "range": 4,
+      "abilities": [
+        "shadow_bolt",
+        "drain_life"
+      ],
+      "form": "necromancer",
+      "resource": 80,
+      "max_resource": 80
+    },
+    {
+      "id": "enemy_cult_blade_14",
+      "name": "Cult Blade",
+      "name_key": "unit.enemy_cult_blade_14.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        24,
+        16
+      ],
+      "hp": 68,
+      "max_hp": 68,
+      "damage": 17,
+      "range": 1,
+      "abilities": []
+    },
+    {
+      "id": "enemy_cinder_dragon_14",
+      "name": "Cinder Dragon",
+      "name_key": "unit.enemy_cinder_dragon_14.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        31,
+        14
+      ],
+      "hp": 210,
+      "max_hp": 210,
+      "damage": 30,
+      "range": 4,
+      "abilities": [
+        "fireball",
+        "flame_wave"
+      ],
+      "is_boss": true,
+      "grade": 2,
+      "form": "dragon_fire",
+      "resource": 100,
+      "max_resource": 100,
+      "aggro_range": 9.0,
+      "leash_range": 16.0
+    }
+  ],
+  "party": [
+    "hero_lyra",
+    "hero_bram",
+    "hero_nyx",
+    "hero_sella",
+    "hero_mira"
+  ],
+  "abilities": [
+    {
+      "id": "spark",
+      "name_key": "ability.spark.name",
+      "name": "Spark",
+      "effect_id": "effect_spark",
+      "range": 4,
+      "resource_cost": 5,
+      "cooldown_ticks": 20,
+      "aoe_radius": 0,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "frost_nova",
+      "name_key": "ability.frost_nova.name",
+      "name": "Frost Nova",
+      "effect_id": "effect_frost_nova",
+      "range": 3,
+      "resource_cost": 12,
+      "cooldown_ticks": 60,
+      "aoe_radius": 1,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "stone_curse",
+      "name_key": "ability.stone_curse.name",
+      "name": "Stone Curse",
+      "effect_id": "effect_stone_curse",
+      "range": 7,
+      "resource_cost": 24,
+      "cooldown_ticks": 220,
+      "aoe_radius": 0,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "lightning",
+      "name_key": "ability.lightning.name",
+      "name": "Lightning",
+      "effect_id": "effect_lightning",
+      "range": 7,
+      "resource_cost": 18,
+      "cooldown_ticks": 68,
+      "aoe_radius": 0,
+      "chain_radius_cells": 3.6,
+      "chain_damage_percent": 65,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "fireball",
+      "name_key": "ability.fireball.name",
+      "name": "Fireball",
+      "effect_id": "effect_fireball",
+      "range": 7,
+      "resource_cost": 22,
+      "cooldown_ticks": 80,
+      "aoe_radius": 2,
+      "requires_line_of_sight": true,
+      "target_mode": "ground_cell"
+    }
+  ],
+  "effects": [
+    {
+      "id": "effect_spark",
+      "damage": 18,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_frost_nova",
+      "damage": 8,
+      "status_id": "chilled",
+      "status_duration_ticks": 40,
+      "status_magnitude": 1
+    },
+    {
+      "id": "effect_stone_curse",
+      "damage": 0,
+      "status_id": "petrified",
+      "status_duration_ticks": 100,
+      "boss_status_duration_ticks": 52,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_lightning",
+      "damage": 48,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_fireball",
+      "damage": 52,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    }
+  ],
+  "dialogues": [
+    {
+      "id": "dialogue_tamsin_dragon_slayer",
+      "speaker_id": "npc_tamsin",
+      "text_key": "dialogue.tamsin.dragon_slayer",
+      "text": "It nested in the cinder hollow and the cult feeds it tribute. Kill the cultists if you must, but the dragon is the contract — bring it down and the road is free."
+    }
+  ],
+  "quests": [
+    {
+      "id": "quest_dragon_slayer",
+      "title_key": "quest.dragon_slayer.title",
+      "title": "The Dragon Slayer",
+      "stages": [
+        "briefing",
+        "defeat_dragon"
+      ],
+      "initial_stage": "briefing"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "trigger_dragon_slayer_briefing",
+      "event": "interaction",
+      "quest_id": "quest_dragon_slayer",
+      "from_stage": "briefing",
+      "to_stage": "defeat_dragon",
+      "source_id": "npc_tamsin"
+    },
+    {
+      "id": "trigger_dragon_slayer_boss",
+      "event": "enemy_defeated",
+      "quest_id": "quest_dragon_slayer",
+      "from_stage": "defeat_dragon",
+      "to_stage": "complete",
+      "target_id": "enemy_cinder_dragon_14"
+    }
+  ],
+  "items": [],
+  "shop_stock": [],
+  "starting_inventory": [],
+  "localization_keys": [
+    "ability.fireball.name",
+    "ability.frost_nova.name",
+    "ability.lightning.name",
+    "ability.spark.name",
+    "ability.stone_curse.name",
+    "dialogue.tamsin.dragon_slayer",
+    "quest.dragon_slayer.title",
+    "status.chilled",
+    "unit.enemy_cinder_dragon_14.name",
+    "unit.enemy_cult_acolyte_14.name",
+    "unit.enemy_cult_blade_14.name",
+    "unit.hero_bram.name",
+    "unit.hero_lyra.name",
+    "unit.hero_mira.name",
+    "unit.hero_nyx.name",
+    "unit.hero_sella.name",
+    "unit.npc_tamsin.name"
+  ],
+  "mission_rules": {
+    "victory": "eliminate_all_enemies",
+    "defeat": "no_living_heroes",
+    "reward_id": "reward_dragon_slayer_14"
+  }
+}
