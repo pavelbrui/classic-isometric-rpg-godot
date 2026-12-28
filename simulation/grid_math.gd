@@ -1,69 +1,67 @@
 class_name GridMath
 extends RefCounted
 
-## Isometric 2:1 projection, matching the web AllodisWorld renderer
-## (TILE_W=64, TILE_H=32). Simulation stays on integer grid cells; only the
-## presentation projection changed from the old square top-down view.
-const TILE_SIZE := Vector2i(64, 32)
+## Allods-style top-down projection: square 64x64 cells, viewed from
+## above-and-slightly-behind like the original game (not the web
+## AllodisWorld 2:1 isometric diamond, which lives in the archive
+## branch). Simulation stays on integer grid cells; only this
+## presentation projection maps cells to pixels. +x runs right,
+## +y runs down the screen.
+const CELL_SIZE := 64.0
+const TILE_SIZE := Vector2i(64, 64)
 const HALF_W := 32.0
-const HALF_H := 16.0
+const HALF_H := 32.0
 
-## Continuous grid coordinates -> local pixels. (0,0) is the north corner of
-## cell (0,0); +x runs down-right, +y runs down-left.
+## Continuous grid coordinates -> local pixels. (0,0) is the north-west
+## corner of cell (0,0); one grid unit is one 64px square cell.
 static func grid_to_local(grid_position: Vector2) -> Vector2:
-	return Vector2((grid_position.x - grid_position.y) * HALF_W, (grid_position.x + grid_position.y) * HALF_H)
+	return grid_position * CELL_SIZE
 
+## Centre of a cell in local pixels (where a unit's feet stand).
 static func cell_to_local(cell: Vector2i) -> Vector2:
 	return grid_to_local(Vector2(float(cell.x) + 0.5, float(cell.y) + 0.5))
 
 static func local_to_grid(local_position: Vector2) -> Vector2:
-	var a := local_position.x / HALF_W
-	var b := local_position.y / HALF_H
-	return Vector2((a + b) * 0.5, (b - a) * 0.5)
+	return local_position / CELL_SIZE
 
 static func local_to_cell(local_position: Vector2) -> Vector2i:
 	var grid_position := local_to_grid(local_position)
 	return Vector2i(floori(grid_position.x), floori(grid_position.y))
 
 ## Affine transform mapping a square-crop map texture (one square block
-## of pixels per grid cell) onto the isometric projection, so a locally
-## decoded original-map image aligns with actors/fog instead of sitting
-## as an axis-aligned square under iso-positioned units.
+## of pixels per grid cell) onto the top-down projection: a plain
+## uniform scale to 64px per cell, no warp, so a locally decoded
+## original-map image aligns with actors/fog/picking as-is.
 static func square_texture_transform(texture_size: Vector2, map_width: int, map_height: int) -> Transform2D:
 	if texture_size.x <= 0.0 or texture_size.y <= 0.0 or map_width <= 0 or map_height <= 0:
 		return Transform2D.IDENTITY
 	var cell_px := Vector2(texture_size.x / float(map_width), texture_size.y / float(map_height))
-	var x_axis := Vector2(HALF_W, HALF_H) / cell_px.x
-	var y_axis := Vector2(-HALF_W, HALF_H) / cell_px.y
-	return Transform2D(x_axis, y_axis, Vector2.ZERO)
+	return Transform2D(Vector2(CELL_SIZE / cell_px.x, 0.0), Vector2(0.0, CELL_SIZE / cell_px.y), Vector2.ZERO)
 
 static func map_center(width: int, height: int) -> Vector2:
 	return grid_to_local(Vector2(float(width) * 0.5, float(height) * 0.5))
 
-## Pixel bounds of the whole isometric diamond.
+## Pixel bounds of the whole rectangular top-down map.
 static func map_bounds(width: int, height: int) -> Rect2:
-	var corners := [
-		grid_to_local(Vector2.ZERO),
-		grid_to_local(Vector2(float(width), 0.0)),
-		grid_to_local(Vector2(0.0, float(height))),
-		grid_to_local(Vector2(float(width), float(height))),
-	]
-	var bounds := Rect2(corners[0], Vector2.ZERO)
-	for corner in corners:
-		bounds = bounds.expand(corner)
-	return bounds
+	return Rect2(Vector2.ZERO, Vector2(float(width), float(height)) * CELL_SIZE)
 
-## Diamond polygon (N, E, S, W) for one cell, optionally shrunk toward center.
+## Square polygon (NW, NE, SE, SW) for one cell, optionally shrunk
+## toward the centre. The historic name is kept so existing callers
+## (fog, previews, terrain) keep working; the shape is the top-down
+## square cell now, not a diamond.
 static func cell_diamond(cell: Vector2i, shrink: float = 0.0) -> PackedVector2Array:
 	var center := cell_to_local(cell)
-	var hw := HALF_W - shrink
-	var hh := HALF_H - shrink * 0.5
+	var half := HALF_W - shrink
 	return PackedVector2Array([
-		center + Vector2(0.0, -hh),
-		center + Vector2(hw, 0.0),
-		center + Vector2(0.0, hh),
-		center + Vector2(-hw, 0.0),
+		center + Vector2(-half, -half),
+		center + Vector2(half, -half),
+		center + Vector2(half, half),
+		center + Vector2(-half, half),
 	])
+
+## Readable alias for new top-down code.
+static func cell_square(cell: Vector2i, shrink: float = 0.0) -> PackedVector2Array:
+	return cell_diamond(cell, shrink)
 
 static func is_cell_in_bounds(cell: Vector2i, width: int, height: int) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height

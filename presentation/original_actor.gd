@@ -1,9 +1,13 @@
 class_name OriginalActor
 extends Node2D
 
-## Upright isometric figures drawn from code (original art). Origin = feet.
-## `facing` flips the figure, `walk_phase` (0..1, -1 idle) bobs and swings
-## legs/arms so movement reads as walking instead of sliding.
+## Large top-down figures seen from above-and-slightly-behind, in
+## the pre-rendered spirit of the original Allods, drawn from code
+## (original art). Origin = feet. `facing` flips the figure,
+## `walk_phase` (0..1, -1 idle) bobs and swings legs/arms and
+## billows the cloak so movement reads as walking instead of
+## sliding; idle figures breathe and stir so nobody stands like a
+## statue. Monsters stay evil and natural: no gore, no toy cuteness.
 
 var unit_id: String = ""
 var unit_kind: String = "hero"
@@ -20,6 +24,12 @@ var is_selected: bool = false
 ## mirrors the real inventory (batch 10 tail).
 var equipment: Dictionary = {}
 var equipment_known: bool = false
+## Figure scale for the 64px top-down cell: heroes stand ~66px tall,
+## clearly readable with cloak, head and weapon.
+const FIGURE_SCALE := 1.35
+const LOCAL_SPRITE_HEIGHT := 73.0
+var _idle_time: float = 0.0
+var _idle_redraw_accum: float = 0.0
 
 const MATERIAL_COLORS := {
 	"copper": Color8(176, 102, 62), "bronze": Color8(150, 110, 62),
@@ -77,6 +87,21 @@ func set_selected(next_selected: bool) -> void:
 		is_selected = next_selected
 		queue_redraw()
 
+func _process(delta: float) -> void:
+	# Idle life: breathing/stirring redraws at a modest rate; while
+	# walking, pose changes already drive redraws every step.
+	_idle_time += delta
+	if walk_phase >= 0.0:
+		return
+	_idle_redraw_accum += delta
+	if _idle_redraw_accum >= 0.09:
+		_idle_redraw_accum = 0.0
+		queue_redraw()
+
+func _idle_phase() -> float:
+	# Per-figure offset so a party does not breathe in unison.
+	return _idle_time * 2.1 + float(posmod(hash(unit_id), 628)) / 100.0
+
 func set_pose(next_facing: float, next_walk_phase: float) -> void:
 	var changed := not is_equal_approx(facing, next_facing) or not is_equal_approx(walk_phase, next_walk_phase)
 	facing = next_facing
@@ -86,19 +111,36 @@ func set_pose(next_facing: float, next_walk_phase: float) -> void:
 
 func _bob() -> float:
 	if walk_phase < 0.0:
-		return 0.0
-	return -absf(sin(walk_phase * TAU)) * 2.2
+		# Gentle breathing rise/fall while standing.
+		return sin(_idle_phase()) * 0.9
+	return -absf(sin(walk_phase * TAU)) * 3.0
 
 func _swing() -> float:
 	if walk_phase < 0.0:
-		return 0.0
-	return sin(walk_phase * TAU) * 5.0
+		return sin(_idle_phase() * 0.7) * 0.8
+	return sin(walk_phase * TAU) * 7.0
+
+## Cloak hem sway: lags against the step while walking (the cloth
+## trails the body), drifts softly in idle air.
+func _cloak_sway() -> float:
+	if walk_phase < 0.0:
+		return sin(_idle_phase() * 0.8 + 0.6) * 1.6
+	return -sin(walk_phase * TAU) * 5.5
+
+func _figure_scale() -> float:
+	if unit_form == "caravan":
+		return 1.18
+	if unit_form.contains("dragon"):
+		return 1.22
+	return FIGURE_SCALE
 
 func _draw() -> void:
-	_ellipse(Vector2(2, 2), 13.0, 5.0, Color(0.02, 0.04, 0.02, 0.42))
+	# Soft contact shadow, wider under the larger figure.
+	_ellipse(Vector2(3, 3), 19.0, 7.5, Color(0.02, 0.04, 0.02, 0.30))
+	_ellipse(Vector2(2, 2), 14.0, 5.5, Color(0.02, 0.04, 0.02, 0.38))
 	if local_texture != null:
 		var size := local_texture.get_size()
-		var target_height := 54.0
+		var target_height := LOCAL_SPRITE_HEIGHT
 		var target_width := target_height * size.x / maxf(size.y, 1.0)
 		var rect := Rect2(Vector2(-target_width * 0.5, -target_height + _bob()), Vector2(target_width, target_height))
 		if shadow_texture != null:
@@ -110,6 +152,8 @@ func _draw() -> void:
 			draw_texture_rect(contour_texture, rect, false, Color.WHITE, facing < 0.0)
 		draw_texture_rect(local_texture, rect, false, Color.WHITE, facing < 0.0)
 		return
+	var figure_scale := _figure_scale()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(figure_scale, figure_scale))
 	if unit_form == "caravan":
 		_draw_caravan()
 	elif unit_form == "lever":
@@ -118,6 +162,7 @@ func _draw() -> void:
 		_draw_enemy()
 	else:
 		_draw_humanoid()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _palette() -> Dictionary:
 	var p := {"coat": Color8(57, 105, 111), "trim": Color8(190, 154, 83), "hair": Color8(82, 52, 36),
@@ -152,8 +197,24 @@ func _draw_humanoid() -> void:
 	draw_line(Vector2(3.5, -16 + bob), Vector2(3.5 - swing, 0), leg_color.darkened(0.12), 5.0)
 	_ellipse(Vector2(-3.5 + swing, 0), 3.4, 1.8, boot_color)
 	_ellipse(Vector2(3.5 - swing, 0), 3.4, 1.8, boot_color.darkened(0.12))
-	# Cloak behind.
-	_poly(PackedVector2Array([Vector2(-half_w - 2, -34 + bob), Vector2(half_w + 2, -34 + bob), Vector2(half_w + 3, -4 + bob * 0.5), Vector2(-half_w - 3, -4 + bob * 0.5)]), p["coat"].darkened(0.38))
+	# Cloak behind: wide, flared, hem swinging against the step so
+	# the cloth visibly trails the body (the original's signature).
+	var sway := _cloak_sway() - facing * 3.5
+	var cloak_color: Color = p["coat"].darkened(0.45)
+	_poly(PackedVector2Array([
+		Vector2(-half_w - 3, -35 + bob), Vector2(half_w + 3, -35 + bob),
+		Vector2(half_w + 6 + sway, -3 + bob * 0.4),
+		Vector2(sway * 0.7, -6.5 + bob * 0.4),
+		Vector2(-half_w - 6 + sway, -3 + bob * 0.4)]), cloak_color)
+	_poly(PackedVector2Array([
+		Vector2(0, -35 + bob), Vector2(half_w + 3, -35 + bob),
+		Vector2(half_w + 6 + sway, -3 + bob * 0.4),
+		Vector2(sway * 0.7, -6.5 + bob * 0.4)]), cloak_color.darkened(0.16))
+	# Trim along the moving hem + shoulder clasp.
+	draw_line(Vector2(-half_w - 6 + sway, -3.5 + bob * 0.4), Vector2(sway * 0.7, -7 + bob * 0.4), p["trim"].darkened(0.15), 1.8)
+	draw_line(Vector2(sway * 0.7, -7 + bob * 0.4), Vector2(half_w + 6 + sway, -3.5 + bob * 0.4), p["trim"].darkened(0.3), 1.8)
+	draw_circle(Vector2(0, -34.5 + bob), 2.3, p["trim"])
+	draw_circle(Vector2(0, -34.5 + bob), 1.1, p["accent"].lightened(0.3))
 	# Torso: worn armor replaces the coat color with its material;
 	# enchanted pieces get a trim-colored rune stripe.
 	var torso_color: Color = _gear_color("armor", p["coat"]) if equipment.has("armor") else p["coat"]
@@ -164,19 +225,24 @@ func _draw_humanoid() -> void:
 		draw_line(Vector2(0, -36 + bob), Vector2(0, -16 + bob), torso_color.darkened(0.28), 1.4)
 		if bool(equipment["armor"].get("enchanted", false)):
 			draw_circle(Vector2(0, -27 + bob), 2.0, Color8(140, 220, 255))
+	_ellipse(Vector2(-half_w + 1, -35 + bob), 4.6, 3.6, torso_color.lightened(0.16))
+	_ellipse(Vector2(half_w - 1, -35 + bob), 4.6, 3.6, torso_color.darkened(0.05))
 	draw_line(Vector2(-half_w + 1, -20 + bob), Vector2(half_w - 1, -20 + bob), p["trim"], 2.6)
 	_poly(PackedVector2Array([Vector2(-3, -36 + bob), Vector2(3, -36 + bob), Vector2(0, -27 + bob)]), p["accent"])
 	# Arms.
 	var arm_color: Color = p["coat"].darkened(0.08)
-	draw_line(Vector2(-half_w, -34 + bob), Vector2(-half_w - 3, -19 + bob - swing * 0.7), arm_color, 4.6)
-	draw_line(Vector2(half_w, -34 + bob), Vector2(half_w + 3, -19 + bob + swing * 0.7), arm_color.darkened(0.1), 4.6)
-	draw_circle(Vector2(-half_w - 3, -18 + bob - swing * 0.7), 2.6, p["skin"])
-	draw_circle(Vector2(half_w + 3, -18 + bob + swing * 0.7), 2.6, p["skin"])
-	# Head + hair.
-	draw_circle(Vector2(0, -42 + bob), 6.4, p["skin"])
-	_poly(PackedVector2Array([Vector2(-6.6, -43 + bob), Vector2(-5, -49 + bob), Vector2(5, -49 + bob), Vector2(6.6, -43 + bob), Vector2(4, -45.5 + bob), Vector2(-4, -45.5 + bob)]), p["hair"])
-	_poly(PackedVector2Array([Vector2(-6.6, -43 + bob), Vector2(-4, -45.5 + bob), Vector2(-4.5, -34 + bob), Vector2(-7, -34 + bob)]), p["hair"].darkened(0.1))
-	draw_circle(Vector2(2.2 * facing, -41.5 + bob), 0.9, Color8(36, 30, 26))
+	draw_line(Vector2(-half_w, -34 + bob), Vector2(-half_w - 3.5, -19 + bob - swing * 0.85), arm_color, 5.4)
+	draw_line(Vector2(half_w, -34 + bob), Vector2(half_w + 3.5, -19 + bob + swing * 0.85), arm_color.darkened(0.1), 5.4)
+	draw_circle(Vector2(-half_w - 3.5, -18 + bob - swing * 0.85), 2.7, p["skin"])
+	draw_circle(Vector2(half_w + 3.5, -18 + bob + swing * 0.85), 2.7, p["skin"])
+	# Hood collar behind the head, then head + hair (large enough
+	# to read from above: face, hair mass, one visible eye).
+	_ellipse(Vector2(0, -39 + bob), 9.5, 7.5, p["coat"].darkened(0.42))
+	draw_circle(Vector2(0, -42.5 + bob), 7.1, p["skin"])
+	_poly(PackedVector2Array([Vector2(-7.3, -43.5 + bob), Vector2(-5.5, -50.5 + bob), Vector2(5.5, -50.5 + bob), Vector2(7.3, -43.5 + bob), Vector2(4.4, -46.2 + bob), Vector2(-4.4, -46.2 + bob)]), p["hair"])
+	_poly(PackedVector2Array([Vector2(-7.3, -43.5 + bob), Vector2(-4.4, -46.2 + bob), Vector2(-5, -34 + bob), Vector2(-7.8, -34 + bob)]), p["hair"].darkened(0.1))
+	_poly(PackedVector2Array([Vector2(7.3, -43.5 + bob), Vector2(4.4, -46.2 + bob), Vector2(5, -36 + bob), Vector2(7.8, -36 + bob)]), p["hair"].darkened(0.18))
+	draw_circle(Vector2(2.4 * facing, -42 + bob), 1.0, Color8(36, 30, 26))
 	if equipment.has("helm"):
 		var helm_color := _gear_color("helm", Color8(140, 146, 152))
 		draw_arc(Vector2(0, -43 + bob), 6.8, PI, TAU, 16, helm_color, 4.2)
@@ -185,7 +251,7 @@ func _draw_humanoid() -> void:
 	if equipment.has("charm"):
 		draw_circle(Vector2(0, -33 + bob), 2.4, Color8(120, 230, 200))
 		draw_circle(Vector2(0, -33 + bob), 1.1, Color8(235, 255, 248))
-	if equipment_known:
+	if equipment_known and not equipment.is_empty():
 		_draw_equipment_gear(half_w, bob, p)
 		return
 	# Gear by hero (signature look until real equipment is known).
@@ -336,7 +402,7 @@ func _draw_mossling() -> void:
 	_ellipse(Vector2(6, -1), 3.4, 2.0, Color8(61, 98, 49))
 
 func _draw_wisp() -> void:
-	var bob := sin(walk_phase * TAU) * 2.0 if walk_phase >= 0.0 else 0.0
+	var bob := sin(walk_phase * TAU) * 2.6 if walk_phase >= 0.0 else sin(_idle_phase() * 1.6) * 2.2
 	_ellipse(Vector2(0, -20 + bob), 12.0, 11.0, Color(0.17, 0.50, 0.64, 0.35))
 	_ellipse(Vector2(0, -21 + bob), 8.5, 8.0, Color8(48, 119, 150, 220))
 	_ellipse(Vector2(-1, -24 + bob), 5.0, 4.6, Color8(102, 178, 183))
@@ -396,7 +462,7 @@ func _draw_dragon(form: String) -> void:
 	elif form.contains("ancient"):
 		body = Color8(104, 78, 120); wing = Color8(148, 112, 172)
 	# Wings behind body, flapping with walk phase.
-	var flap := sin(walk_phase * TAU) * 4.0 if walk_phase >= 0.0 else 0.0
+	var flap := sin(walk_phase * TAU) * 5.0 if walk_phase >= 0.0 else sin(_idle_phase() * 1.4) * 2.2
 	_poly(PackedVector2Array([Vector2(-4, -34 + bob), Vector2(-34, -52 + bob + flap), Vector2(-26, -30 + bob), Vector2(-36, -22 + bob + flap), Vector2(-8, -22 + bob)]), wing.darkened(0.15))
 	_poly(PackedVector2Array([Vector2(4, -34 + bob), Vector2(34, -52 + bob + flap), Vector2(26, -30 + bob), Vector2(36, -22 + bob + flap), Vector2(8, -22 + bob)]), wing)
 	# Tail + body + neck/head.
@@ -418,11 +484,13 @@ func _draw_dragon(form: String) -> void:
 
 func _draw_spider() -> void:
 	var bob := _bob()
+	var leg_phase := walk_phase * TAU if walk_phase >= 0.0 else _idle_phase() * 0.9
 	for side in [-1.0, 1.0]:
 		for i in range(4):
+			var step := sin(leg_phase + float(i) * 1.7 + (0.0 if side > 0.0 else PI)) * (3.2 if walk_phase >= 0.0 else 1.1)
 			var hip := Vector2(side * 8, -14 + bob + float(i) * 2.0)
-			var knee := Vector2(side * (18 + i * 2), -22 + bob + float(i) * 3.0)
-			var foot := Vector2(side * (24 + i * 2), -2)
+			var knee := Vector2(side * (18 + i * 2), -22 + bob + float(i) * 3.0 - absf(step) * 0.5)
+			var foot := Vector2(side * (24 + i * 2), -2 + step * 0.35)
 			draw_line(hip, knee, Color8(52, 44, 58), 3.2)
 			draw_line(knee, foot, Color8(52, 44, 58), 2.6)
 	_ellipse(Vector2(-4, -16 + bob), 13.0, 10.0, Color8(74, 60, 88))
@@ -450,9 +518,9 @@ func _draw_undead(form: String) -> void:
 	draw_circle(Vector2(2.4, -42 + bob), 1.5, Color8(40, 36, 30))
 
 func _draw_flyer(form: String) -> void:
-	var bob := sin(walk_phase * TAU) * 3.0 if walk_phase >= 0.0 else -2.0
+	var bob := sin(walk_phase * TAU) * 3.4 if walk_phase >= 0.0 else -2.0 + sin(_idle_phase() * 1.8) * 1.8
 	var body := Color8(84, 70, 96) if form.contains("bat") else Color8(226, 178, 52)
-	var flap := sin(walk_phase * TAU * 2.0) * 6.0 if walk_phase >= 0.0 else 0.0
+	var flap := sin(walk_phase * TAU * 2.0) * 7.0 if walk_phase >= 0.0 else sin(_idle_phase() * 2.6) * 3.4
 	_poly(PackedVector2Array([Vector2(-3, -26 + bob), Vector2(-24, -36 + bob + flap), Vector2(-18, -22 + bob), Vector2(-24, -16 + bob + flap), Vector2(-4, -18 + bob)]), body.darkened(0.2))
 	_poly(PackedVector2Array([Vector2(3, -26 + bob), Vector2(24, -36 + bob + flap), Vector2(18, -22 + bob), Vector2(24, -16 + bob + flap), Vector2(4, -18 + bob)]), body.darkened(0.05))
 	_ellipse(Vector2(0, -22 + bob), 8.0, 7.0, body)

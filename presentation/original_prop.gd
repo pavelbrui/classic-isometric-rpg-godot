@@ -1,9 +1,12 @@
 class_name OriginalProp
 extends Node2D
 
-## Upright isometric props drawn from code + the project-owned tree PNGs.
-## Kinds match content/mission_loader.gd prop validation. The node origin is
-## the cell centre (the unit's feet), so y-sort gives correct depth.
+## Top-down props seen from above-and-slightly-behind, drawn from
+## code + the project-owned tree PNGs, sized for the 64px cell:
+## trees tower over the ~66px heroes, houses/towers/ruins read at a
+## glance. Kinds match content/mission_loader.gd prop validation.
+## The node origin is the cell centre (the unit's feet), so y-sort
+## gives correct depth.
 
 const TREE_TEXTURES := {
 	"oak": preload("res://assets/original/trees/oak.png"),
@@ -14,6 +17,9 @@ const TREE_TEXTURES := {
 
 var prop_kind: String = "oak"
 var variant: int = 0
+## Non-tree props are authored at the old scale and drawn this much
+## larger so they hold their own beside 64px cells and big heroes.
+const PROP_SCALE := 1.3
 
 func configure(kind: String, variant_index: int = 0) -> void:
 	prop_kind = kind
@@ -22,9 +28,11 @@ func configure(kind: String, variant_index: int = 0) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if prop_kind in ["oak", "pine", "willow", "autumn"]:
+		_draw_tree(prop_kind)
+		return
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(PROP_SCALE, PROP_SCALE))
 	match prop_kind:
-		"oak", "pine", "willow", "autumn":
-			_draw_tree(prop_kind)
 		"dead_tree":
 			_draw_dead_tree()
 		"bush":
@@ -65,6 +73,7 @@ func _draw() -> void:
 			_draw_earth_wall()
 		_:
 			_draw_rock()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_earth_wall() -> void:
 	_shadow(26.0, 10.0)
@@ -76,25 +85,29 @@ func _draw_earth_wall() -> void:
 	draw_circle(Vector2(-10, -34), 3.0, Color8(140, 160, 90))
 
 func _shadow(radius_x: float, radius_y: float, alpha: float = 0.32) -> void:
+	# Two soft layers: a wide faint halo and a firmer contact core.
+	_ellipse(Vector2(4, 3), radius_x * 1.35, radius_y * 1.4, Color(0.02, 0.04, 0.02, alpha * 0.45))
 	_ellipse(Vector2(3, 2), radius_x, radius_y, Color(0.02, 0.04, 0.02, alpha))
 
 func _draw_tree(kind: String) -> void:
-	_shadow(24.0, 9.0)
+	_shadow(30.0, 11.0)
 	var image: Texture2D = TREE_TEXTURES[kind]
 	var size := image.get_size()
-	var height := 92.0 + float(variant) * 5.0
+	var height := 126.0 + float(variant) * 7.0
 	if kind == "pine":
-		height = 104.0 + float(variant) * 4.0
+		height = 142.0 + float(variant) * 6.0
+	elif kind == "willow":
+		height = 118.0 + float(variant) * 6.0
 	var width := height * size.x / maxf(size.y, 1.0)
-	draw_texture_rect(image, Rect2(Vector2(-width * 0.5, 4.0 - height), Vector2(width, height)), false)
+	draw_texture_rect(image, Rect2(Vector2(-width * 0.5, 6.0 - height), Vector2(width, height)), false)
 
 func _draw_dead_tree() -> void:
 	_shadow(16.0, 6.0)
 	var bark := Color8(74, 62, 52)
-	draw_line(Vector2(0, 2), Vector2(-2, -46), bark, 5.0)
+	draw_line(Vector2(0, 2), Vector2(-2, -58), bark, 5.5)
 	draw_line(Vector2(-2, -30), Vector2(-18, -48), bark, 3.0)
 	draw_line(Vector2(-2, -38), Vector2(14, -56), bark, 3.0)
-	draw_line(Vector2(-2, -46), Vector2(-6, -64), bark, 2.5)
+	draw_line(Vector2(-2, -58), Vector2(-7, -80), bark, 2.5)
 	draw_line(Vector2(14, -56), Vector2(22, -62), bark, 2.0)
 	draw_line(Vector2(-18, -48), Vector2(-26, -52), bark, 2.0)
 
@@ -131,60 +144,94 @@ func _draw_crystal() -> void:
 	_poly(PackedVector2Array([Vector2(11, -24), Vector2(15, 2), Vector2(8, -4)]), Color8(70, 139, 153))
 
 func _draw_house() -> void:
-	_shadow(34.0, 12.0, 0.36)
-	# Iso walls: left (south-west) and right (south-east) faces.
-	_poly(PackedVector2Array([Vector2(-30, -6), Vector2(0, 9), Vector2(0, -26), Vector2(-30, -41)]), Color8(150, 122, 88))
-	_poly(PackedVector2Array([Vector2(30, -6), Vector2(0, 9), Vector2(0, -26), Vector2(30, -41)]), Color8(124, 99, 70))
+	_shadow(36.0, 13.0, 0.36)
+	# Front wall (south face) under a big pitched roof that fills
+	# most of the silhouette from above, original-style.
+	_poly(PackedVector2Array([Vector2(-30, 4), Vector2(30, 4), Vector2(30, -30), Vector2(-30, -30)]), Color8(156, 128, 92))
+	_poly(PackedVector2Array([Vector2(0, 4), Vector2(30, 4), Vector2(30, -30), Vector2(0, -30)]), Color8(140, 113, 79))
 	# Timber framing.
-	for i in range(3):
-		var t := float(i) / 2.0
-		draw_line(Vector2(-30, -6).lerp(Vector2(0, 9), t), Vector2(-30, -41).lerp(Vector2(0, -26), t), Color8(92, 66, 40), 2.5)
-		draw_line(Vector2(30, -6).lerp(Vector2(0, 9), t), Vector2(30, -41).lerp(Vector2(0, -26), t), Color8(80, 57, 35), 2.5)
-	# Door + window on the right face, window on the left.
-	_poly(PackedVector2Array([Vector2(7, 3), Vector2(17, -2), Vector2(17, -22), Vector2(7, -17)]), Color8(70, 48, 30))
-	_poly(PackedVector2Array([Vector2(-20, -18), Vector2(-11, -13.5), Vector2(-11, -24), Vector2(-20, -28.5)]), Color8(240, 205, 120))
-	_poly(PackedVector2Array([Vector2(20, -20), Vector2(27, -16.5), Vector2(27, -25), Vector2(20, -28.5)]), Color8(240, 205, 120))
-	# Thatched roof prism.
-	_poly(PackedVector2Array([Vector2(-36, -38), Vector2(0, -20), Vector2(0, -58), Vector2(-36, -76)]), Color8(112, 84, 46))
-	_poly(PackedVector2Array([Vector2(36, -38), Vector2(0, -20), Vector2(0, -58), Vector2(36, -76)]), Color8(92, 68, 37))
-	_poly(PackedVector2Array([Vector2(-36, -76), Vector2(0, -58), Vector2(36, -76), Vector2(0, -94)]), Color8(132, 100, 56))
-	for i in range(4):
-		var t := float(i + 1) / 5.0
-		draw_line(Vector2(-36, -76).lerp(Vector2(0, -58), t), Vector2(-36, -38).lerp(Vector2(0, -20), t), Color(0, 0, 0, 0.16), 2.0)
-		draw_line(Vector2(36, -76).lerp(Vector2(0, -58), t), Vector2(36, -38).lerp(Vector2(0, -20), t), Color(0, 0, 0, 0.16), 2.0)
+	for frame_x in [-30.0, -10.0, 10.0, 30.0]:
+		draw_line(Vector2(frame_x, 4), Vector2(frame_x, -30), Color8(92, 66, 40), 2.6)
+	draw_line(Vector2(-30, -13), Vector2(30, -13), Color8(92, 66, 40), 2.2)
+	# Door with warm light slit + two glowing windows.
+	_poly(PackedVector2Array([Vector2(-6, 4), Vector2(6, 4), Vector2(6, -20), Vector2(-6, -20)]), Color8(70, 48, 30))
+	draw_line(Vector2(0, 4), Vector2(0, -20), Color8(240, 190, 110), 1.6)
+	draw_circle(Vector2(3.5, -9), 1.4, Color8(220, 180, 100))
+	for window_x in [-20.0, 20.0]:
+		_poly(PackedVector2Array([Vector2(window_x - 5, -24), Vector2(window_x + 5, -24), Vector2(window_x + 5, -15), Vector2(window_x - 5, -15)]), Color8(244, 210, 128))
+		draw_line(Vector2(window_x, -24), Vector2(window_x, -15), Color8(92, 66, 40), 1.6)
+	# Pitched thatch roof: two slopes meeting at the ridge, gable
+	# triangles at both ends, eaves overhanging the walls.
+	_poly(PackedVector2Array([Vector2(-37, -28), Vector2(37, -28), Vector2(26, -62), Vector2(-26, -62)]), Color8(118, 88, 48))
+	_poly(PackedVector2Array([Vector2(0, -28), Vector2(37, -28), Vector2(26, -62), Vector2(0, -62)]), Color8(100, 73, 40))
+	_poly(PackedVector2Array([Vector2(-26, -62), Vector2(26, -62), Vector2(20, -70), Vector2(-20, -70)]), Color8(138, 104, 58))
+	draw_line(Vector2(-37, -28), Vector2(37, -28), Color8(70, 50, 28), 3.0)
+	for i in range(6):
+		var t := float(i + 1) / 7.0
+		var top_x := lerpf(-26.0, 26.0, t)
+		var bottom_x := lerpf(-37.0, 37.0, t)
+		draw_line(Vector2(top_x, -62), Vector2(bottom_x, -29), Color(0, 0, 0, 0.15), 2.0)
+	# Chimney with a pale smoke wisp.
+	_poly(PackedVector2Array([Vector2(14, -66), Vector2(22, -66), Vector2(22, -52), Vector2(14, -52)]), Color8(128, 118, 108))
+	_ellipse(Vector2(20, -74), 5.0, 3.4, Color(0.9, 0.92, 0.94, 0.35))
+	_ellipse(Vector2(24, -82), 7.0, 4.4, Color(0.9, 0.92, 0.94, 0.22))
 
 func _draw_tower() -> void:
-	_shadow(26.0, 10.0, 0.36)
-	_poly(PackedVector2Array([Vector2(-20, 2), Vector2(0, 12), Vector2(0, -72), Vector2(-20, -82)]), Color8(128, 122, 110))
-	_poly(PackedVector2Array([Vector2(20, 2), Vector2(0, 12), Vector2(0, -72), Vector2(20, -82)]), Color8(104, 98, 88))
-	for row in range(5):
-		var y := -14.0 - float(row) * 14.0
-		draw_line(Vector2(-20, y - 10), Vector2(0, y), Color(0, 0, 0, 0.18), 1.6)
-		draw_line(Vector2(20, y - 10), Vector2(0, y), Color(0, 0, 0, 0.18), 1.6)
-	_poly(PackedVector2Array([Vector2(-5, -52), Vector2(3, -48), Vector2(3, -60), Vector2(-5, -64)]), Color8(44, 42, 40))
-	# Crenellations + conical roof hint.
-	_poly(PackedVector2Array([Vector2(-24, -80), Vector2(0, -68), Vector2(24, -80), Vector2(0, -92)]), Color8(140, 134, 120))
-	_poly(PackedVector2Array([Vector2(-18, -86), Vector2(0, -118), Vector2(18, -86), Vector2(0, -78)]), Color8(96, 62, 52))
+	_shadow(28.0, 11.0, 0.36)
+	# Round-ish stone shaft: lit left flank, shaded right flank.
+	_poly(PackedVector2Array([Vector2(-19, 4), Vector2(19, 4), Vector2(17, -74), Vector2(-17, -74)]), Color8(132, 126, 112))
+	_poly(PackedVector2Array([Vector2(0, 4), Vector2(19, 4), Vector2(17, -74), Vector2(0, -74)]), Color8(108, 102, 90))
+	for row in range(6):
+		var y := -12.0 - float(row) * 11.0
+		draw_line(Vector2(-18, y), Vector2(18, y), Color(0, 0, 0, 0.16), 1.6)
+		var joint_x := -9.0 if row % 2 == 0 else 4.0
+		draw_line(Vector2(joint_x, y), Vector2(joint_x, y - 11), Color(0, 0, 0, 0.14), 1.4)
+	# Arrow slit + small door at the foot.
+	_poly(PackedVector2Array([Vector2(-3, -58), Vector2(3, -58), Vector2(3, -46), Vector2(-3, -46)]), Color8(40, 38, 36))
+	draw_line(Vector2(0, -58), Vector2(0, -46), Color8(244, 210, 128), 1.4)
+	_poly(PackedVector2Array([Vector2(-6, 4), Vector2(6, 4), Vector2(6, -16), Vector2(-6, -16)]), Color8(64, 44, 28))
+	# Crenellated crown under a conical roof.
+	_poly(PackedVector2Array([Vector2(-22, -74), Vector2(22, -74), Vector2(20, -84), Vector2(-20, -84)]), Color8(146, 140, 124))
+	for merlon_x in [-19.0, -7.0, 5.0, 15.0]:
+		_poly(PackedVector2Array([Vector2(merlon_x, -84), Vector2(merlon_x + 7, -84), Vector2(merlon_x + 7, -91), Vector2(merlon_x, -91)]), Color8(146, 140, 124))
+	_poly(PackedVector2Array([Vector2(-19, -88), Vector2(19, -88), Vector2(0, -122)]), Color8(104, 66, 54))
+	_poly(PackedVector2Array([Vector2(0, -88), Vector2(19, -88), Vector2(0, -122)]), Color8(88, 55, 45))
+	draw_line(Vector2(0, -122), Vector2(0, -132), Color8(70, 52, 36), 2.4)
+	_poly(PackedVector2Array([Vector2(0, -132), Vector2(11, -128), Vector2(0, -124)]), Color8(178, 62, 50))
 
 func _draw_ruin_wall() -> void:
-	_shadow(26.0, 9.0)
-	_poly(PackedVector2Array([Vector2(-28, 0), Vector2(4, 14), Vector2(4, -30), Vector2(-10, -38), Vector2(-20, -30), Vector2(-28, -36)]), Color8(118, 112, 100))
-	_poly(PackedVector2Array([Vector2(28, -8), Vector2(4, 14), Vector2(4, -30), Vector2(16, -24), Vector2(28, -28)]), Color8(96, 90, 80))
+	_shadow(28.0, 10.0)
+	# Broken curtain wall, front face to the south, jagged top.
+	_poly(PackedVector2Array([
+		Vector2(-30, 4), Vector2(30, 4), Vector2(30, -22), Vector2(18, -30),
+		Vector2(8, -24), Vector2(-2, -38), Vector2(-14, -32), Vector2(-22, -42),
+		Vector2(-30, -34)]), Color8(122, 116, 102))
+	_poly(PackedVector2Array([
+		Vector2(0, 4), Vector2(30, 4), Vector2(30, -22), Vector2(18, -30),
+		Vector2(8, -24), Vector2(0, -30)]), Color8(100, 94, 82))
 	for row in range(3):
 		var y := -8.0 - float(row) * 10.0
-		draw_line(Vector2(-27, y - 6), Vector2(3, y + 8), Color(0, 0, 0, 0.20), 1.6)
-	_ellipse(Vector2(-14, -2), 6.0, 3.0, Color8(86, 104, 62))
+		draw_line(Vector2(-29, y), Vector2(29, y), Color(0, 0, 0, 0.18), 1.6)
+	# Dark window breach + moss and fallen rubble at the foot.
+	_poly(PackedVector2Array([Vector2(-16, -14), Vector2(-7, -14), Vector2(-7, -26), Vector2(-11, -30), Vector2(-16, -26)]), Color8(42, 40, 36))
+	_ellipse(Vector2(-20, -2), 8.0, 3.6, Color8(86, 104, 62))
+	_ellipse(Vector2(16, 2), 6.0, 3.0, Color8(76, 94, 56))
+	_poly(PackedVector2Array([Vector2(20, 6), Vector2(28, 0), Vector2(33, 6)]), Color8(110, 104, 92))
+	_poly(PackedVector2Array([Vector2(-34, 6), Vector2(-27, 1), Vector2(-22, 6)]), Color8(118, 112, 98))
 
 func _draw_pillar(obelisk: bool) -> void:
-	_shadow(14.0, 6.0)
-	var height := 62.0 if obelisk else 44.0
-	_poly(PackedVector2Array([Vector2(-9, 2), Vector2(0, 7), Vector2(0, -height), Vector2(-9, -height - 5)]), Color8(132, 126, 112))
-	_poly(PackedVector2Array([Vector2(9, 2), Vector2(0, 7), Vector2(0, -height), Vector2(9, -height - 5)]), Color8(106, 100, 88))
+	_shadow(15.0, 6.0)
+	var height := 66.0 if obelisk else 48.0
+	_poly(PackedVector2Array([Vector2(-9, 4), Vector2(9, 4), Vector2(7, -height), Vector2(-7, -height)]), Color8(134, 128, 114))
+	_poly(PackedVector2Array([Vector2(0, 4), Vector2(9, 4), Vector2(7, -height), Vector2(0, -height)]), Color8(108, 102, 90))
+	_poly(PackedVector2Array([Vector2(-12, 6), Vector2(12, 6), Vector2(10, -2), Vector2(-10, -2)]), Color8(118, 112, 98))
 	if obelisk:
-		_poly(PackedVector2Array([Vector2(-9, -height - 5), Vector2(0, -height - 18), Vector2(9, -height - 5), Vector2(0, -height)]), Color8(150, 144, 128))
-		draw_circle(Vector2(0, -height * 0.62), 3.0, Color8(127, 198, 227))
+		_poly(PackedVector2Array([Vector2(-7, -height), Vector2(7, -height), Vector2(0, -height - 16)]), Color8(152, 146, 130))
+		draw_circle(Vector2(0, -height * 0.62), 3.2, Color8(127, 198, 227))
+		draw_circle(Vector2(0, -height * 0.62), 1.5, Color8(220, 246, 255))
 	else:
-		_poly(PackedVector2Array([Vector2(-12, -height - 4), Vector2(0, -height + 2), Vector2(12, -height - 4), Vector2(0, -height - 10)]), Color8(144, 138, 122))
+		_poly(PackedVector2Array([Vector2(-12, -height), Vector2(12, -height), Vector2(9, -height - 7), Vector2(-9, -height - 7)]), Color8(146, 140, 124))
+		draw_line(Vector2(-4, -height + 6), Vector2(2, -height * 0.4), Color(0, 0, 0, 0.22), 1.6)
 
 func _draw_campfire() -> void:
 	_shadow(14.0, 5.0, 0.25)

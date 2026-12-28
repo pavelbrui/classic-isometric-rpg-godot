@@ -15,9 +15,9 @@ func _mission() -> Variant:
 	assert_true(mission.configure(loaded.data).is_empty(), "mission 1 configures")
 	return mission
 
-func test_iso_projection_round_trips() -> void:
+func test_topdown_projection_round_trips() -> void:
 	for cell in [Vector2i(0, 0), Vector2i(35, 0), Vector2i(0, 29), Vector2i(35, 29), Vector2i(17, 10)]:
-		assert_eq(GridMathScript.local_to_cell(GridMathScript.cell_to_local(cell)), cell, "iso round-trip %s" % cell)
+		assert_eq(GridMathScript.local_to_cell(GridMathScript.cell_to_local(cell)), cell, "top-down round-trip %s" % cell)
 
 func test_pathfinding_does_not_cut_corners() -> void:
 	var grid = GridStateScript.new()
@@ -128,3 +128,28 @@ func test_all_missions_have_props_and_reachable_units() -> void:
 					reachable = true
 					break
 			assert_true(reachable, "mission %d: %s reachable" % [index, unit.id])
+
+func test_fog_is_forest_veil_not_black_hole() -> void:
+	var mission = _mission()
+	var sim = TacticalSimulationScript.new(mission)
+	var view = MissionViewScript.new()
+	add_child_autofree(view)
+	view.setup(mission, sim)
+	var unseen: Color = view.fog_color_for_state(0)
+	var explored: Color = view.fog_color_for_state(1)
+	assert_almost_eq(unseen.a, 0.82, 0.01, "unseen fog is translucent, terrain ghosts through")
+	assert_true(unseen.g > unseen.r and unseen.g > unseen.b, "unseen fog is dark forest green, not black")
+	assert_almost_eq(explored.a, 0.35, 0.01, "explored fog only dims lightly")
+	assert_eq(view.fog_color_for_state(2).a, 0.0, "visible cells have no fog tint")
+
+func test_pick_unit_has_generous_topdown_touch_zone() -> void:
+	var mission = _mission()
+	var sim = TacticalSimulationScript.new(mission)
+	var view = MissionViewScript.new()
+	add_child_autofree(view)
+	view.setup(mission, sim)
+	var lyra = mission.units_by_id["hero_lyra"]
+	var anchor := GridMathScript.cell_to_local(lyra.cell) + Vector2(0, -28)
+	assert_eq(view._pick_unit(anchor + Vector2(0, -40)), lyra, "tap 40px above the figure heart still picks the hero")
+	assert_eq(view._pick_unit(anchor + Vector2(-40, 0)), lyra, "tap 40px beside the figure still picks the hero")
+	assert_null(view._pick_unit(GridMathScript.cell_to_local(Vector2i(0, 29))), "far empty ground picks nobody")
