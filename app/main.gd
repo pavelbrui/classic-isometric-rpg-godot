@@ -162,6 +162,7 @@ var _dialogue_typewriter_chars: float = 0.0
 var _dialogue_full_text: String = ""
 var _minimap_elapsed: float = 0.0
 var mission_briefing_screen: Variant
+var _briefing_open: bool = false
 var mission_summary_screen: Variant
 var _responsive_layout_elapsed: float = 0.0
 var _last_responsive_viewport_size := Vector2.ZERO
@@ -713,6 +714,7 @@ func _build_mission_ui() -> void:
 	ui_root.add_child(mission_summary_screen)
 	if spellbook_overlay != null:
 		ui_root.move_child(spellbook_overlay, -1)
+	_set_briefing_open(not has_started)
 	_refresh_localized_ui()
 
 
@@ -839,7 +841,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 func _layout_hud_extras(effective_size: Vector2) -> void:
 	if minimap == null or order_bar == null or objective_panel == null:
 		return
-	var show_hud := has_started and not town_hub_active
+	var show_hud := has_started and not town_hub_active and not _briefing_open
 	minimap.visible = show_hud
 	order_bar.visible = show_hud
 	objective_panel.visible = show_hud
@@ -1447,7 +1449,7 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 	book_button.text = tr("ui.spellbook.book")
 	book_button.tooltip_text = tr("ui.spellbook.title")
 	combat_collapse_button.text = tr(str(state.collapse_label_key))
-	spellbook_panel.visible = not town_hub_active
+	spellbook_panel.visible = not town_hub_active and not _briefing_open
 	var viewport_size := get_viewport_rect().size
 	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
 		_layout_spellbook(viewport_size)
@@ -1729,8 +1731,8 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	private_map_button.custom_minimum_size.y = 42 if compact_landscape_hud else 48 if is_phone else 42
 	private_map_button.add_theme_font_size_override("font_size", 16 if compact_landscape_hud else 17 if is_phone else 15)
 	mission_select_row.visible = not portrait_compact
-	mission_panel.visible = not has_started
-	party_panel.visible = true
+	mission_panel.visible = not has_started and not _briefing_open
+	party_panel.visible = not _briefing_open
 	party_heading.visible = true
 	party_row.visible = true
 	mission_selector.custom_minimum_size.y = 40 if short_desktop else 48 if is_phone else 42
@@ -2713,10 +2715,25 @@ func _open_briefing() -> void:
 	if has_started or mission_briefing_screen == null:
 		return
 	mission_briefing_screen.show_briefing()
+	_set_briefing_open(true)
 
 func _close_briefing() -> void:
 	if mission_briefing_screen != null:
 		mission_briefing_screen.hide_briefing()
+	_set_briefing_open(false)
+	_apply_responsive_layout()
+
+## While the briefing sheet is up the combat HUD is fully hidden
+## (not just dimmed), so nothing shows through behind it.
+func _set_briefing_open(open: bool) -> void:
+	_briefing_open = open
+	for item in [party_panel, mission_panel, menu_button, spellbook_panel,
+			belt_panel, order_bar, minimap, objective_panel]:
+		if item is CanvasItem:
+			item.visible = not open
+	if not open:
+		_layout_hud_extras(get_viewport_rect().size)
+		_refresh_spellbook()
 
 func _start_briefing_mission() -> void:
 	if has_started:
@@ -2725,6 +2742,7 @@ func _start_briefing_mission() -> void:
 	is_simulation_running = true
 	if mission_briefing_screen != null:
 		mission_briefing_screen.hide_briefing()
+	_set_briefing_open(false)
 	start_pause_button.text = tr("ui.pause")
 	_on_feedback_changed("ui.simulation_running", [])
 	_apply_responsive_layout()

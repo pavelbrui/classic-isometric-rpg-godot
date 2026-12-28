@@ -1818,6 +1818,9 @@
     }
   ],
   "localization_keys": [
+    "ui.briefing.back_tooltip",
+    "ui.briefing.counts",
+    "ui.briefing.party",
     "ui.spell_walk_and_cast",
     "event.cast_move_ordered",
     "ui.town.hotspot.tavern",
