@@ -9,6 +9,7 @@ extends Control
 ## without a scene.
 
 const UiMotionScript = preload("res://presentation/ui_motion.gd")
+const UiThemeScript = preload("res://presentation/ui_theme.gd")
 
 signal cast_requested(hero_id: String, spell_id: String)
 signal autocast_mode_requested
@@ -164,48 +165,53 @@ func _label(text: String, font_size: int, color: Color = Color8(66, 45, 26)) -> 
 	label.add_theme_color_override("font_color", color)
 	return label
 
-func _button(text: String, font_size: int = 14) -> Button:
+func _button(text: String, font_size: int = 15) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.add_theme_font_size_override("font_size", font_size)
-	button.custom_minimum_size = Vector2(0, 42)
+	button.custom_minimum_size = Vector2(0, 48)
+	button.clip_text = false
 	_style_button(button, false)
+	UiMotionScript.add_press_feedback(button)
 	return button
 
+## Design-system variants only: selected tabs/bookmarks are the
+## lantern-gold PrimaryButton, the rest parchment SecondaryButton.
+## Spell cells stay parchment with a warm gold ring when selected,
+## so the stone icons keep the focus.
 func _style_button(button: Button, selected: bool) -> void:
-	var normal := _style(Color8(226, 199, 148) if not selected else Color8(196, 164, 92),
-		Color8(255, 223, 138) if selected else Color8(110, 87, 54), 3 if selected else 2, 5)
-	normal.content_margin_left = 8.0
-	normal.content_margin_right = 8.0
-	normal.content_margin_top = 4.0
-	normal.content_margin_bottom = 4.0
-	button.add_theme_stylebox_override("normal", normal)
-	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = Color8(240, 216, 168)
-	button.add_theme_stylebox_override("hover", hover)
-	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.bg_color = Color8(196, 164, 92)
-	button.add_theme_stylebox_override("pressed", pressed)
-	var disabled: StyleBoxFlat = normal.duplicate()
-	disabled.bg_color = Color8(168, 152, 124)
-	button.add_theme_stylebox_override("disabled", disabled)
-	button.add_theme_color_override("font_color", Color8(56, 38, 23))
-	button.add_theme_color_override("font_hover_color", Color8(42, 28, 17))
-	button.add_theme_color_override("font_disabled_color", Color8(110, 96, 76))
+	if button.name.begins_with("BookCell_"):
+		button.theme_type_variation = &"SecondaryButton"
+		if selected:
+			var ring := UiThemeScript.panel_style(UiThemeScript.PARCHMENT_DEEP, UiThemeScript.GOLD_GLOW, 12, 3, 6, 3)
+			ring.content_margin_left = 8.0
+			ring.content_margin_right = 8.0
+			ring.content_margin_top = 6.0
+			ring.content_margin_bottom = 6.0
+			button.add_theme_stylebox_override("normal", ring)
+			button.add_theme_stylebox_override("hover", ring.duplicate())
+			button.add_theme_stylebox_override("pressed", ring.duplicate())
+		else:
+			button.remove_theme_stylebox_override("normal")
+			button.remove_theme_stylebox_override("hover")
+			button.remove_theme_stylebox_override("pressed")
+		return
+	button.theme_type_variation = &"PrimaryButton" if selected else &"SecondaryButton"
 
 func _build() -> void:
 	_built = true
 	name = "SpellbookOverlay"
+	z_index = 5 # above HUD plates/menu button, below the pause menu
 	var dim := ColorRect.new()
 	dim.name = "SpellbookDim"
-	dim.color = Color(0.03, 0.02, 0.015, 0.72)
+	dim.color = Color(0.10, 0.07, 0.04, 0.55) # warm dusk behind the book
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_book_panel = PanelContainer.new()
 	_book_panel.name = "SpellbookBook"
 	_book_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var leather := _style(Color8(42, 26, 16), Color8(168, 135, 79), 3, 12)
+	var leather := UiThemeScript.panel_style(Color8(96, 66, 40), UiThemeScript.BRASS, 18, 2, 14, 6)
 	leather.content_margin_left = 14.0
 	leather.content_margin_right = 14.0
 	leather.content_margin_top = 14.0
@@ -214,7 +220,7 @@ func _build() -> void:
 	add_child(_book_panel)
 	var parchment := PanelContainer.new()
 	parchment.name = "SpellbookParchment"
-	var parchment_style := _style(Color8(232, 213, 174), Color8(138, 109, 59), 2, 8)
+	var parchment_style := UiThemeScript.panel_style(UiThemeScript.PARCHMENT, Color8(214, 188, 138), 14, 1, 3, 2)
 	parchment_style.content_margin_left = 12.0
 	parchment_style.content_margin_right = 12.0
 	parchment_style.content_margin_top = 10.0
@@ -222,27 +228,30 @@ func _build() -> void:
 	parchment.add_theme_stylebox_override("panel", parchment_style)
 	_book_panel.add_child(parchment)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 8)
 	parchment.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
-	_title_label = _label("", 22)
+	_title_label = _label("", 24)
+	_title_label.theme_type_variation = &"Heading"
+	_title_label.add_theme_font_size_override("font_size", 24)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_title_label)
 	_book_toggle_button = _button("", 14)
 	_book_toggle_button.name = "SpellbookBookToggle"
-	_book_toggle_button.custom_minimum_size = Vector2(72, 42)
+	_book_toggle_button.custom_minimum_size = Vector2(76, 48)
 	_book_toggle_button.pressed.connect(close_book)
 	header.add_child(_book_toggle_button)
 	_close_x_button = _button("✕", 18)
 	_close_x_button.name = "SpellbookCloseX"
-	_close_x_button.custom_minimum_size = Vector2(46, 42)
+	_close_x_button.custom_minimum_size = Vector2(48, 48)
 	_close_x_button.pressed.connect(close_book)
 	header.add_child(_close_x_button)
 	var tabs_scroll := ScrollContainer.new()
 	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tabs_scroll.custom_minimum_size.y = 46
+	tabs_scroll.custom_minimum_size.y = 52
 	column.add_child(tabs_scroll)
 	_tabs_row = HBoxContainer.new()
 	_tabs_row.name = "SpellbookHeroTabs"
@@ -251,13 +260,15 @@ func _build() -> void:
 	var bookmarks_scroll := ScrollContainer.new()
 	bookmarks_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	bookmarks_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bookmarks_scroll.custom_minimum_size.y = 44
+	bookmarks_scroll.custom_minimum_size.y = 52
 	column.add_child(bookmarks_scroll)
 	_bookmarks_row = HBoxContainer.new()
 	_bookmarks_row.name = "SpellbookSchoolBookmarks"
 	_bookmarks_row.add_theme_constant_override("separation", 5)
 	bookmarks_scroll.add_child(_bookmarks_row)
 	_info_label = _label("", 15)
+	_info_label.theme_type_variation = &"Caption"
+	_info_label.add_theme_font_size_override("font_size", 15)
 	_info_label.name = "SpellbookHeaderInfo"
 	column.add_child(_info_label)
 	_content_box = BoxContainer.new()
@@ -280,12 +291,7 @@ func _build() -> void:
 	_grid_scroll.add_child(_grid)
 	var desc_panel := PanelContainer.new()
 	desc_panel.name = "SpellbookDescription"
-	var desc_style := _style(Color8(242, 226, 188), Color8(138, 109, 59), 2, 8)
-	desc_style.content_margin_left = 10.0
-	desc_style.content_margin_right = 10.0
-	desc_style.content_margin_top = 10.0
-	desc_style.content_margin_bottom = 10.0
-	desc_panel.add_theme_stylebox_override("panel", desc_style)
+	desc_panel.theme_type_variation = &"CardPanel"
 	desc_panel.custom_minimum_size = Vector2(272, 0)
 	_content_box.add_child(desc_panel)
 	var desc_column := VBoxContainer.new()
@@ -302,44 +308,52 @@ func _build() -> void:
 	desc_names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc_top.add_child(desc_names)
 	_desc_name = _label("", 19)
+	_desc_name.theme_type_variation = &"Heading"
 	_desc_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_names.add_child(_desc_name)
-	_desc_meta = _label("", 13)
+	_desc_meta = _label("", 14)
+	_desc_meta.theme_type_variation = &"Caption"
+	_desc_meta.add_theme_font_size_override("font_size", 14)
 	_desc_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_desc_meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc_names.add_child(_desc_meta)
-	_desc_text = _label("", 14)
+	_desc_text = _label("", 15)
+	_desc_text.theme_type_variation = &"Ink"
+	_desc_text.add_theme_font_size_override("font_size", 15)
 	_desc_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc_column.add_child(_desc_text)
-	_desc_requirement = _label("", 13, Color8(140, 44, 32))
+	_desc_requirement = _label("", 14, UiThemeScript.BERRY)
 	_desc_requirement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_column.add_child(_desc_requirement)
 	_cast_button = _button("", 17)
 	_cast_button.name = "SpellbookCast"
-	_cast_button.custom_minimum_size.y = 50
+	_cast_button.theme_type_variation = &"PrimaryButton"
+	_cast_button.custom_minimum_size.y = 56
 	_cast_button.pressed.connect(_on_cast_pressed)
 	desc_column.add_child(_cast_button)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 6)
 	column.add_child(footer)
-	_autocast_button = _button("", 13)
+	_autocast_button = _button("", 14)
 	_autocast_button.name = "SpellbookAutocastMode"
+	_autocast_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_autocast_button.custom_minimum_size.y = 52
 	_autocast_button.pressed.connect(func() -> void:
 		autocast_mode_requested.emit()
 		refresh())
 	footer.add_child(_autocast_button)
-	_offensive_button = _button("", 13)
+	_offensive_button = _button("", 14)
 	_offensive_button.name = "SpellbookOffensiveAutocast"
+	_offensive_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_offensive_button.custom_minimum_size.y = 52
 	_offensive_button.pressed.connect(func() -> void:
 		offensive_autocast_requested.emit()
 		refresh())
 	footer.add_child(_offensive_button)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(spacer)
 	_close_button = _button("", 16)
 	_close_button.name = "SpellbookClose"
-	_close_button.custom_minimum_size = Vector2(128, 48)
+	_close_button.custom_minimum_size = Vector2(128, 52)
 	_close_button.pressed.connect(close_book)
 	footer.add_child(_close_button)
 	_spine = Panel.new()
@@ -383,6 +397,8 @@ func open_book(selected_id: String = "") -> bool:
 	selected_spell_id = known[0] if not known.is_empty() else filter_spell_ids("all")[0]
 	visible = true
 	UiMotionScript.animate_fade(self)
+	if _book_panel != null:
+		UiMotionScript.animate_in(_book_panel)
 	_grid_signature = ""
 	layout_book(size if size.x > 0.0 else Vector2(1280, 720))
 	refresh()
@@ -406,9 +422,11 @@ func layout_book(viewport_size: Vector2) -> void:
 	position = Vector2.ZERO
 	size = viewport_size
 	var narrow := viewport_size.x < 720.0
-	var book_size := Vector2(minf(900.0, viewport_size.x - 20.0), minf(660.0, viewport_size.y - 20.0))
+	var book_size := Vector2(minf(900.0, viewport_size.x - 24.0), minf(660.0, viewport_size.y - 24.0))
 	if narrow:
-		book_size = Vector2(viewport_size.x - 16.0, viewport_size.y - 16.0)
+		book_size = Vector2(viewport_size.x - 12.0, viewport_size.y - 12.0)
+	if _desc_icon != null:
+		_desc_icon.custom_minimum_size = Vector2(72, 72) if narrow else Vector2(88, 88)
 	_book_panel.size = book_size
 	_book_panel.position = (viewport_size - book_size) * 0.5
 	_content_box.vertical = narrow
@@ -456,7 +474,7 @@ func refresh() -> void:
 		var unit = mission_state.units_by_id.get(hero_id)
 		var tab := _button(mission_view.localized_unit_name(unit), 15)
 		tab.name = "SpellbookTab_" + hero_id
-		tab.custom_minimum_size = Vector2(104, 44)
+		tab.custom_minimum_size = Vector2(104, 48)
 		_style_button(tab, hero_id == current_hero_id)
 		tab.pressed.connect(_on_tab_pressed.bind(hero_id))
 		_tabs_row.add_child(tab)
@@ -468,9 +486,9 @@ func refresh() -> void:
 	for school in visible_schools(known):
 		var pair: Array = counts[school]
 		var bookmark := _button(tr("ui.spellbook.school_count") % [
-			tr("ui.school.%s" % school), int(pair[0]), int(pair[1])], 13)
+			tr("ui.school.%s" % school), int(pair[0]), int(pair[1])], 14)
 		bookmark.name = "SpellbookBookmark_" + school
-		bookmark.custom_minimum_size = Vector2(0, 42)
+		bookmark.custom_minimum_size = Vector2(0, 48)
 		_style_button(bookmark, school == current_school)
 		bookmark.pressed.connect(_on_bookmark_pressed.bind(school))
 		_bookmarks_row.add_child(bookmark)
@@ -533,7 +551,7 @@ func _rebuild_grid_if_needed(known: Array[String]) -> void:
 		overlay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(overlay)
-		var name_label := _label(mission_view.localized_ability_name(spell_id), 12)
+		var name_label := _label(mission_view.localized_ability_name(spell_id), 13)
 		name_label.name = "Name"
 		name_label.position = Vector2(3, 62)
 		name_label.size = Vector2(cell_size.x - 6.0, 42)

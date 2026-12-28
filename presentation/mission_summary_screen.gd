@@ -39,7 +39,7 @@ func _ready() -> void:
 func _build_interface() -> void:
 	var dimmer := ColorRect.new()
 	dimmer.name = "MissionSummaryBackdrop"
-	dimmer.color = Color(0.025, 0.04, 0.03, 0.82)
+	dimmer.color = Color(0.10, 0.07, 0.04, 0.62) # warm dusk, not a black void
 	dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
 	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dimmer)
@@ -80,24 +80,32 @@ func _build_interface() -> void:
 	mission_title_label = Label.new()
 	mission_title_label.name = "SummaryMissionTitle"
 	mission_title_label.theme_type_variation = &"Ink"
-	mission_title_label.add_theme_font_size_override("font_size", 18)
+	mission_title_label.theme_type_variation = &"Heading"
+	mission_title_label.add_theme_font_size_override("font_size", 20)
 	mission_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(mission_title_label)
 
 	var divider := HSeparator.new()
 	content.add_child(divider)
 
+	var stats_card := PanelContainer.new()
+	stats_card.name = "SummaryStatsCard"
+	stats_card.theme_type_variation = &"CardPanel"
+	content.add_child(stats_card)
+	var stats_column := VBoxContainer.new()
+	stats_column.add_theme_constant_override("separation", 8)
+	stats_card.add_child(stats_column)
 	enemy_count_label = Label.new()
 	enemy_count_label.name = "SummaryEnemyCount"
 	enemy_count_label.theme_type_variation = &"Ink"
 	enemy_count_label.add_theme_font_size_override("font_size", 18)
-	content.add_child(enemy_count_label)
+	stats_column.add_child(enemy_count_label)
 
 	quest_count_label = Label.new()
 	quest_count_label.name = "SummaryQuestCount"
 	quest_count_label.theme_type_variation = &"Ink"
 	quest_count_label.add_theme_font_size_override("font_size", 18)
-	content.add_child(quest_count_label)
+	stats_column.add_child(quest_count_label)
 
 	campaign_note_label = Label.new()
 	campaign_note_label.name = "SummaryCampaignNote"
@@ -113,7 +121,7 @@ func _build_interface() -> void:
 
 	close_button = Button.new()
 	close_button.name = "SummaryClose"
-	close_button.custom_minimum_size.y = 54.0
+	close_button.custom_minimum_size.y = 56.0
 	close_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_button.add_theme_font_size_override("font_size", 16)
 	_style_button(close_button, false)
@@ -130,13 +138,13 @@ func _build_interface() -> void:
 	action_row.add_child(primary_button)
 
 func _style_button(button: Button, featured: bool) -> void:
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	button.add_theme_color_override("font_color", Color8(56, 38, 23))
-	button.add_theme_color_override("font_hover_color", Color8(42, 28, 17))
-	button.add_theme_color_override("font_pressed_color", Color8(56, 38, 23))
-	button.add_theme_color_override("font_disabled_color", Color8(134, 121, 100))
+	# One lantern-gold primary action; Close stays quiet parchment.
+	button.theme_type_variation = &"PrimaryButton" if featured else &"SecondaryButton"
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.clip_text = false
+	UiMotionScript.add_press_feedback(button)
 	if featured:
-		button.add_theme_font_size_override("font_size", 18)
+		button.add_theme_font_size_override("font_size", 17)
 
 func show_summary(state: Variant, current_mission_id: String, current_mission_title: String, result: String, upcoming_mission_id: String = "", upcoming_mission_title: String = "") -> void:
 	mission_state = state
@@ -160,6 +168,7 @@ func refresh_localized_ui() -> void:
 	close_button.text = tr("ui.summary.close")
 	var victory := outcome == "victory"
 	outcome_label.text = tr("ui.summary.victory") if victory else tr("ui.summary.defeat")
+	outcome_label.add_theme_color_override("font_color", Color8(79, 107, 47) if victory else Color8(166, 68, 54))
 	mission_title_label.text = mission_title
 	var statistics := _mission_statistics()
 	enemy_count_label.text = tr("ui.summary.enemies") % [int(statistics.get("enemies_defeated", 0)), int(statistics.get("enemies_total", 0))]
@@ -210,7 +219,7 @@ func _apply_responsive_layout() -> void:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
 	var margin := 12.0 if viewport_size.x < 700.0 else 28.0
-	var panel_size := Vector2(minf(640.0, viewport_size.x - margin * 2.0), minf(520.0, viewport_size.y - margin * 2.0))
+	var panel_size := Vector2(minf(640.0, viewport_size.x - margin * 2.0), minf(480.0, viewport_size.y - margin * 2.0))
 	summary_panel.size = panel_size
 	summary_panel.position = (viewport_size - panel_size) * 0.5
 	close_button.custom_minimum_size.x = 0.0 if viewport_size.x < 700.0 else 150.0

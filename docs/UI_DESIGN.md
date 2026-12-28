@@ -92,3 +92,22 @@ Small pictograms come from Pixel UI Fantasy Free by heyheythere
 (CC BY 4.0, `addons/pixel_ui_fantasy/LICENSE.txt`); spell icons are the
 project's own stone-tablet drawings (`presentation/spell_icon.gd`).
 No third-party fonts, maps, texts or assets beyond that pack.
+
+## Screens
+
+Every screen composes the same tokens: parchment `WindowPanel`
+sheets with 16–20 px padding, `Ribbon` section headings, inset
+`CardPanel` rows for items/slots/statistics, exactly one
+`PrimaryButton` (Continue, Market, Buy & Equip, Cast, dialogue
+Next, summary Continue), everything else `SecondaryButton`.
+Tap targets never shrink below 44 px on phones (48–56 px for
+page actions); long labels wrap instead of clipping, prices keep
+a fixed readable width. Town is grouped Places / Services /
+People and training with the plaza as a header; settings are
+grouped Game / Display and accessibility / Sound and voices.
+The spellbook keeps its leather binding and brass corners, with
+gold selected tabs/bookmarks and a gold ring on the selected
+spell cell. Dialogues are parchment sheets with a brass speaker
+name. Backdrops are warm dusk (`Color(0.10, 0.07, 0.04, 0.55–0.62)`),
+never a black void. Screen changes use `ui_motion` entrances and
+respect the Reduce motion setting.

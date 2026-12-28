@@ -10,7 +10,7 @@ func _make_ui() -> Variant:
 	return ui
 
 func test_menu_and_pages_keep_touch_targets_and_hierarchy() -> void:
-	var ui := await _ready_ui()
+	var ui: Variant = await _ready_ui()
 	ui.call("layout", Vector2(390.0, 844.0), true)
 	ui.call("set_menu_open", true)
 	await get_tree().process_frame
@@ -36,6 +36,6 @@ func test_menu_and_pages_keep_touch_targets_and_hierarchy() -> void:
 	await get_tree().process_frame
 
 func _ready_ui() -> Variant:
-	var ui := _make_ui()
+	var ui: Variant = _make_ui()
 	await get_tree().process_frame
 	return ui
