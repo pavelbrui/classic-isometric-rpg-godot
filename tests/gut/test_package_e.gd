@@ -204,3 +204,34 @@ func test_set_speed_bonus_moves_hero_faster() -> void:
 	for i in range(100):
 		plain += int(simulation.call("_movement_steps", plain_id))
 	assert_eq(plain, 100, "no set = authored pace")
+
+func test_walk_and_cast_out_of_range() -> void:
+	var state = _mission()
+	var simulation = TacticalSimulationScript.new(state)
+	var caster = null
+	for hero_id in state.party_ids:
+		var hero = state.units_by_id[hero_id]
+		if hero.ability_ids.has("fireball"):
+			caster = hero
+			break
+	assert_not_null(caster, "a fireball caster in mission 1 party")
+	caster.resource_points = caster.max_resource_points
+	# Target an enemy well beyond fireball range.
+	var target = null
+	var best := 0
+	for unit in state.all_units_sorted():
+		if unit.kind == "enemy" and unit.is_alive():
+			var distance: int = absi(unit.cell.x - caster.cell.x) + absi(unit.cell.y - caster.cell.y)
+			if distance > best:
+				best = distance
+				target = unit
+	assert_gt(best, 6, "target starts out of range: %d" % best)
+	var hp_before: int = target.hp
+	simulation.queue_command({"type": "cast_move_ability", "unit_id": caster.id,
+		"ability_id": "fireball", "target_cell": target.cell})
+	for i in range(600):
+		simulation.step()
+		if target.hp < hp_before or not target.is_alive():
+			break
+	assert_true(target.hp < hp_before or not target.is_alive(),
+		"caster walked into range and cast (hp %d -> %d)" % [hp_before, target.hp])

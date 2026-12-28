@@ -45,13 +45,13 @@ ch.7, Mira ch.11; gates/levers, defence waves, caravan/escort routes,
 patrols, treasure chests), party combat with 31 spells in 6 schools (incl. Wall of Earth,
 Blizzard, Prismatic Spray, Animate Dead ultimates), two-axis combat
 (attack-vs-defence, absorption, damage ranges, weapon-class
-resistances, crits), support + offensive autocast, enemy casters,
+resistances, crits), support + offensive autocast, walk-and-cast spell targeting with range ring, enemy casters,
 succubus charm (mission 19), downed heroes with bleed-out/revive, aggro/
 leash/patrol AI with grades 1–5 and boss phases, party stances,
 3-state fog of war, minimap with event pings, order bar and objective
 tracker, typewriter dialogues with portraits, procedural items
 (material × quality × affix), 6 equipment slots, potions, durability,
-inventory/trade/forge, 3 towns with finite merchant shelves,
+inventory/trade/forge, 3 towns with finite merchant shelves (living plaza: click buildings, day/night cycle),
 mercenaries, temple/school/forge services, town quest givers, inn
 quest board, attribute training, kill contracts, MagCap enchanting,
 unique items and equipment sets (set speed really moves you), reputation pricing, chargen-lite,

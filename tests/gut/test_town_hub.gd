@@ -125,3 +125,23 @@ func test_main_temporarily_hides_combat_canvas_items_for_town_and_restores_visib
 	mission_panel.free()
 	party_panel.free()
 	spellbook_panel.free()
+
+func test_living_town_hotspots_and_time_of_day() -> void:
+	assert_eq(TownHubWorldScript.hotspot_at(Vector3(0, 0, -8)), "tavern")
+	assert_eq(TownHubWorldScript.hotspot_at(Vector3(-8, 0, -2.7)), "market")
+	assert_eq(TownHubWorldScript.hotspot_at(Vector3(8, 0, -4.3)), "smithy")
+	assert_eq(TownHubWorldScript.hotspot_at(Vector3(0, 0, 6)), "", "open plaza is no hotspot")
+	var world: Node3D = TownHubWorldScript.new()
+	get_tree().root.add_child(world)
+	await get_tree().process_frame
+	for phase in ["morning", "day", "evening", "night"]:
+		world.call("apply_time_of_day", phase)
+		assert_eq(world.call("get_time_of_day"), phase)
+	world.call("set_hover_hotspot", "tavern")
+	assert_true(world.get_node("HotspotGlow").visible, "golden glow on hover")
+	assert_true(world.get_node("TavernDoorGlow").visible, "door light spills on tavern hover")
+	assert_eq(world.get_node("HotspotLabel").text, tr("ui.town.hotspot.tavern"))
+	world.call("set_hover_hotspot", "")
+	assert_false(world.get_node("HotspotGlow").visible)
+	world.queue_free()
+	await get_tree().process_frame

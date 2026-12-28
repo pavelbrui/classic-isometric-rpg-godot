@@ -272,6 +272,7 @@ func _build_town_page() -> void:
 	town_world.set_process(false)
 	town_viewport.add_child(town_world)
 	town_world.connect("location_changed", Callable(self, "_on_town_location_changed"))
+	town_world.connect("hotspot_activated", Callable(self, "_on_town_hotspot"))
 	town_viewport_container.resized.connect(_resize_town_viewport)
 	page_column.add_child(town_viewport_container)
 	town_intro_label = _make_body_label("TownIntro")
@@ -373,6 +374,20 @@ func _resize_town_viewport() -> void:
 	if town_viewport.size != target_size:
 		town_viewport.size = target_size
 	town_world.call("set_viewport_aspect", float(target_size.x) / float(target_size.y))
+
+## Buildings are the buttons (web package F idea): clicking the
+## tavern/market/smithy/gate in the 3D plaza opens the same routes
+## as the action grid below, which stays for touch/accessibility.
+func _on_town_hotspot(hotspot_id: String) -> void:
+	match hotspot_id:
+		"tavern":
+			_toggle_town_location()
+		"market":
+			open_page_requested.emit("trade")
+		"smithy":
+			open_page_requested.emit("equipment")
+		"gate":
+			close_requested.emit()
 
 func _toggle_town_location() -> void:
 	if town_world == null:

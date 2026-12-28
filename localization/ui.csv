@@ -607,3 +607,13 @@ inn.quest.defense,Defend the outpost,Защитить заставу
 inn.quest.escort,Escort a traveller,Сопроводить путника
 inn.quest.nest,Clear a nest,Зачистить гнездо
 inn.quest.lost,Find the lost,Найти пропавшего
+ui.spell_walk_and_cast,"%s: moving into range, then casting. Tap elsewhere to cancel.","«%s»: подхожу на дальность и кастую. Коснитесь в другом месте, чтобы отменить."
+event.cast_move_ordered,Moving into casting range.,Подхожу на дальность заклинания.
+ui.town.hotspot.tavern,Tavern,Таверна
+ui.town.hotspot.market,Market,Рынок
+ui.town.hotspot.smithy,Smithy,Кузница
+ui.town.hotspot.gate,To the road,На дорогу
+ui.town.time.morning,Morning,Утро
+ui.town.time.day,Day,День
+ui.town.time.evening,Evening,Вечер
+ui.town.time.night,Night,Ночь

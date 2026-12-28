@@ -1344,6 +1344,18 @@ func _draw() -> void:
 		var is_valid_spell_target := bool(ability_preview.get("ok", false))
 		var is_fireball_targeting := selected_ability_id == "fireball"
 		var affected_tint := Color(1.0, 0.36, 0.08, 0.22) if is_fireball_targeting else Color(0.28, 0.78, 0.96, 0.20)
+		# Cast-range ring around the caster: gold = reachable now.
+		var ring_caster = _caster_for_ability(selected_ability_id)
+		var ring_ability = mission_state.abilities_by_id.get(selected_ability_id)
+		if ring_caster != null and ring_ability != null and int(ring_ability.range_cells) > 0:
+			var ring_range := int(ring_ability.range_cells)
+			for ring_y in range(-ring_range, ring_range + 1):
+				for ring_x in range(-ring_range, ring_range + 1):
+					if absi(ring_x) + absi(ring_y) != ring_range:
+						continue
+					var ring_cell: Vector2i = ring_caster.cell + Vector2i(ring_x, ring_y)
+					if mission_state.grid.is_in_bounds(ring_cell):
+						draw_colored_polygon(GridMathScript.cell_diamond(ring_cell, 2.0), Color(0.95, 0.78, 0.30, 0.16))
 		for affected_cell in ability_preview.get("affected_cells", []):
 			draw_colored_polygon(GridMathScript.cell_diamond(affected_cell, 1.0), affected_tint)
 		var spell_target_cell: Vector2i = ability_preview.get("target_cell", Vector2i(-1, -1))
@@ -1617,6 +1629,16 @@ func _queue_spell_target(target_cell: Vector2i) -> void:
 	var ability = mission_state.abilities_by_id.get(selected_ability_id)
 	var checked: Dictionary = AbilityResolverScript.preview(mission_state, str(caster.id), selected_ability_id, target_cell)
 	if not bool(checked.get("ok", false)):
+		if str(checked.get("reason_key", "")) in ["ability.error.out_of_range", "ability.error.line_of_sight_blocked"]:
+			# Walk-and-cast instead of a flat refusal (web spell UX).
+			simulation.queue_command({"type": "cast_move_ability", "unit_id": caster.id, "ability_id": selected_ability_id, "target_cell": target_cell})
+			var walk_name := localized_ability_name(selected_ability_id)
+			selected_ability_id = ""
+			ability_preview = {}
+			spell_selection_changed.emit("")
+			_clear_command_preview()
+			feedback_changed.emit("ui.spell_walk_and_cast", [walk_name])
+			return
 		ability_preview = checked.duplicate(true)
 		ability_preview["target_cell"] = target_cell
 		feedback_changed.emit(str(checked.get("reason_key", "ability.error.invalid_target")), [])
