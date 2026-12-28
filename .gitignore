@@ -33,3 +33,6 @@ palettes.json
 # Screenshot PNGs are not pushed (text-only snapshot); do not track
 # their orphaned .import sidecars. Tracked fireball shots unaffected.
 docs/screenshots/**/*.png.import
+
+# Generated from localization/ui.csv on import; stale copies break new keys.
+localization/*.translation
