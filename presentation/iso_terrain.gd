@@ -9,9 +9,9 @@ extends Node2D
 const GridMathScript = preload("res://simulation/grid_math.gd")
 
 const PALETTE := {
-	"grass": [Color8(74, 105, 45), Color8(91, 127, 54), Color8(135, 171, 82), Color8(46, 69, 25)],
-	"dark_grass": [Color8(52, 79, 33), Color8(66, 99, 40), Color8(98, 133, 58), Color8(33, 52, 20)],
-	"path": [Color8(125, 98, 62), Color8(147, 116, 75), Color8(182, 151, 108), Color8(94, 72, 44)],
+	"grass": [Color8(62, 88, 42), Color8(76, 106, 50), Color8(110, 140, 72), Color8(40, 60, 28)],
+	"dark_grass": [Color8(46, 68, 34), Color8(58, 84, 42), Color8(84, 112, 56), Color8(30, 46, 24)],
+	"path": [Color8(112, 90, 60), Color8(130, 104, 70), Color8(158, 132, 96), Color8(84, 66, 44)],
 	"water": [Color8(33, 84, 110), Color8(47, 110, 140), Color8(127, 198, 227), Color8(22, 58, 78)],
 	"shallow": [Color8(54, 109, 122), Color8(71, 134, 148), Color8(142, 202, 214), Color8(38, 78, 90)],
 	"bridge": [Color8(120, 83, 44), Color8(145, 103, 57), Color8(184, 138, 85), Color8(88, 60, 31)],

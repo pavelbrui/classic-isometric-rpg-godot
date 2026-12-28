@@ -1816,6 +1816,12 @@
     }
   ],
   "localization_keys": [
+    "ui.spell_walk_and_cast",
+    "event.cast_move_ordered",
+    "ui.town.hotspot.tavern",
+    "ui.town.hotspot.market",
+    "ui.town.hotspot.smithy",
+    "ui.town.hotspot.gate",
     "ui.town.inn_quest",
     "event.hero_downed",
     "event.chest_opened",

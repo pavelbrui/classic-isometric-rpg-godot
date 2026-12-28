@@ -148,6 +148,7 @@ func step() -> void:
 		_apply_command(command)
 	moved_this_action.clear()
 	_advance_pending_paths()
+	_process_orders()
 	_advance_mechanics()
 	if tick_count % 20 == 0:
 		_advance_imported_script()
@@ -194,6 +195,8 @@ func _apply_command(command: Dictionary) -> void:
 			_handle_ability(str(command.get("unit_id", "")), str(command.get("target_unit_id", "")))
 		"cast_ability":
 			_handle_cast_ability(str(command.get("unit_id", "")), str(command.get("ability_id", "")), command.get("target_cell", Vector2i(-1, -1)))
+		"cast_move_ability":
+			_handle_cast_move_ability(str(command.get("unit_id", "")), str(command.get("ability_id", "")), command.get("target_cell", Vector2i(-1, -1)))
 		"interact":
 			_handle_interaction(str(command.get("unit_id", "")), str(command.get("target_unit_id", "")))
 		"open_chest":
@@ -318,6 +321,37 @@ func _handle_cast_ability(unit_id: String, ability_id: String, target_value: Var
 	for event_value in result.get("events", []):
 		var event: Dictionary = event_value
 		_emit(str(event.get("type", "ability_event")), "event." + str(event.get("type", "ability_event")), event)
+
+## Walk-and-cast (web spell UX): out-of-range target becomes an order
+## to approach until the spell preview passes, then cast. Any other
+## preview failure (mana/cooldown/invalid) rejects immediately.
+func _handle_cast_move_ability(unit_id: String, ability_id: String, target_value: Variant) -> void:
+	var unit = mission_state.units_by_id.get(unit_id)
+	if unit == null or not unit.is_alive() or typeof(target_value) != TYPE_VECTOR2I:
+		_emit("command_rejected", "event.ability_target_invalid")
+		return
+	var target_cell: Vector2i = target_value
+	var checked: Dictionary = AbilityResolverScript.preview(mission_state, unit_id, ability_id, target_cell)
+	if bool(checked.get("ok", false)):
+		_handle_cast_ability(unit_id, ability_id, target_cell)
+		return
+	if str(checked.get("reason_key", "")) not in ["ability.error.out_of_range", "ability.error.line_of_sight_blocked"]:
+		_emit("command_rejected", "event.ability_rejected", {"unit_id": unit_id, "ability_id": ability_id, "target_cell": target_cell, "reason_key": str(checked.get("reason_key", "ability.error.invalid_target"))})
+		return
+	orders[unit_id] = {"type": "cast_move", "ability_id": ability_id, "target_cell": target_cell, "attempts": 0}
+	_path_toward_cast(unit, target_cell)
+	_emit("cast_move_ordered", "event.cast_move_ordered", {"unit_id": unit_id, "ability_id": ability_id, "target_cell": target_cell})
+
+func _path_toward_cast(unit: Variant, target_cell: Vector2i) -> bool:
+	var destination: Vector2i = mission_state.grid.find_nearest_walkable(target_cell, 6, unit.id)
+	if destination == Vector2i(-1, -1) or destination == unit.cell:
+		return false
+	var path: Array[Vector2i] = mission_state.grid.find_path(unit.cell, destination, unit.id)
+	if path.size() <= 1:
+		return false
+	pending_paths[unit.id] = path.slice(1)
+	pending_destinations[unit.id] = destination
+	return true
 
 func _handle_interaction(unit_id: String, target_unit_id: String) -> void:
 	var actor = mission_state.units_by_id.get(unit_id)
@@ -682,6 +716,24 @@ func _process_orders() -> void:
 				var target = mission_state.units_by_id.get(str(order.get("target_id", "")))
 				if target == null or not target.is_alive():
 					orders.erase(unit_id)
+			"cast_move":
+				var cast_target: Vector2i = order.get("target_cell", unit.cell)
+				var checked: Dictionary = AbilityResolverScript.preview(mission_state, str(unit_id), str(order.get("ability_id", "")), cast_target)
+				if bool(checked.get("ok", false)):
+					orders.erase(unit_id)
+					pending_paths.erase(unit_id)
+					pending_destinations.erase(unit_id)
+					_handle_cast_ability(str(unit_id), str(order.get("ability_id", "")), cast_target)
+				elif str(checked.get("reason_key", "")) not in ["ability.error.out_of_range", "ability.error.line_of_sight_blocked"]:
+					orders.erase(unit_id)
+					_emit("command_rejected", "event.ability_rejected", {"unit_id": unit_id, "ability_id": str(order.get("ability_id", "")), "target_cell": cast_target, "reason_key": str(checked.get("reason_key", "ability.error.invalid_target"))})
+				elif not pending_paths.has(unit_id):
+					var attempts := int(order.get("attempts", 0)) + 1
+					order["attempts"] = attempts
+					orders[unit_id] = order
+					if attempts > 3 or not _path_toward_cast(unit, cast_target):
+						orders.erase(unit_id)
+						_emit("command_rejected", "event.ability_rejected", {"unit_id": unit_id, "ability_id": str(order.get("ability_id", "")), "target_cell": cast_target, "reason_key": "ability.error.out_of_range"})
 			"attack_move":
 				var destination: Vector2i = order.get("target_cell", unit.cell)
 				if _enemy_within(unit, 6) and pending_paths.has(unit_id):

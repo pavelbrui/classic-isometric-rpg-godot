@@ -272,3 +272,19 @@ set-speed movement (above) closed the last two code remainders.
   encumbrance effect, repair-service UI, spellbook learning gates,
   guard/follow AI programs, per-item storage page, richer chargen,
   save-slot timestamps. Pick from play feedback, in that spirit.
+
+## Web-sync wave (2026-12-28, web main `045b610` + package F idea)
+
+Web main had not moved past packages A–E; package F «living town»
+(PR #22) is unmerged on the web, so its idea was adapted Godot-native,
+not copied: plaza buildings are hotspots (golden ground glow + name
+on hover, tavern door light, click opens tavern/market/smithy/gate
+routes; action grid stays for touch), morning/day/evening/night
+auto-cycle drives sun/sky/ambient with torch light taking over at
+night. Spell UX from the same feedback: cast-range ring around the
+caster while targeting, and an out-of-range/LOS-blocked target now
+orders walk-and-cast instead of a flat refusal. Terrain/town palette
+darkened toward an older stone look. Playable web build: GitHub
+Pages workflow is ready in `docs/ci/pages.yml` (one manual copy into
+`.github/workflows/`, the Muse App lacks workflows permission);
+until then a local Web export zip is the playable hand-off.

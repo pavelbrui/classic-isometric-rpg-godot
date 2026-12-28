@@ -1,20 +1,21 @@
 extends Node3D
 
 signal location_changed(location_id: String)
+signal hotspot_activated(hotspot_id: String)
 
 const PLAZA := "plaza"
 const TAVERN := "tavern"
 
-const GRASS := Color8(49, 78, 57)
+const GRASS := Color8(43, 66, 48)
 const STONE := Color8(130, 119, 98)
 const STONE_DARK := Color8(76, 73, 67)
-const PLASTER := Color8(220, 194, 148)
+const PLASTER := Color8(198, 172, 132)
 const WOOD := Color8(106, 67, 43)
 const WOOD_DARK := Color8(67, 43, 31)
-const ROOF := Color8(127, 57, 48)
+const ROOF := Color8(105, 48, 42)
 const ROOF_LIGHT := Color8(160, 76, 55)
 const BRASS := Color8(196, 151, 69)
-const WATER := Color8(73, 165, 194)
+const WATER := Color8(58, 128, 152)
 const WARM_LIGHT := Color8(255, 176, 85)
 
 var current_location: String = PLAZA
@@ -28,6 +29,25 @@ var _flame_meshes: Array[MeshInstance3D] = []
 var _flame_lights: Array[OmniLight3D] = []
 var _bobbing_nodes: Array[Dictionary] = []
 var _clock: float = 0.0
+## Living town (web package F idea, Godot-native): buildings are the
+## hotspots (golden ground glow + name on hover, click opens), and a
+## morning/day/evening/night cycle drives sun, sky and torch light.
+const HOTSPOTS := [
+	{"id": "tavern", "center": Vector3(0.0, 0.0, -8.0), "radius": 4.6, "label_y": 7.6},
+	{"id": "market", "center": Vector3(-8.0, 0.0, -2.7), "radius": 3.1, "label_y": 4.6},
+	{"id": "smithy", "center": Vector3(8.0, 0.0, -4.3), "radius": 3.3, "label_y": 6.2},
+	{"id": "gate", "center": Vector3(0.0, 0.0, -16.0), "radius": 5.2, "label_y": 6.4},
+]
+const DAY_PHASES := ["morning", "day", "evening", "night"]
+const PHASE_SECONDS := 45.0
+var _sun: DirectionalLight3D
+var _environment: Environment
+var _phase_index: int = 1
+var _phase_clock: float = 0.0
+var _hover_hotspot: String = ""
+var _hover_ring: MeshInstance3D
+var _hover_label: Label3D
+var _door_glow: MeshInstance3D
 
 func _ready() -> void:
 	_build_lighting()
@@ -36,6 +56,8 @@ func _ready() -> void:
 	_tavern_root = _build_tavern()
 	add_child(_tavern_root)
 	_create_camera()
+	_build_hotspot_visuals()
+	apply_time_of_day(DAY_PHASES[_phase_index])
 	set_location(PLAZA)
 
 func set_viewport_aspect(value: float) -> void:
@@ -64,6 +86,11 @@ func set_location(location_id: String) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_phase_clock += delta
+	if _phase_clock >= PHASE_SECONDS:
+		_phase_clock = 0.0
+		_phase_index = (_phase_index + 1) % DAY_PHASES.size()
+		apply_time_of_day(DAY_PHASES[_phase_index])
 	if is_instance_valid(_fountain_water):
 		_fountain_water.rotation.y = fposmod(_clock * 0.18, TAU)
 	for index in _flame_meshes.size():
@@ -72,7 +99,7 @@ func _process(delta: float) -> void:
 			var pulse := 1.0 + sin(_clock * 5.3 + float(index) * 1.7) * 0.1
 			flame.scale = Vector3(1.0, pulse, 1.0)
 		if index < _flame_lights.size() and is_instance_valid(_flame_lights[index]):
-			_flame_lights[index].light_energy = 1.25 + sin(_clock * 4.2 + float(index)) * 0.18
+			_flame_lights[index].light_energy = _flame_base_energy() + sin(_clock * 4.2 + float(index)) * 0.18
 	for record in _bobbing_nodes:
 		var node: Node3D = record.get("node") as Node3D
 		if is_instance_valid(node):
@@ -91,6 +118,7 @@ func _build_lighting() -> void:
 	environment.ambient_light_energy = 0.68
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.environment = environment
+	_environment = environment
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
@@ -100,6 +128,7 @@ func _build_lighting() -> void:
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 38.0
+	_sun = sun
 	add_child(sun)
 
 func _create_camera() -> void:
@@ -399,3 +428,119 @@ func _material(color: Color, roughness: float = 0.86, emission: Color = Color.TR
 		material.emission = emission
 		material.emission_energy_multiplier = 1.25
 	return material
+
+func get_time_of_day() -> String:
+	return DAY_PHASES[_phase_index]
+
+func _flame_base_energy() -> float:
+	return 2.1 if DAY_PHASES[_phase_index] == "night" else 1.55 if DAY_PHASES[_phase_index] == "evening" else 1.0
+
+## Morning/day/evening/night: sun angle+color, sky, ambient; torches
+## and lanterns take over at night. Tavern interior keeps warm light.
+func apply_time_of_day(phase: String) -> void:
+	var index := DAY_PHASES.find(phase)
+	if index < 0:
+		return
+	_phase_index = index
+	if _sun == null or _environment == null:
+		return
+	match phase:
+		"morning":
+			_sun.rotation_degrees = Vector3(-32.0, -58.0, 0.0)
+			_sun.light_color = Color8(255, 205, 160)
+			_sun.light_energy = 0.95
+			_environment.background_color = Color8(96, 116, 132)
+			_environment.ambient_light_color = Color8(168, 172, 164)
+			_environment.ambient_light_energy = 0.62
+		"day":
+			_sun.rotation_degrees = Vector3(-56.0, -24.0, 0.0)
+			_sun.light_color = Color8(255, 240, 214)
+			_sun.light_energy = 1.25
+			_environment.background_color = Color8(92, 128, 152)
+			_environment.ambient_light_color = Color8(178, 188, 190)
+			_environment.ambient_light_energy = 0.78
+		"evening":
+			_sun.rotation_degrees = Vector3(-24.0, 42.0, 0.0)
+			_sun.light_color = Color8(255, 168, 96)
+			_sun.light_energy = 0.85
+			_environment.background_color = Color8(74, 62, 78)
+			_environment.ambient_light_color = Color8(150, 128, 118)
+			_environment.ambient_light_energy = 0.52
+		"night":
+			_sun.rotation_degrees = Vector3(-44.0, 18.0, 0.0)
+			_sun.light_color = Color8(140, 164, 210)
+			_sun.light_energy = 0.32
+			_environment.background_color = Color8(16, 22, 38)
+			_environment.ambient_light_color = Color8(92, 104, 132)
+			_environment.ambient_light_energy = 0.34
+
+func _build_hotspot_visuals() -> void:
+	_hover_ring = _add_cylinder(self, "HotspotGlow", Vector3.ZERO, 1.0, 0.06, Color(0.95, 0.76, 0.28, 0.35), 40, Color8(255, 196, 64))
+	_hover_ring.visible = false
+	_hover_label = Label3D.new()
+	_hover_label.name = "HotspotLabel"
+	_hover_label.font_size = 64
+	_hover_label.pixel_size = 0.011
+	_hover_label.outline_size = 10
+	_hover_label.modulate = Color8(255, 224, 150)
+	_hover_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hover_label.visible = false
+	add_child(_hover_label)
+	# Tavern door ajar with warm light spilling out on hover.
+	_door_glow = _add_box(self, "TavernDoorGlow", Vector3(0.0, 1.42, -4.78), Vector3(1.05, 2.3, 0.06), WARM_LIGHT, Vector3.ZERO, Color8(255, 176, 85))
+	_door_glow.visible = false
+
+## Nearest building hotspot under a ground point (pure, testable).
+static func hotspot_at(ground_point: Vector3) -> String:
+	var best := ""
+	var best_distance := INF
+	for hotspot in HOTSPOTS:
+		var center: Vector3 = hotspot.center
+		var distance := Vector2(ground_point.x - center.x, ground_point.z - center.z).length()
+		if distance <= float(hotspot.radius) and distance < best_distance:
+			best = str(hotspot.id)
+			best_distance = distance
+	return best
+
+func set_hover_hotspot(hotspot_id: String) -> void:
+	_hover_hotspot = hotspot_id
+	if _hover_ring == null:
+		return
+	_hover_ring.visible = not hotspot_id.is_empty() and current_location == PLAZA
+	_hover_label.visible = _hover_ring.visible
+	_door_glow.visible = hotspot_id == "tavern" and current_location == PLAZA
+	if hotspot_id.is_empty():
+		return
+	for hotspot in HOTSPOTS:
+		if str(hotspot.id) == hotspot_id:
+			var center: Vector3 = hotspot.center
+			_hover_ring.position = Vector3(center.x, 0.16, center.z)
+			var ring_scale := float(hotspot.radius)
+			_hover_ring.scale = Vector3(ring_scale, 1.0, ring_scale)
+			_hover_label.position = Vector3(center.x, float(hotspot.label_y), center.z)
+			_hover_label.text = tr({"tavern": "ui.town.hotspot.tavern", "market": "ui.town.hotspot.market", "smithy": "ui.town.hotspot.smithy", "gate": "ui.town.hotspot.gate"}.get(hotspot_id, "ui.town.hotspot.tavern"))
+
+func _unhandled_input(event: InputEvent) -> void:
+	if current_location != PLAZA or not is_inside_tree() or _camera == null:
+		return
+	var screen_position := Vector2.ZERO
+	var clicked := false
+	if event is InputEventMouseMotion:
+		screen_position = (event as InputEventMouseMotion).position
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		screen_position = (event as InputEventMouseButton).position
+		clicked = true
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		screen_position = (event as InputEventScreenTouch).position
+		clicked = true
+	else:
+		return
+	var from := _camera.project_ray_origin(screen_position)
+	var direction := _camera.project_ray_normal(screen_position)
+	if absf(direction.y) < 0.0001:
+		return
+	var ground := from + direction * (-from.y / direction.y)
+	var hotspot_id := hotspot_at(ground)
+	set_hover_hotspot(hotspot_id)
+	if clicked and not hotspot_id.is_empty():
+		hotspot_activated.emit(hotspot_id)
