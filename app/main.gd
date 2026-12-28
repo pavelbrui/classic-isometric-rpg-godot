@@ -33,9 +33,19 @@ const DialogueFlowScript = preload("res://presentation/dialogue_flow.gd")
 const UiThemeScript = preload("res://presentation/ui_theme.gd")
 const UiMotionScript = preload("res://presentation/ui_motion.gd")
 
-const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
-const CAMERA_ZOOM_MIN := 0.35
-const CAMERA_ZOOM_MAX := 2.0
+## Camera zoom: the player owns it. Layout never resets zoom or
+## position; only explicit actions do (pinch/wheel/slider, center
+## on hero, Home = whole-map overview, settings reset = default).
+## Until the player zooms explicitly, the opening zoom is the
+## device default: close on the party on a phone, wider on desktop.
+const CAMERA_ZOOM_MIN := 0.3
+const CAMERA_ZOOM_MAX := 3.0
+const CAMERA_ZOOM_DEFAULT_PHONE := 1.6
+const CAMERA_ZOOM_DEFAULT_DESKTOP := 1.15
+## World-space breathing room allowed past the map rectangle when
+## clamping the camera (about 1.5 tiles), so edges can be framed
+## without drifting into black void.
+const CAMERA_CLAMP_MARGIN := 96.0
 const RESPONSIVE_LAYOUT_POLL_SECONDS := 0.25
 const LOW_HEALTH_AUTO_PAUSE_FRACTION := 0.35
 const SIMULATION_SPEED_MIN := 0.5
@@ -127,6 +137,7 @@ var spellbook_cancel_button: Button
 var spellbook_overlay: Variant
 var book_button: Button
 var combat_collapse_button: Button
+var combat_pause_button: Button
 var combat_row_collapsed: bool = false
 var _combat_signature: String = ""
 var _combat_buttons: Dictionary = {}
@@ -169,8 +180,14 @@ var mission_summary_screen: Variant
 var _responsive_layout_elapsed: float = 0.0
 var _last_responsive_viewport_size := Vector2.ZERO
 var _last_responsive_window_size := Vector2.ZERO
-var _portrait_battlefield_offset_y: float = 0.0
-var _portrait_battlefield_offset_x: float = 0.0
+## Narrow (phone-width) layout from the last responsive pass; HUD
+## refreshers key off this instead of re-reading the viewport, so
+## an explicit layout size and the live window agree.
+var _layout_narrow: bool = false
+var _layout_phone: bool = false
+var _last_layout_size := Vector2.ZERO
+var _settings_save_pending: bool = false
+var _settings_save_elapsed: float = 0.0
 var town_hub_active: bool = false
 var current_town_id: String = "plagat"
 var town_hub_saved_visibility: Array[Dictionary] = []
@@ -181,7 +198,8 @@ var map_switch_dialog: ConfirmationDialog
 var save_button: Button
 var load_button: Button
 var has_started: bool = false
-var settings_camera_zoom: float = BASE_CAMERA_ZOOM.x
+var settings_camera_zoom: float = CAMERA_ZOOM_DEFAULT_DESKTOP
+var settings_camera_zoom_user_set: bool = false
 var settings_simulation_speed: float = 1.0
 var settings_difficulty: String = "normal"
 var settings_autocast_mode: String = "avg"
@@ -314,12 +332,12 @@ func _ready() -> void:
 
 	camera = Camera2D.new()
 	camera.name = "Camera2D"
-	var initial_hero = mission_state.units_by_id.get("hero_lyra")
-	# Keep the party visible beside the HUD while showing nearby terrain.
-	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
-	var hero_position := GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else map_center
-	camera.position = hero_position.lerp(map_center, 0.18)
-	camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
+	# Open close on the party, not fitted to the whole map. An
+	# explicitly chosen zoom from settings wins; otherwise the
+	# device default applies and the stale saved value is ignored.
+	var opening_zoom := settings_camera_zoom if settings_camera_zoom_user_set else _default_camera_zoom()
+	camera.zoom = Vector2(opening_zoom, opening_zoom)
+	camera.position = _party_camera_position()
 	_clamp_camera()
 	camera.enabled = true
 	add_child(camera)
@@ -410,6 +428,14 @@ func _process(delta: float) -> void:
 		else:
 			_music_zone_key = ""
 			audio_director.set_music_zone(AudioDirectorScript.zone_for(town_hub_active, boss_alive))
+	if _settings_save_pending:
+		# Pinch/wheel zoom streams many values; persist once the
+		# gesture settles instead of writing the file every frame.
+		_settings_save_elapsed += maxf(delta, 0.0)
+		if _settings_save_elapsed >= 0.5:
+			_settings_save_pending = false
+			_settings_save_elapsed = 0.0
+			_save_user_settings()
 	_responsive_layout_elapsed += maxf(delta, 0.0)
 	if _responsive_layout_elapsed >= RESPONSIVE_LAYOUT_POLL_SECONDS:
 		_responsive_layout_elapsed = fmod(_responsive_layout_elapsed, RESPONSIVE_LAYOUT_POLL_SECONDS)
@@ -468,7 +494,7 @@ func _build_mission_ui() -> void:
 	mission_panel.name = "MissionPanel"
 	mission_panel.position = Vector2(18, 18)
 	mission_panel.custom_minimum_size = Vector2(332, 0)
-	mission_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	mission_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mission_panel.theme = ui_theme
 	mission_panel.theme_type_variation = &"WindowPanel"
 	ui_root.add_child(mission_panel)
@@ -488,6 +514,7 @@ func _build_mission_ui() -> void:
 	column.add_child(header)
 	quest_title_label = Label.new()
 	quest_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quest_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	quest_title_label.theme_type_variation = &"Title"
 	quest_title_label.add_theme_color_override("font_color", Color8(66, 45, 26))
 	quest_title_label.add_theme_font_size_override("font_size", 22)
@@ -725,8 +752,37 @@ func _build_mission_ui() -> void:
 	ui_root.add_child(mission_summary_screen)
 	if spellbook_overlay != null:
 		ui_root.move_child(spellbook_overlay, -1)
+	# HUD panels are scenery, not input blockers: pan/pinch/tap pass
+	# through panel backgrounds and labels to the map; only real
+	# controls (buttons, selector, scroll row) claim touches.
+	for hud_panel in [mission_panel, party_panel, order_bar, belt_panel, spellbook_panel, objective_panel]:
+		_make_hud_pass_through(hud_panel)
 	_set_briefing_open(not has_started)
 	_refresh_localized_ui()
+
+func _slim_hud_plate(panel: PanelContainer, slim: bool) -> void:
+	if panel == null:
+		return
+	if not slim:
+		panel.remove_theme_stylebox_override("panel")
+		return
+	var plate := panel.get_theme_stylebox("panel", "HudPanel").duplicate() as StyleBox
+	plate.content_margin_left = 8.0
+	plate.content_margin_right = 8.0
+	plate.content_margin_top = 6.0
+	plate.content_margin_bottom = 6.0
+	panel.add_theme_stylebox_override("panel", plate)
+
+func _make_hud_pass_through(root: Control) -> void:
+	if root == null:
+		return
+	var interactive := root is BaseButton or root is HSlider or root is VSlider \
+		or root is LineEdit or root is TextEdit or root is ScrollContainer
+	if not interactive:
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in root.get_children():
+		if child is Control:
+			_make_hud_pass_through(child as Control)
 
 
 func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
@@ -737,7 +793,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	ui_root.add_child(minimap)
 	order_bar = PanelContainer.new()
 	order_bar.name = "OrderBar"
-	order_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	order_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	order_bar.theme = ui_theme
 	order_bar.theme_type_variation = &"HudPanel"
 	order_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -770,7 +826,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	# Potion belt: stone/brass row above the order bar.
 	belt_panel = PanelContainer.new()
 	belt_panel.name = "PotionBelt"
-	belt_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	belt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	belt_panel.theme = ui_theme
 	belt_panel.theme_type_variation = &"HudPanel"
 	ui_root.add_child(belt_panel)
@@ -842,28 +898,35 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 	if minimap == null or order_bar == null or objective_panel == null:
 		return
 	var show_hud := has_started and not town_hub_active and not _briefing_open
+	# Collapsing the combat row folds the whole bottom stack (orders
+	# + belt + abilities) down to a slim bar; the map gets the room.
+	var show_bottom_stack := show_hud and not combat_row_collapsed
 	minimap.visible = show_hud
-	order_bar.visible = show_hud
+	order_bar.visible = show_bottom_stack
 	objective_panel.visible = show_hud
 	if belt_panel != null:
-		belt_panel.visible = show_hud and (dialogue_panel == null or not dialogue_panel.visible or dialogue_mode != "scene")
+		belt_panel.visible = show_bottom_stack and (dialogue_panel == null or not dialogue_panel.visible or dialogue_mode != "scene")
 	if not show_hud:
 		return
 	var narrow := effective_size.x < 760.0
 	var map_aspect := float(mission_state.height) / maxf(float(mission_state.width), 1.0)
-	var minimap_width := 118.0 if narrow else clampf(effective_size.x * 0.15, 160.0, 208.0)
+	var minimap_width := 104.0 if narrow else clampf(effective_size.x * 0.15, 160.0, 208.0)
 	minimap.custom_minimum_size = Vector2(minimap_width, minimap_width * map_aspect)
 	minimap.size = minimap.custom_minimum_size
-	# Order bar: one row of seven on desktop, a 4+3 grid of large
-	# targets with short labels on narrow screens (never clipped).
+	# Order bar: always one row of seven. On narrow screens the
+	# buttons shrink to fit the width with short labels instead of
+	# wrapping into a second row that eats the map.
 	var order_grid := order_bar.get_child(0) as GridContainer
 	if order_grid != null:
-		order_grid.columns = 4 if narrow else 7
+		order_grid.columns = 7
+	var order_button_width := 102.0
+	if narrow:
+		order_button_width = clampf((effective_size.x - 24.0 - 16.0 - 36.0) / 7.0, 44.0, 86.0)
 	for order_button_value in order_buttons.values():
 		var order_button := order_button_value as Button
-		order_button.custom_minimum_size = Vector2(124.0, 48.0) if narrow else Vector2(102.0, 46.0)
-		order_button.clip_text = false
-		order_button.add_theme_font_size_override("font_size", 16 if narrow else 14)
+		order_button.custom_minimum_size = Vector2(order_button_width, 44.0 if narrow else 46.0)
+		order_button.clip_text = narrow
+		order_button.add_theme_font_size_override("font_size", 11 if narrow else 14)
 	_refresh_order_bar()
 	order_bar.reset_size()
 	order_bar.size = order_bar.get_combined_minimum_size()
@@ -873,24 +936,28 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 		_refresh_potion_belt()
 		belt_panel.reset_size()
 		belt_panel.size = belt_panel.get_combined_minimum_size()
-		belt_panel.position = Vector2(12.0, order_bar.position.y - belt_panel.size.y - 8.0)
-	if narrow and belt_panel != null and belt_panel.visible:
-		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, belt_panel.position.y - minimap.size.y - 8.0)
+		var belt_anchor_y := order_bar.position.y if order_bar.visible else effective_size.y - 12.0
+		belt_panel.position = Vector2(12.0, belt_anchor_y - belt_panel.size.y - 8.0)
+	if narrow:
+		# Minimap lives top-right under the menu button on phones,
+		# so the bottom stack stays slim and the map fills the rest.
+		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, 68.0)
 	else:
 		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, effective_size.y - minimap.size.y - 12.0)
-	# Objective tracker: centered on desktop; on narrow screens it
-	# sits under the party panel so the two never overlap.
-	var objective_width := minf(effective_size.x - 24.0, 540.0) if narrow else clampf(effective_size.x * 0.36, 320.0, 500.0)
-	objective_panel.size = Vector2(objective_width, 50.0)
+	# Objective tracker: a slim line; centered on desktop, under the
+	# party panel on narrow screens so the two never overlap.
+	var objective_width := minf(effective_size.x - 24.0, 480.0) if narrow else clampf(effective_size.x * 0.36, 320.0, 500.0)
+	objective_panel.size = Vector2(objective_width, 36.0 if narrow else 44.0)
+	objective_label.add_theme_font_size_override("font_size", 14 if narrow else 16)
 	var objective_y := 16.0
 	if narrow and party_panel != null:
-		objective_y = party_panel.position.y + party_panel.size.y + 10.0
+		objective_y = party_panel.position.y + party_panel.size.y + 8.0
 	objective_panel.position = Vector2((effective_size.x - objective_width) * 0.5, objective_y)
 	if dialogue_panel != null:
 		var dialogue_width := effective_size.x - 24.0 if narrow else clampf(effective_size.x * 0.72, 560.0, 860.0)
 		var dialogue_height := 176.0 if narrow else 156.0
 		dialogue_panel.size = Vector2(dialogue_width, dialogue_height)
-		var dialogue_y := effective_size.y - dialogue_height - 118.0 if dialogue_mode == "scene" else objective_y + 62.0
+		var dialogue_y := effective_size.y - dialogue_height - 118.0 if dialogue_mode == "scene" else objective_y + objective_panel.size.y + 10.0
 		dialogue_panel.position = Vector2((effective_size.x - dialogue_width) * 0.5, dialogue_y)
 		dialogue_portrait.position = Vector2(14, 14)
 		dialogue_portrait.size = Vector2(64, 64) if narrow else Vector2(72, 72)
@@ -937,7 +1004,7 @@ func _cycle_simulation_speed() -> void:
 func _refresh_order_bar() -> void:
 	if order_buttons.is_empty():
 		return
-	var narrow := get_viewport_rect().size.x < 760.0
+	var narrow := _layout_narrow
 	var suffix := "_short" if narrow else ""
 	(order_buttons["attack_move"] as Button).text = tr("ui.order.attack_move" + suffix)
 	(order_buttons["attack_move"] as Button).tooltip_text = tr("ui.order.attack_move")
@@ -947,7 +1014,11 @@ func _refresh_order_bar() -> void:
 	hold_button.text = tr("ui.order.hold" + suffix)
 	hold_button.tooltip_text = tr("ui.order.hold")
 	hold_button.modulate = Color8(255, 225, 150) if simulation != null and simulation.party_stance == "hold" else Color.WHITE
-	(order_buttons["pause"] as Button).text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
+	(order_buttons["pause"] as Button).text = tr("ui.pause_short" if narrow else "ui.pause") if is_simulation_running else tr("ui.resume_short" if narrow else "ui.resume")
+	(order_buttons["pause"] as Button).tooltip_text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
+	if combat_pause_button != null:
+		combat_pause_button.text = tr("ui.pause_short") if is_simulation_running else tr("ui.resume_short")
+		combat_pause_button.tooltip_text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
 	if order_buttons.has("autocast"):
 		var autocast_button := order_buttons["autocast"] as Button
 		autocast_button.text = (tr("ui.order.autocast_short") if narrow else tr("ui.order.autocast") % str(simulation.autocast_mode if simulation != null else "avg"))
@@ -976,7 +1047,7 @@ func _refresh_potion_belt() -> void:
 	var counts: Dictionary = mission_state.belt_counts()
 	var has_caster := PotionBeltScript.party_has_caster(mission_state.party_units())
 	var slots: Array[Dictionary] = PotionBeltScript.visible_slots(counts, has_caster)
-	var signature_parts: Array[String] = [TranslationServer.get_locale(), str(get_viewport_rect().size.x < 700.0)]
+	var signature_parts: Array[String] = [TranslationServer.get_locale(), str(_layout_narrow)]
 	for slot in slots:
 		signature_parts.append("%s:%d" % [str(slot.slot_id), int(slot.count)])
 	var signature := "|".join(signature_parts)
@@ -994,8 +1065,9 @@ func _refresh_potion_belt() -> void:
 		var button := Button.new()
 		button.name = "Belt_" + slot_id
 		button.set_meta("slot_id", slot_id)
-		button.custom_minimum_size = Vector2(56, 60) if get_viewport_rect().size.x < 700.0 else Vector2(60, 62)
-		button.add_theme_font_size_override("font_size", 12)
+		button.custom_minimum_size = Vector2(48, 50) if _layout_narrow else Vector2(60, 62)
+		button.add_theme_font_size_override("font_size", 10 if _layout_narrow else 12)
+		button.clip_text = true
 		var belt_icon := TextureRect.new()
 		belt_icon.name = "Icon"
 		belt_icon.texture = load("res://addons/pixel_ui_fantasy/icons/%s.png" % str(icons.get(slot_id, "potion_red"))) as Texture2D
@@ -1003,10 +1075,11 @@ func _refresh_potion_belt() -> void:
 		belt_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		belt_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		belt_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		belt_icon.position = Vector2((button.custom_minimum_size.x - 28.0) * 0.5, 4.0)
-		belt_icon.size = Vector2(28.0, 28.0)
+		var belt_icon_size := 24.0 if _layout_narrow else 28.0
+		belt_icon.position = Vector2((button.custom_minimum_size.x - belt_icon_size) * 0.5, 3.0)
+		belt_icon.size = Vector2(belt_icon_size, belt_icon_size)
 		button.add_child(belt_icon)
-		button.text = "\n%s ×%d" % [tr(str(slot.label_key)), int(slot.count)]
+		button.text = ("\n×%d" % int(slot.count)) if _layout_narrow else ("\n%s ×%d" % [tr(str(slot.label_key)), int(slot.count)])
 		button.tooltip_text = tr("ui.belt.tooltip") % [tr(str(slot.label_key)), int(slot.count)]
 		button.disabled = int(slot.count) <= 0
 		_style_belt_button(button, bool(slot.mana))
@@ -1199,7 +1272,7 @@ func _close_dialogue() -> void:
 func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	spellbook_panel = PanelContainer.new()
 	spellbook_panel.name = "CombatAbilityRow"
-	spellbook_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	spellbook_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spellbook_panel.clip_contents = true
 	spellbook_panel.theme = ui_theme
 	spellbook_panel.theme_type_variation = &"HudPanel"
@@ -1241,6 +1314,15 @@ func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	_style_combat_side_button(combat_collapse_button)
 	combat_collapse_button.pressed.connect(_toggle_combat_row_collapsed)
 	row.add_child(combat_collapse_button)
+	# Pause stays reachable while the bottom stack is folded away.
+	combat_pause_button = Button.new()
+	combat_pause_button.name = "CombatPause"
+	combat_pause_button.visible = false
+	combat_pause_button.custom_minimum_size = Vector2(56, 74)
+	combat_pause_button.add_theme_font_size_override("font_size", 13)
+	_style_combat_side_button(combat_pause_button)
+	combat_pause_button.pressed.connect(_toggle_simulation)
+	row.add_child(combat_pause_button)
 	spellbook_overlay = SpellbookOverlayScript.new()
 	spellbook_overlay.setup(mission_state, mission_view, simulation)
 	spellbook_overlay.cast_requested.connect(_on_spellbook_cast_requested)
@@ -1252,7 +1334,8 @@ func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 func _style_combat_side_button(button: Button) -> void:
 	_add_press_feedback(button)
 	button.theme_type_variation = &"IconButton"
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	button.clip_text = true
 
 func _combat_hero() -> Variant:
 	if mission_state == null or mission_view == null:
@@ -1343,12 +1426,15 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 	var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
 	var state: Dictionary = SpellbookOverlayScript.combat_row_state(
 		combat_row_collapsed, has_caster, targeting)
-	var narrow := get_viewport_rect().size.x < 700.0
-	# Locale is not in the signature: names/tooltips refresh in
-	# place below so a locale switch never frees a live button.
+	var narrow := _layout_narrow
+	# Locale and narrow width are not in the signature: names and
+	# sizes refresh in place below so neither a locale switch nor a
+	# rotation/resize ever frees a live button.
 	var signature := "|".join([
 		str(hero.id) if hero != null else "", ",".join(ability_ids),
-		str(combat_row_collapsed), str(has_caster), str(narrow)])
+		str(combat_row_collapsed), str(has_caster)])
+	var button_size := Vector2(52, 62) if narrow else Vector2(66, 76)
+	var icon_size := 36.0 if narrow else 44.0
 	if signature != _combat_signature:
 		_combat_signature = signature
 		for child in spellbook_grid.get_children():
@@ -1356,7 +1442,6 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			child.free()
 		_combat_buttons.clear()
 		spellbook_grid.columns = maxi(1, ability_ids.size())
-		var button_size := Vector2(58, 72) if narrow else Vector2(66, 76)
 		for ability_id in ability_ids:
 			var ability = mission_state.abilities_by_id.get(ability_id)
 			var button := Button.new()
@@ -1367,8 +1452,9 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			button.tooltip_text = mission_view.localized_ability_name(ability_id)
 			var icon = SpellIconScript.new()
 			icon.name = "Icon"
-			icon.position = Vector2((button_size.x - 44.0) * 0.5, 3)
-			icon.size = Vector2(44, 44)
+			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon.position = Vector2((button_size.x - icon_size) * 0.5, 2)
+			icon.size = Vector2(icon_size, icon_size)
 			icon.setup(ability_id, str(ability.school) if ability != null else "")
 			button.add_child(icon)
 			var badge := Label.new()
@@ -1388,14 +1474,14 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			var name_label := Label.new()
 			name_label.name = "Name"
 			name_label.text = _two_line_ability_name(mission_view.localized_ability_name(ability_id))
-			name_label.position = Vector2(1, 47)
-			name_label.size = Vector2(button_size.x - 2.0, 26)
+			name_label.position = Vector2(1, button_size.y - 24.0)
+			name_label.size = Vector2(button_size.x - 2.0, 23)
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 			name_label.clip_text = false
 			name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			name_label.add_theme_font_size_override("font_size", 12)
+			name_label.add_theme_font_size_override("font_size", 10 if narrow else 12)
 			name_label.add_theme_constant_override("line_spacing", 0)
 			name_label.add_theme_color_override("font_color", Color8(245, 232, 200))
 			button.add_child(name_label)
@@ -1406,6 +1492,19 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 	# In-place dynamic state: badges, cooldowns, targeting highlight.
 	for ability_id in _combat_buttons.keys():
 		var button: Button = _combat_buttons[ability_id]
+		button.custom_minimum_size = button_size
+		var resize_icon = button.get_node_or_null("Icon")
+		if resize_icon != null:
+			resize_icon.position = Vector2((button_size.x - icon_size) * 0.5, 2)
+			resize_icon.size = Vector2(icon_size, icon_size)
+		var resize_badge = button.get_node_or_null("Badge")
+		if resize_badge != null:
+			resize_badge.position = Vector2(button_size.x - 27.0, 1)
+		var resize_name := button.get_node_or_null("Name") as Label
+		if resize_name != null:
+			resize_name.position = Vector2(1, button_size.y - 24.0)
+			resize_name.size = Vector2(button_size.x - 2.0, 23)
+			resize_name.add_theme_font_size_override("font_size", 10 if narrow else 12)
 		var ability = mission_state.abilities_by_id.get(str(ability_id))
 		if ability == null or hero == null:
 			continue
@@ -1454,8 +1553,12 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 	book_button.text = tr("ui.spellbook.book")
 	book_button.tooltip_text = tr("ui.spellbook.title")
 	combat_collapse_button.text = tr(str(state.collapse_label_key))
+	if combat_pause_button != null:
+		combat_pause_button.visible = combat_row_collapsed
+		combat_pause_button.text = tr("ui.pause_short") if is_simulation_running else tr("ui.resume_short")
+		combat_pause_button.tooltip_text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
 	spellbook_panel.visible = has_started and not town_hub_active and not _briefing_open
-	var viewport_size := get_viewport_rect().size
+	var viewport_size := _last_layout_size if _last_layout_size.x > 0.0 else get_viewport_rect().size
 	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
 		_layout_spellbook(viewport_size)
 
@@ -1474,7 +1577,7 @@ func _build_party_panel(ui_root: Control, ui_theme: Theme) -> void:
 	party_panel = PanelContainer.new()
 	party_panel.name = "PartyPortraitPanel"
 	party_panel.position = Vector2(18, 18)
-	party_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	party_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	party_panel.theme = ui_theme
 	party_panel.theme_type_variation = &"HudPanel"
 	party_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1662,7 +1765,7 @@ func _open_selected_hero_equipment() -> void:
 		return
 	if not private_classic_ui.is_menu_open():
 		_toggle_menu()
-	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
+	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), _live_camera_zoom())
 	private_classic_ui.set_equipment_owner(str(hero.id))
 	private_classic_ui.show_page("equipment")
 	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
@@ -1721,11 +1824,18 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	var is_landscape := effective_size.x > effective_size.y
 	if viewport_size == Vector2.ZERO and is_phone and display_size.x > 0 and display_size.y > 0:
 		is_landscape = display_size.x > display_size.y
+	_layout_phone = is_phone
+	_layout_narrow = effective_size.x < 760.0
+	_last_layout_size = effective_size
 	var compact_landscape := is_phone and is_landscape
 	var portrait_phone := is_phone and not is_landscape
 	var portrait_compact := portrait_phone and not portrait_hud_expanded
 	var short_desktop := not is_phone and effective_size.y < 800.0
 	var compact_landscape_hud := compact_landscape or short_desktop
+	# Slim plate margins on phones so the frame does not eat the
+	# map; desktop keeps the full carved frame.
+	for hud_plate in [party_panel, order_bar, belt_panel, spellbook_panel]:
+		_slim_hud_plate(hud_plate, _layout_narrow)
 	var panel_width := 314.0 if short_desktop else 355.0 if compact_landscape else minf(550.0, maxf(220.0, effective_size.x - 36.0)) if is_phone else 332.0
 	var content_width := panel_width - 36.0 if is_phone or short_desktop else 320.0
 	mission_panel.custom_minimum_size.x = panel_width
@@ -1740,7 +1850,7 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	selected_label.custom_minimum_size.x = content_width if is_phone else 0.0
 	selected_label.custom_minimum_size.y = 22.0 if portrait_compact else 0.0
 	selected_label.autowrap_mode = TextServer.AUTOWRAP_OFF if portrait_compact else TextServer.AUTOWRAP_WORD_SMART if is_phone else TextServer.AUTOWRAP_OFF
-	status_label.custom_minimum_size = Vector2(content_width, 26.0 if portrait_compact else 28.0 if compact_landscape_hud else 40.0 if is_phone else 34.0)
+	status_label.custom_minimum_size = Vector2(content_width, 26.0 if portrait_compact else 28.0 if compact_landscape_hud else 30.0 if portrait_phone else 40.0 if is_phone else 34.0)
 	status_label.autowrap_mode = TextServer.AUTOWRAP_OFF if portrait_compact or short_desktop else TextServer.AUTOWRAP_WORD_SMART
 	status_label.clip_text = portrait_compact or short_desktop
 	event_log_label.custom_minimum_size.x = content_width
@@ -1754,15 +1864,40 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	mission_select_row.visible = not portrait_compact
 	mission_panel.visible = not has_started and not _briefing_open
 	party_panel.visible = not _briefing_open
-	party_heading.visible = true
 	party_row.visible = true
-	mission_selector.custom_minimum_size.y = 48
+	# Compact party strip on phones: smaller portraits, no heading
+	# or HP numbers (bars + tooltips carry it), slim toolbar.
+	party_heading.visible = not _layout_narrow
+	if party_select_all_button != null:
+		party_select_all_button.custom_minimum_size = Vector2(48, 44) if _layout_narrow else Vector2(56, 44)
+	if party_inspect_button != null:
+		party_inspect_button.custom_minimum_size = Vector2(64, 44) if _layout_narrow else Vector2(88, 44)
+		party_inspect_button.add_theme_font_size_override("font_size", 12 if _layout_narrow else 13)
+	for hero_id_value in party_buttons.keys():
+		var party_button := party_buttons[hero_id_value] as Button
+		party_button.custom_minimum_size = Vector2(50, 50) if _layout_narrow else Vector2(62, 62)
+		var card := party_button.get_parent() as Control
+		if card != null:
+			card.custom_minimum_size.x = 54.0 if _layout_narrow else 66.0
+		var party_name := party_name_labels.get(hero_id_value) as Label
+		if party_name != null:
+			party_name.add_theme_font_size_override("font_size", 11 if _layout_narrow else 12)
+		var party_stats := party_stat_labels.get(hero_id_value) as Label
+		if party_stats != null:
+			party_stats.visible = not _layout_narrow
+		var party_health := party_health_bars.get(hero_id_value) as ProgressBar
+		if party_health != null:
+			party_health.custom_minimum_size.y = 5.0 if _layout_narrow else 7.0
+		var party_resource := party_resource_bars.get(hero_id_value) as ProgressBar
+		if party_resource != null:
+			party_resource.custom_minimum_size.y = 5.0 if _layout_narrow else 7.0
+	mission_selector.custom_minimum_size.y = 44 if portrait_phone else 48
 	mission_selector.add_theme_font_size_override("font_size", 17 if is_phone else 14 if short_desktop else 15)
 	mission_select_label.add_theme_font_size_override("font_size", 15 if is_phone else 13 if short_desktop else 14)
-	help_label.add_theme_font_size_override("font_size", 17 if compact_landscape or is_phone else 15)
-	selected_label.add_theme_font_size_override("font_size", 15 if portrait_compact else 17 if compact_landscape_hud else 20 if is_phone else 17)
-	var mobile_action_height := 44.0 if portrait_compact or compact_landscape_hud else 64.0 if is_phone else 54.0
-	start_pause_button.custom_minimum_size.y = 46 if portrait_compact else 44 if short_desktop else 48 if compact_landscape else 64 if is_phone else 56
+	help_label.add_theme_font_size_override("font_size", 15 if portrait_phone else 17 if compact_landscape or is_phone else 15)
+	selected_label.add_theme_font_size_override("font_size", 15 if portrait_compact else 17 if compact_landscape_hud or portrait_phone else 20 if is_phone else 17)
+	var mobile_action_height := 44.0 if portrait_compact or compact_landscape_hud else 48.0 if portrait_phone else 64.0 if is_phone else 54.0
+	start_pause_button.custom_minimum_size.y = 46 if portrait_compact else 44 if short_desktop else 48 if compact_landscape else 52 if portrait_phone else 64 if is_phone else 56
 	start_pause_button.add_theme_font_size_override("font_size", 16 if portrait_compact or compact_landscape_hud else 20 if is_phone else 19)
 	spark_button.custom_minimum_size.y = mobile_action_height
 	spark_button.add_theme_font_size_override("font_size", 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
@@ -1770,20 +1905,26 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	talk_button.add_theme_font_size_override("font_size", 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
 	focus_button.custom_minimum_size.y = mobile_action_height
 	focus_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
-	save_button.custom_minimum_size.y = 48 if compact_landscape else 60 if is_phone else 50
+	save_button.custom_minimum_size.y = 48 if compact_landscape or portrait_phone else 60 if is_phone else 50
 	save_button.add_theme_font_size_override("font_size", 17 if compact_landscape else 18 if is_phone else 16)
-	load_button.custom_minimum_size.y = 48 if compact_landscape else 60 if is_phone else 50
+	load_button.custom_minimum_size.y = 48 if compact_landscape or portrait_phone else 60 if is_phone else 50
 	load_button.add_theme_font_size_override("font_size", 17 if compact_landscape else 18 if is_phone else 16)
 	frost_button.custom_minimum_size.y = mobile_action_height
 	frost_button.add_theme_font_size_override("font_size", 15 if portrait_compact else 16 if short_desktop else 18 if compact_landscape else 19 if is_phone else 17)
 	health_bar.custom_minimum_size.y = 10 if portrait_compact or short_desktop else 12
 	start_pause_button.visible = not has_started
-	main_action_row.visible = not has_started
-	ability_row.visible = not has_started
+	# Pre-start on a portrait phone: one compact line (title +
+	# status) and Start. Spark/Talk/Hero/Frost Nova and the
+	# selected-unit block wait behind the "+" expand toggle; after
+	# Start the combat row/belt/orders take over anyway.
+	main_action_row.visible = not has_started and not portrait_compact
+	ability_row.visible = not has_started and not portrait_compact
+	selected_label.visible = not portrait_compact
+	health_bar.visible = not portrait_compact
 	save_row.visible = not has_started and not compact_landscape_hud and not portrait_compact
 	status_label.add_theme_font_size_override("font_size", 13 if portrait_compact else 14 if short_desktop else 17 if compact_landscape else 18 if is_phone else 15)
 	event_log_label.add_theme_font_size_override("font_size", 14 if is_phone else 12)
-	menu_content.add_theme_constant_override("separation", 3 if portrait_compact or short_desktop else 4 if compact_landscape else 5)
+	menu_content.add_theme_constant_override("separation", 3 if portrait_phone or short_desktop else 4 if compact_landscape else 5)
 	mission_panel.reset_size()
 	party_panel.reset_size()
 	party_panel.size = party_panel.get_combined_minimum_size()
@@ -1795,48 +1936,69 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	else:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
-	# Order/belt first so the combat row can stack above the belt,
-	# then the row lifts the minimap above itself on narrow screens.
+	# Order/belt first so the combat row can stack above them.
+	# Layout deliberately never touches the camera or mission_view:
+	# zoom/position belong to the player (pinch/pan/center/overview
+	# only), in portrait and landscape alike.
+	# Before the mission starts, a never-adjusted camera still
+	# follows the device default (the window may only learn it is a
+	# phone after boot, e.g. web canvas sizing). Once the player
+	# zooms explicitly or the mission starts, layout never touches
+	# the camera again.
+	if not has_started and not settings_camera_zoom_user_set and camera != null:
+		var desired_zoom := _default_camera_zoom(effective_size)
+		if not is_equal_approx(camera.zoom.x, desired_zoom):
+			camera.zoom = Vector2(desired_zoom, desired_zoom)
+			camera.position = _party_camera_position()
+			_clamp_camera()
 	_layout_hud_extras(effective_size)
+	_refresh_spellbook()
 	_layout_spellbook(effective_size)
 	_layout_menu_button(effective_size)
-	if portrait_phone:
-		_center_battlefield_in_portrait(effective_size)
-	else:
-		if mission_view != null:
-			mission_view.position.y -= _portrait_battlefield_offset_y
-			mission_view.position.x -= _portrait_battlefield_offset_x
-			_portrait_battlefield_offset_y = 0.0
-			_portrait_battlefield_offset_x = 0.0
-		if camera != null:
-			camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
 
-## Combat row sits above the potion belt, left of the minimap on
-## narrow screens; the minimap then lifts above the row so the
-## whole bottom stack (orders / belt / row / minimap) fits 390x844.
+## Combat row sits above the potion belt/orders; on narrow
+## screens the minimap is top-right, so the bottom stack is just
+## orders + belt + row and folds to a slim bar on collapse.
 func _layout_spellbook(effective_size: Vector2) -> void:
 	if spellbook_panel == null:
 		return
 	var narrow := effective_size.x < 760.0
+	# Compact side buttons on phones; the row itself is one slim
+	# strip above the belt (or docked to the bottom when folded).
+	var side_height := 62.0 if narrow else 74.0
+	if book_button != null:
+		book_button.custom_minimum_size = Vector2(60.0 if narrow else 60.0, side_height)
+	if combat_collapse_button != null:
+		combat_collapse_button.custom_minimum_size = Vector2(56.0 if narrow else 56.0, side_height)
+	if combat_pause_button != null:
+		combat_pause_button.custom_minimum_size = Vector2(60.0 if narrow else 56.0, side_height)
+	if spellbook_cancel_button != null:
+		spellbook_cancel_button.custom_minimum_size = Vector2(62.0 if narrow else 62.0, side_height)
+	for side_button in [book_button, combat_collapse_button, combat_pause_button, spellbook_cancel_button]:
+		if side_button != null:
+			side_button.add_theme_font_size_override("font_size", 12 if narrow else 13)
 	# The scroll area must claim the abilities' width (a
 	# ScrollContainer reports ~0 minimum on its own), capped so
-	# the side buttons always stay on screen.
-	# On narrow screens the minimap sits above the row, so the row
-	# may use the full width and every ability stays visible.
+	# the side buttons always stay on screen. On narrow screens
+	# the minimap is top-right, so the row may use the full width.
 	var right_limit0 := effective_size.x - 12.0
 	if not narrow and minimap != null and minimap.visible:
 		right_limit0 = minimap.position.x - 12.0
-	var side_width := 60.0 + 56.0 + 28.0
+	var side_width := (60.0 + 56.0 + 28.0) if narrow else (60.0 + 56.0 + 28.0)
+	if combat_row_collapsed:
+		side_width += 66.0 if narrow else 62.0
 	if spellbook_cancel_button != null and spellbook_cancel_button.visible:
-		side_width += 68.0
+		side_width += 68.0 if narrow else 68.0
 	if book_button != null and not book_button.visible:
-		side_width -= 66.0
+		side_width -= 66.0 if narrow else 66.0
 	var grid_width := spellbook_grid.get_combined_minimum_size().x if spellbook_grid != null else 0.0
 	spellbook_scroll.custom_minimum_size.x = 0.0 if combat_row_collapsed else clampf(
 		grid_width, 0.0, maxf(60.0, right_limit0 - 12.0 - side_width))
 	spellbook_panel.reset_size()
 	var content_size := spellbook_panel.get_combined_minimum_size()
-	var belt_top := effective_size.y - 130.0
+	# Stack above the belt/orders; folded (or pre-start) the slim
+	# row docks straight to the bottom edge.
+	var belt_top := effective_size.y - 4.0
 	if belt_panel != null and belt_panel.visible:
 		belt_top = belt_panel.position.y
 	elif order_bar != null and order_bar.visible:
@@ -1850,9 +2012,6 @@ func _layout_spellbook(effective_size: Vector2) -> void:
 		width = minf(content_size.x, available_width)
 	spellbook_panel.size = Vector2(width, content_size.y)
 	spellbook_panel.position = Vector2(12.0, belt_top - content_size.y - 8.0)
-	if narrow and minimap != null and minimap.visible:
-		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0,
-			spellbook_panel.position.y - minimap.size.y - 8.0)
 	if spellbook_overlay != null and spellbook_overlay.is_open():
 		spellbook_overlay.layout_book(effective_size)
 
@@ -1875,34 +2034,6 @@ func _battlefield_world_bounds() -> Rect2:
 		if map_texture != null:
 			return Rect2(Vector2.ZERO, map_texture.get_size())
 	return GridMathScript.map_bounds(mission_state.width, mission_state.height)
-
-func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
-	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
-		return
-	var top_controls_bottom := maxf(party_panel.position.y + party_panel.size.y, menu_button.position.y + menu_button.size.y)
-	var safe_top := top_controls_bottom + 16.0
-	var safe_bottom := (spellbook_panel.position.y - 12.0 if spellbook_panel != null and spellbook_panel.visible else effective_size.y - 12.0) if has_started else mission_panel.position.y - 16.0
-	if safe_bottom <= safe_top:
-		return
-	var safe_center_y := (safe_top + safe_bottom) * 0.5
-	var map_bounds := _battlefield_world_bounds()
-	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
-		return
-	# The HUD insets already provide breathing room; fill the remaining safe corridor.
-	var fit_zoom := (safe_bottom - safe_top) / map_bounds.size.y
-	var portrait_zoom := minf(settings_camera_zoom, maxf(CAMERA_ZOOM_MIN, fit_zoom))
-	camera.zoom = Vector2(portrait_zoom, portrait_zoom)
-	var map_center := map_bounds.get_center()
-	var map_center_in_view_x: float = map_center.x + mission_view.position.x
-	var rendered_map_center_x: float = effective_size.x * 0.5 + (map_center_in_view_x - camera.position.x) * camera.zoom.x
-	var adjustment_x: float = (effective_size.x * 0.5 - rendered_map_center_x) / camera.zoom.x
-	mission_view.position.x += adjustment_x
-	_portrait_battlefield_offset_x += adjustment_x
-	var map_center_in_view: float = map_center.y + mission_view.position.y
-	var rendered_map_center_y: float = effective_size.y * 0.5 + (map_center_in_view - camera.position.y) * camera.zoom.y
-	var adjustment: float = (safe_center_y - rendered_map_center_y) / camera.zoom.y
-	mission_view.position.y += adjustment
-	_portrait_battlefield_offset_y += adjustment
 
 func _toggle_locale() -> void:
 	var current := TranslationServer.get_locale().substr(0, 2)
@@ -1935,6 +2066,7 @@ func _load_user_settings() -> void:
 	var settings: Dictionary = SettingsServiceScript.load_settings(USER_SETTINGS_PATH)
 	TranslationServer.set_locale(str(settings.locale))
 	settings_camera_zoom = clampf(float(settings.camera_zoom), CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+	settings_camera_zoom_user_set = bool(settings.get("camera_zoom_user_set", false))
 	settings_simulation_speed = clampf(float(settings.simulation_speed), SIMULATION_SPEED_MIN, SIMULATION_SPEED_MAX)
 	settings_difficulty = str(settings.difficulty)
 	settings_autocast_mode = str(settings.autocast_mode)
@@ -1954,6 +2086,7 @@ func _save_user_settings() -> void:
 	var settings := {
 		"locale": TranslationServer.get_locale().substr(0, 2),
 		"camera_zoom": settings_camera_zoom,
+		"camera_zoom_user_set": settings_camera_zoom_user_set,
 		"simulation_speed": settings_simulation_speed,
 		"difficulty": settings_difficulty,
 		"autocast_mode": settings_autocast_mode,
@@ -1977,7 +2110,7 @@ func _open_gameplay_page(page_name: String) -> void:
 		_toggle_menu()
 	_set_town_hub_active(page_name == "town")
 	private_classic_ui.current_town_id = current_town_id
-	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
+	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), _live_camera_zoom())
 	_refresh_setting_labels()
 	private_classic_ui.show_page(page_name)
 	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
@@ -2003,7 +2136,7 @@ func _refresh_gameplay_windows() -> void:
 	if private_classic_ui != null:
 		private_classic_ui.current_town_id = current_town_id
 	if private_classic_ui != null and mission_state != null:
-		private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
+		private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), _live_camera_zoom())
 
 func _buy_shop_item(owner_id: String, item_def_id: String) -> void:
 	var result: Dictionary = trade_system.buy(owner_id, item_def_id)
@@ -2343,17 +2476,29 @@ func _inventory_item_record(owner_id: String, instance_id: String) -> Dictionary
 			return item_value
 	return {}
 
+## Explicit zoom from the settings slider: becomes the saved
+## preference and applies immediately around the current center.
 func _set_camera_zoom(value: float) -> void:
 	if not is_finite(value):
 		return
 	settings_camera_zoom = clampf(value, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+	settings_camera_zoom_user_set = true
 	if camera != null:
 		camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
+		_clamp_camera()
 	_save_user_settings()
 
+## Settings "Reset zoom": back to the device default, centered on
+## the party, and future openings use the default again.
 func _reset_camera_zoom_setting() -> void:
-	_set_camera_zoom(BASE_CAMERA_ZOOM.x)
-	_reset_camera_to_overview()
+	settings_camera_zoom = _default_camera_zoom()
+	settings_camera_zoom_user_set = false
+	if camera != null:
+		camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
+		camera.position = _party_camera_position()
+		_clamp_camera()
+	_save_user_settings()
+	_refresh_gameplay_windows()
 
 func _cycle_private_map() -> void:
 	if private_original_world == null or private_original_world.map_count() < 2:
@@ -3071,23 +3216,65 @@ func _localized_unit_name(unit_id: String) -> String:
 		return unit_id
 	return mission_view.localized_unit_name(mission_state.units_by_id.get(unit_id))
 
+func _is_phone_viewport(effective_size: Vector2) -> bool:
+	var display_size := DisplayServer.window_get_size()
+	var small_display := display_size.x > 0 and display_size.y > 0 and mini(display_size.x, display_size.y) < 700
+	return OS.has_feature("mobile") or minf(effective_size.x, effective_size.y) < 700.0 or small_display
+
+func _default_camera_zoom(effective_size: Vector2 = Vector2.ZERO) -> float:
+	var size := effective_size if effective_size.x > 0.0 else get_viewport_rect().size
+	return CAMERA_ZOOM_DEFAULT_PHONE if _is_phone_viewport(size) else CAMERA_ZOOM_DEFAULT_DESKTOP
+
+func _live_camera_zoom() -> float:
+	return camera.zoom.x if camera != null else settings_camera_zoom
+
+## Camera spot that frames the whole party, lifted a little so the
+## heroes sit above the bottom HUD instead of behind it.
+func _party_camera_position() -> Vector2:
+	if mission_state == null:
+		return Vector2.ZERO
+	var total := Vector2.ZERO
+	var count := 0
+	for hero_id_value in mission_state.party_ids:
+		var hero = mission_state.units_by_id.get(str(hero_id_value))
+		if hero != null and hero.is_alive():
+			total += GridMathScript.cell_to_local(hero.cell)
+			count += 1
+	if count == 0:
+		var initial_hero = mission_state.units_by_id.get("hero_lyra")
+		if initial_hero != null:
+			total = GridMathScript.cell_to_local(initial_hero.cell)
+			count = 1
+	if count == 0:
+		return GridMathScript.map_center(mission_state.width, mission_state.height)
+	var center := total / float(count)
+	var zoom := camera.zoom.x if camera != null and camera.zoom.x > 0.0 else _default_camera_zoom()
+	center.y += get_viewport_rect().size.y * 0.05 / zoom
+	return center
+
 func _center_camera_on_selected() -> void:
 	if camera == null or mission_view == null or mission_state == null:
 		return
 	var selected_unit = mission_state.units_by_id.get(str(mission_view.selected_unit_id))
 	if selected_unit != null:
 		camera.position = GridMathScript.cell_to_local(selected_unit.cell)
+		_clamp_camera()
 
+## Explicit whole-map overview (Home key): fit the map rectangle
+## into the viewport. Temporary framing only — it does not become
+## the saved zoom preference, so the next opening is close again.
 func _reset_camera_to_overview() -> void:
 	if camera == null or mission_state == null:
 		return
-	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
-	var initial_hero = mission_state.units_by_id.get("hero_lyra")
-	var hero_position := GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else map_center
-	camera.position = hero_position.lerp(map_center, 0.30)
-	settings_camera_zoom = BASE_CAMERA_ZOOM.x
-	camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
-	_save_user_settings()
+	var bounds := _battlefield_world_bounds()
+	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
+		return
+	var viewport_size := get_viewport_rect().size
+	var fit_zoom := minf(viewport_size.x / bounds.size.x, viewport_size.y / bounds.size.y)
+	var overview_zoom := clampf(fit_zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+	camera.zoom = Vector2(overview_zoom, overview_zoom)
+	camera.position = bounds.get_center()
+	_clamp_camera()
 
 func _sync_save_state() -> void:
 	if mission_view != null and mission_view.fog != null:
@@ -3120,15 +3307,29 @@ func _on_camera_pan_requested(screen_delta: Vector2) -> void:
 		camera.position -= screen_delta / camera.zoom
 		_clamp_camera()
 
+## Keep the view on the map rectangle (plus a small margin): the
+## camera center is clamped so the visible edge never passes the
+## grown bounds. When the whole grown map fits on an axis (zoomed
+## out / overview), that axis locks to the map center instead of
+## wandering into black void.
 func _clamp_camera() -> void:
 	if camera == null or mission_state == null:
 		return
 	var bounds := _battlefield_world_bounds()
-	if bounds.size.x <= 0.0:
+	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
 		return
-	var margin := 220.0
-	camera.position.x = clampf(camera.position.x, bounds.position.x - margin, bounds.position.x + bounds.size.x + margin)
-	camera.position.y = clampf(camera.position.y, bounds.position.y - margin * 0.5, bounds.position.y + bounds.size.y + margin * 0.5)
+	var grown := bounds.grow(CAMERA_CLAMP_MARGIN)
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		viewport_size = Vector2(600.0, 720.0)
+	var half_view := viewport_size * 0.5 / camera.zoom
+	camera.position.x = _clamp_camera_axis(camera.position.x, grown.position.x, grown.position.x + grown.size.x, half_view.x)
+	camera.position.y = _clamp_camera_axis(camera.position.y, grown.position.y, grown.position.y + grown.size.y, half_view.y)
+
+func _clamp_camera_axis(value: float, low_edge: float, high_edge: float, half_view: float) -> float:
+	if half_view * 2.0 >= high_edge - low_edge:
+		return (low_edge + high_edge) * 0.5
+	return clampf(value, low_edge + half_view, high_edge - half_view)
 
 func _on_camera_zoom_requested(scale: float, screen_anchor: Vector2) -> void:
 	if camera == null or not is_finite(scale) or scale <= 0.0:
@@ -3138,7 +3339,9 @@ func _on_camera_zoom_requested(scale: float, screen_anchor: Vector2) -> void:
 	var next_zoom := clampf(camera.zoom.x * scale, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
 	camera.zoom = Vector2(next_zoom, next_zoom)
 	settings_camera_zoom = next_zoom
-	_save_user_settings()
+	settings_camera_zoom_user_set = true
+	_settings_save_pending = true
+	_settings_save_elapsed = 0.0
 	var world_after := camera.position + (screen_anchor - viewport_center) / camera.zoom
 	camera.position += world_before - world_after
 	_clamp_camera()

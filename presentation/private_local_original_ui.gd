@@ -549,8 +549,8 @@ func _build_settings_page() -> void:
 	page_column.add_child(settings_zoom_label)
 	settings_zoom_slider = HSlider.new()
 	settings_zoom_slider.name = "CameraZoomSlider"
-	settings_zoom_slider.min_value = 0.42
-	settings_zoom_slider.max_value = 1.15
+	settings_zoom_slider.min_value = 0.3
+	settings_zoom_slider.max_value = 3.0
 	settings_zoom_slider.step = 0.01
 	settings_zoom_slider.custom_minimum_size.y = 48
 	settings_zoom_slider.value_changed.connect(_on_settings_zoom_changed)

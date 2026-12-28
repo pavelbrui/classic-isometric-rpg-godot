@@ -1138,6 +1138,8 @@
     "ui.party_health",
     "ui.party_resource",
     "ui.pause",
+    "ui.pause_short",
+    "ui.resume_short",
     "ui.prototype",
     "ui.purchase_complete",
     "ui.quest.title",

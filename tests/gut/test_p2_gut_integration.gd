@@ -420,11 +420,11 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var menu_surface: StyleBox = menu_entry.get_theme_stylebox("normal")
 	assert_true(menu_surface is StyleBoxTexture, "the compact menu entry uses the carved dark-wood surface")
 	var camera: Camera2D = main.get("camera")
-	assert_eq(camera.zoom, Vector2(1.0, 1.0), "opening camera uses uniform scaling for the isometric view")
+	assert_eq(camera.zoom, Vector2(1.15, 1.15), "opening camera uses the desktop default zoom (saved 1.0 was never user-set)")
 	main.call("_on_camera_zoom_requested", 1.1, Vector2(640, 356))
 	assert_true(is_equal_approx(camera.zoom.y, camera.zoom.x), "camera zoom stays uniform on both axes")
 	main.call("_reset_camera_to_overview")
-	assert_eq(camera.zoom, Vector2(1.0, 1.0), "overview reset restores the isometric starting camera framing")
+	assert_lt(camera.zoom.x, 0.6, "explicit overview fits the whole map instead of the party close-up")
 	var selected_hero = main.get("mission_state").units_by_id["hero_lyra"]
 	assert_eq(main.get("health_bar").value, float(selected_hero.hp), "the selected-unit health bar reflects current HP")
 	assert_eq(main.get("health_bar").max_value, float(selected_hero.max_hp), "the health bar scales to the selected hero's maximum HP")
@@ -463,7 +463,11 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_eq(main.get("party_health_bars")["hero_bram"].max_value, float(main.get("mission_state").units_by_id["hero_bram"].max_hp), "each party card scales health to its own hero")
 	assert_eq(main.get("party_resource_bars")["hero_nyx"].value, float(main.get("mission_state").units_by_id["hero_nyx"].resource_points), "each party card shows current magic resource")
 	main.get("focus_button").pressed.emit()
-	assert_eq(camera.position, GridMathScript.cell_to_local(selected_hero.cell), "touch focus button centers the selected hero")
+	var focus_bounds: Rect2 = main.call("_battlefield_world_bounds")
+	var focus_half_view: Vector2 = get_viewport().get_visible_rect().size * 0.5 / camera.zoom
+	var focus_expected_x := clampf(GridMathScript.cell_to_local(selected_hero.cell).x, focus_bounds.position.x - 96.0 + focus_half_view.x, focus_bounds.position.x + focus_bounds.size.x + 96.0 - focus_half_view.x)
+	assert_almost_eq(camera.position.x, focus_expected_x, 0.01, "touch focus button centers the selected hero, clamped to the map")
+	assert_almost_eq(camera.position.y, (main.call("_battlefield_world_bounds") as Rect2).get_center().y, 0.01, "at overview zoom the clamp locks the axis that already shows the whole map")
 	main.call("_reset_camera_to_overview")
 	assert_false(main.get("is_simulation_running"), "the game starts paused so the player can prepare")
 	assert_false(main.get("has_started"), "opening the briefing does not mark the mission as running")
@@ -543,8 +547,8 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_true(main.get("portrait_hud_button").visible, "portrait phone HUD exposes a details toggle")
 	assert_false(main.get("help_label").visible, "portrait phone HUD starts compact without long help text")
 	assert_false(main.get("event_log_label").visible, "portrait phone HUD starts compact without the event log")
-	assert_true(main.get("ability_row").visible, "portrait HUD keeps spell buttons available")
-	assert_true(main.get("main_action_row").visible, "portrait HUD keeps Spark, Talk, and Hero controls available")
+	assert_false(main.get("ability_row").visible, "compact pre-start portrait hides the Frost Nova row behind the expand toggle")
+	assert_false(main.get("main_action_row").visible, "compact pre-start portrait hides Spark/Talk/Hero behind the expand toggle")
 	assert_true(main.get("start_pause_button").visible, "portrait HUD keeps Start/Pause reachable")
 	assert_false(main.get("save_row").visible, "portrait HUD hides secondary save controls until expanded")
 	assert_true(party_row.visible, "compact portrait HUD keeps all party portraits touch-accessible")
@@ -555,7 +559,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	assert_lte(spellbook_panel.position.y + spellbook_panel.size.y, 844.0, "portrait spellbook stays inside the bottom edge")
 	assert_lte(menu_entry.position.y + menu_entry.size.y, spellbook_panel.position.y, "narrow portrait menu entry stays clear of the bottom combat row")
 	assert_lte(menu_entry.position.x + menu_entry.size.x, 390.0, "portrait menu entry stays inside the right edge")
-	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 420.0, "compact portrait HUD leaves most of the map visible")
+	assert_lt(main.get("mission_panel").get_combined_minimum_size().y, 260.0, "compact pre-start portrait panel is a slim line plus Start")
 	assert_eq(main.get("mission_panel").custom_minimum_size.x, 354.0, "portrait phone panel stays within the 390 px viewport")
 	assert_gte(main.get("mission_panel").position.y, 8.0, "portrait HUD docks above the viewport bottom margin")
 	assert_lte(main.get("mission_panel").position.y + main.get("mission_panel").get_combined_minimum_size().y, 844.0, "portrait HUD remains inside the viewport")
@@ -564,13 +568,8 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var portrait_mission: Variant = main.get("mission_state")
 	var portrait_view: Node2D = main.get("mission_view") as Node2D
 	var portrait_bounds: Rect2 = main.call("_battlefield_world_bounds")
-	var portrait_map_height := portrait_bounds.size.y
-	var portrait_map_width := portrait_bounds.size.x
-	var portrait_map_center := portrait_bounds.get_center()
-	var rendered_map_center_x := 600.0 * 0.5 + (portrait_map_center.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
-	var rendered_map_center_y := 1298.0 * 0.5 + (portrait_map_center.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	var portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, menu_entry.position.y + menu_entry.size.y) + 16.0
-	var portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
+	var portrait_zoom_before: Vector2 = portrait_camera.zoom
+	var portrait_position_before: Vector2 = portrait_camera.position
 	var active_private_world: Variant = main.get("private_original_world")
 	if active_private_world != null and active_private_world.is_available():
 		var private_world_texture: Texture2D = active_private_world.get_world_texture()
@@ -580,18 +579,10 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var synthetic_bounds: Rect2 = main.call("_battlefield_world_bounds")
 	assert_eq(synthetic_bounds, GridMathScript.map_bounds(portrait_mission.width, portrait_mission.height), "synthetic map bounds fall back to the top-down map rectangle")
 	main.set("private_original_world", saved_private_world)
-	assert_true(absf(rendered_map_center_x - 600.0 * 0.5) < 1.0, "portrait battlefield is horizontally centered beneath the top controls")
-	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/menu and the action HUD")
-	assert_true(is_equal_approx(portrait_camera.zoom.y, (portrait_safe_bottom - portrait_safe_top) / portrait_map_height), "390×844 portrait uses the full safe corridor without an extra world-space gutter")
-	var portrait_map_left_x := 600.0 * 0.5 + (portrait_bounds.position.x + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
-	var portrait_map_right_x := 600.0 * 0.5 + (portrait_bounds.position.x + portrait_map_width + portrait_view.position.x - portrait_camera.position.x) * portrait_camera.zoom.x
-	assert_lte(portrait_map_left_x, 0.0, "portrait map fills the left screen edge instead of leaving an unused gutter")
-	assert_gte(portrait_map_right_x, 600.0, "portrait map fills the right screen edge instead of leaving an unused gutter")
-	var portrait_map_top_y := 1298.0 * 0.5 + (portrait_bounds.position.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	var portrait_map_bottom_y := 1298.0 * 0.5 + (portrait_bounds.position.y + portrait_map_height + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	assert_gte(portrait_map_top_y, portrait_safe_top - 0.1, "portrait battlefield clears the top touch panels")
-	assert_lte(portrait_map_bottom_y, portrait_safe_bottom + 0.1, "portrait battlefield clears the bottom action panel")
-	assert_true(is_equal_approx(portrait_camera.zoom.x, portrait_camera.zoom.y), "portrait fit keeps iso diamonds undistorted")
+	assert_eq(portrait_camera.zoom, portrait_zoom_before, "portrait layout never resets the player zoom to fit the whole map")
+	assert_eq(portrait_camera.position, portrait_position_before, "portrait layout never moves the camera")
+	assert_eq(portrait_view.position, Vector2.ZERO, "portrait layout never shifts the battlefield")
+	assert_true(is_equal_approx(portrait_camera.zoom.x, portrait_camera.zoom.y), "camera zoom stays uniform in portrait")
 	var input_router_script: Script = load("res://input/input_router.gd") as Script
 	var touch_router: Node = input_router_script.new()
 	get_tree().root.add_child(touch_router)
@@ -606,17 +597,10 @@ func test_scene_smoke_main_scene_initializes() -> void:
 		assert_eq(GridMathScript.local_to_cell(portrait_view.to_local(routed_world_positions[0])), edge_near_cell, "camera zoom and framing preserve tap-to-cell targeting near the viewport edge")
 	touch_router.queue_free()
 	main.call("_apply_responsive_layout", Vector2(600, 1066))
-	var tall_portrait_bounds: Rect2 = main.call("_battlefield_world_bounds")
-	var tall_portrait_safe_top := maxf(party_panel.position.y + party_panel.size.y, menu_entry.position.y + menu_entry.size.y) + 16.0
-	var tall_portrait_safe_bottom: float = main.get("mission_panel").position.y - 16.0
-	var tall_portrait_map_top := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	var tall_portrait_map_bottom := 1066.0 * 0.5 + (tall_portrait_bounds.position.y + tall_portrait_bounds.size.y + portrait_view.position.y - portrait_camera.position.y) * portrait_camera.zoom.y
-	# Camera/layout calculations can differ by a few millionths of a logical pixel.
-	assert_gte(tall_portrait_map_top, tall_portrait_safe_top - 0.01, "720×1280 portrait logical viewport keeps the top map edge below touch HUD")
-	assert_lte(tall_portrait_map_bottom, tall_portrait_safe_bottom + 0.01, "720×1280 portrait logical viewport keeps the bottom map edge above action HUD")
-	assert_true(is_equal_approx(portrait_camera.zoom.y, (tall_portrait_safe_bottom - tall_portrait_safe_top) / tall_portrait_bounds.size.y), "720×1280 portrait fits the rendered map to the available safe height")
+	assert_eq(portrait_camera.zoom, portrait_zoom_before, "tall portrait layout also leaves the zoom alone")
+	assert_eq(portrait_camera.position, portrait_position_before, "tall portrait layout also leaves the camera alone")
 	main.call("_apply_responsive_layout", Vector2(1280, 720))
-	assert_eq(portrait_camera.zoom, Vector2(float(main.get("settings_camera_zoom")), float(main.get("settings_camera_zoom"))), "landscape layout restores the saved zoom without portrait composition changes")
+	assert_eq(portrait_camera.zoom, Vector2(float(main.get("settings_camera_zoom")), float(main.get("settings_camera_zoom"))), "landscape layout keeps the current zoom (layout never touches the camera)")
 	main.call("_apply_responsive_layout", Vector2(390, 844))
 	main.get("portrait_hud_button").pressed.emit()
 	main.call("_apply_responsive_layout", Vector2(390, 844))

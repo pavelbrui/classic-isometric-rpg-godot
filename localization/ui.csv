@@ -58,6 +58,8 @@ ui.hero_inspect,Inspect,Осмотр
 ui.hero_inspect_tooltip,Open the selected hero's details and equipment,Открыть сведения и экипировку выбранного героя
 ui.no_active_heroes,No active heroes,Нет активных героев
 ui.resume,Resume,Продолжить
+ui.pause_short,Pause,Пауза
+ui.resume_short,Play,Игра
 ui.menu_continue,Continue game,Продолжить игру
 ui.language,Language,Язык
 ui.inventory.contents,Pack: %s,Сумка: %s
@@ -66,7 +68,7 @@ ui.spellbook.contents,Spells: %s · %d · %s · %d · %s · %d,Заклинан�
 ui.talk,Talk,Говорить
 ui.load,Load,Загрузить
 ui.focus_hero,Hero,Герой
-ui.help,"Left click: select (drag = box, Shift = add, 1-4 heroes, Tab = all). Right click: move / attack / talk. X = attack-move, Z = stop, H = hold position, Space = pause, [ ] = speed. WASD/arrows/edge/middle-drag: camera, wheel: zoom, C: center hero, Esc: cancel.","ЛКМ: выбор (рамка — группа, Shift — добавить, 1–4 — герои, Tab — все). ПКМ: движение / атака / разговор. X — атака-движение, Z — стоп, H — держать позицию, Space — пауза, [ ] — скорость. WASD/стрелки/край экрана/СКМ: камера, колесо: масштаб, C: центр на герое, Esc: отмена."
+ui.help,"Touch: tap = order, one finger drag = pan, two fingers pinch = zoom. Left click: select (drag = box, Shift = add, 1-4 heroes, Tab = all). Right click: move / attack / talk. X = attack-move, Z = stop, H = hold position, Space = pause, [ ] = speed. WASD/arrows/edge/middle-drag: camera, wheel: zoom, C: center hero, Home: whole-map overview, Esc: cancel.","Касания: тап — приказ, один палец — сдвиг карты, два пальца — масштаб. ЛКМ: выбор (рамка — группа, Shift — добавить, 1–4 — герои, Tab — все). ПКМ: движение / атака / разговор. X — атака-движение, Z — стоп, H — держать позицию, Space — пауза, [ ] — скорость. WASD/стрелки/край экрана/СКМ: камера, колесо: масштаб, C: центр на герое, Home: обзор всей карты, Esc: отмена."
 ui.prototype,Mission 01 · Synthetic prototype,Миссия 01 · Тестовый прототип
 ui.selected,Selected: %s · %d/%d HP,Выбран: %s · %d/%d здоровья
 ui.selected_message,Selected %s.,Выбран персонаж: %s.
@@ -270,7 +272,7 @@ preview.attack_order,Attack (right click),Атаковать (ПКМ)
 ui.order.attack_move,Attack-move (X),Атака-движение (X)
 ui.order.attack_move_short,Attack,Атака
 ui.order.stop_short,Stop,Стоп
-ui.order.hold_short,Hold,Держать
+ui.order.hold_short,Hold,Стой
 ui.order.speed_short,%s×,%s×
 ui.order.autocast_short,Auto,Авто
 ui.order.offensive_short,Cast,Каст
