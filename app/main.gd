@@ -9,6 +9,7 @@ const InputRouterScript = preload("res://input/input_router.gd")
 const SaveServiceScript = preload("res://persistence/save_service.gd")
 const TradeSystemScript = preload("res://simulation/trade_system.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
+const OvalPortraitScript = preload("res://presentation/oval_portrait.gd")
 const ForgeSystemScript = preload("res://simulation/forge_system.gd")
 const CampaignTransitionScript = preload("res://simulation/campaign_transition.gd")
 const TownSystemScript = preload("res://simulation/town_system.gd")
@@ -1137,15 +1138,18 @@ func _show_dialogue_line() -> void:
 	var speaker_id := str(line.get("speaker_id", ""))
 	dialogue_speaker_label.text = _localized_unit_name(speaker_id)
 	if dialogue_portrait != null:
-		var portrait_colors := {"hero_lyra": Color8(86, 128, 84), "hero_bram": Color8(128, 92, 58), "hero_nyx": Color8(72, 66, 128), "hero_sella": Color8(74, 116, 62), "hero_mira": Color8(150, 124, 72)}
-		var portrait_style := StyleBoxFlat.new()
-		portrait_style.bg_color = portrait_colors.get(speaker_id, Color8(96, 84, 64))
-		portrait_style.border_color = Color8(196, 164, 92)
-		portrait_style.set_border_width_all(2)
-		portrait_style.set_corner_radius_all(12)
+		# Oval portrait in a brass frame on parchment, original-style.
+		var portrait_style := StyleBoxEmpty.new()
 		dialogue_portrait.add_theme_stylebox_override("panel", portrait_style)
-		var speaker_name := dialogue_speaker_label.text
-		dialogue_portrait_label.text = speaker_name.substr(0, 1).to_upper() if not speaker_name.is_empty() else "?"
+		var oval := dialogue_portrait.get_node_or_null("OvalPortrait")
+		if oval == null:
+			oval = OvalPortraitScript.new()
+			oval.name = "OvalPortrait"
+			oval.set_anchors_preset(Control.PRESET_FULL_RECT)
+			oval.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dialogue_portrait.add_child(oval)
+		oval.configure(speaker_id, dialogue_speaker_label.text)
+		dialogue_portrait_label.text = ""
 	var text_key := str(line.get("text_key", ""))
 	var localized := tr(text_key) if not text_key.is_empty() else ""
 	_dialogue_full_text = localized if not localized.is_empty() and localized != text_key else str(line.get("text", ""))
@@ -1537,11 +1541,15 @@ func _build_party_status() -> void:
 		hero_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		hero_button.clip_contents = true
 		_style_classic_button(hero_button)
-		var portrait := OriginalActorScript.new()
+		var portrait := OvalPortraitScript.new()
 		portrait.name = "PortraitArt"
-		portrait.configure(unit)
-		portrait.position = Vector2(31, 60)
-		portrait.scale = Vector2(1.18, 1.18)
+		portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+		portrait.offset_left = 4
+		portrait.offset_top = 2
+		portrait.offset_right = -4
+		portrait.offset_bottom = -2
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.configure(hero_id, mission_view.localized_unit_name(unit))
 		hero_button.add_child(portrait)
 		_add_press_feedback(hero_button)
 		hero_button.pressed.connect(_on_party_hero_pressed.bind(hero_id))

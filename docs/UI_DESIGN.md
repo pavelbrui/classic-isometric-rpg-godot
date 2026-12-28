@@ -111,3 +111,37 @@ spell cell. Dialogues are parchment sheets with a brass speaker
 name. Backdrops are warm dusk (`Color(0.10, 0.07, 0.04, 0.55–0.62)`),
 never a black void. Screen changes use `ui_motion` entrances and
 respect the Reduce motion setting.
+
+## Вайб оригинала (Allods / Rage of Mages I–II)
+
+Reference only: composition, palette and materials of the original
+games, studied from public screenshots/descriptions and the CC-BY
+againrom-knowledge / MIT rageofmages sources. No Nival assets, maps,
+texts or fonts are copied or committed; every frame, portrait and
+icon here is drawn procedurally by this project.
+
+What we take from the original:
+
+- Dark carved wooden/stone frames with brass corners and rivets
+  around every window; the interface reads as a painted object,
+  not as an app sheet.
+- Oval hero portraits in brass frames (party panel, briefing,
+  dialogue), HP/mana as thin bars under the portrait.
+- Parchment with dark ink for text surfaces; deep dark-red and
+  old gold as the accent pair (banners, primary actions, selected
+  states), warm lantern light over dark wood.
+- Pre-rendered painterly feel: grain, stains, vignette and warm
+  shadows instead of flat fills.
+- The town is a picture you click: buildings are hotspots in the
+  scene with a golden contour glow, service buttons are minimal.
+- Period-flavoured serif display type for titles (system serif
+  stack with Cyrillic, no binary font committed), readable body
+  text, spell/potion icons as stone tablets.
+- Minimap and objective tracker as framed plaques; the bottom
+  battle panel as a carved beam.
+
+What we avoid: modern flat "app" look, rounded pill cards, bright
+clean colours, cartoon toy shapes, horror/gore, childish freaks.
+Quality bar (Pavel): no regressions, original mechanics are the
+minimum baseline, creatures maximally alive, monsters evil and
+natural in the original/Heroes II pre-render spirit.

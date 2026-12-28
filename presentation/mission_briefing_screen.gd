@@ -4,6 +4,7 @@ const MissionBriefingMapScript = preload("res://presentation/mission_briefing_ma
 const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const UiThemeScript = preload("res://presentation/ui_theme.gd")
 const UiMotionScript = preload("res://presentation/ui_motion.gd")
+const OvalPortraitScript = preload("res://presentation/oval_portrait.gd")
 
 ## Legend glyph drawn with the exact same marker art as the map.
 class LegendIcon:
@@ -321,21 +322,25 @@ func _refresh_party_chips() -> void:
 		party_ids = mission_state.party_ids
 	for hero_id_value in party_ids:
 		var hero_id := str(hero_id_value)
-		var chip := PanelContainer.new()
+		# Oval portrait in a brass frame + name plaque, original-style.
+		var chip := VBoxContainer.new()
 		chip.name = "PartyChip_%s" % hero_id
-		var chip_style := UiThemeScript.panel_style(UiThemeScript.PARCHMENT_DEEP, UiThemeScript.BRASS, 999, 1, 2, 1)
-		chip_style.content_margin_left = 14.0
-		chip_style.content_margin_right = 14.0
-		chip_style.content_margin_top = 7.0
-		chip_style.content_margin_bottom = 7.0
-		chip.add_theme_stylebox_override("panel", chip_style)
+		chip.add_theme_constant_override("separation", 2)
+		var portrait := OvalPortraitScript.new()
+		portrait.name = "OvalPortrait"
+		portrait.custom_minimum_size = Vector2(52, 62)
+		portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.configure(hero_id, _localized_unit_name(hero_id))
+		chip.add_child(portrait)
 		var label := Label.new()
 		var role_id := HeroClassesScript.role_for(hero_id)
 		label.text = _localized_unit_name(hero_id)
 		if not role_id.is_empty():
-			label.text += " · " + tr("ui." + "role." + role_id)
+			label.text += "\n" + tr("ui." + "role." + role_id)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.theme_type_variation = &"Ink"
-		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_font_size_override("font_size", 14)
 		chip.add_child(label)
 		party_row.add_child(chip)
 
