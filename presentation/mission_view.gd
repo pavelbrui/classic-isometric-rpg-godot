@@ -58,6 +58,8 @@ var movement_elapsed_by_id: Dictionary = {}
 var movement_progress_by_id: Dictionary = {}
 var movement_active_by_id: Dictionary = {}
 var actor_directions_by_id: Dictionary = {}
+## Eight-way screen heading per actor for the procedural figure.
+var actor_headings_by_id: Dictionary = {}
 var actor_walking_by_id: Dictionary = {}
 var ability_hit_seconds_by_id: Dictionary = {}
 var ability_hit_colors_by_id: Dictionary = {}
@@ -300,28 +302,28 @@ func _make_marker(unit: Variant) -> Node2D:
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = localized_unit_name(unit)
-	name_label.position = Vector2(-62, -100)
+	name_label.position = Vector2(-62, -104)
 	name_label.custom_minimum_size = Vector2(124, 18)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_label.add_theme_font_size_override("font_size", 8)
+	name_label.add_theme_font_size_override("font_size", 10)
 	name_label.add_theme_color_override("font_color", _label_color_for_kind(str(unit.kind)))
 	name_label.add_theme_color_override("font_shadow_color", Color(0.025, 0.035, 0.03, 0.96))
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
 	name_label.add_theme_constant_override("shadow_offset_y", 1)
-	name_label.add_theme_constant_override("outline_size", 2)
+	name_label.add_theme_constant_override("outline_size", 3)
 	name_label.add_theme_color_override("font_outline_color", Color8(24, 27, 23))
 	marker.add_child(name_label)
 	var hp_back := Polygon2D.new()
 	hp_back.name = "HpBarBack"
-	hp_back.polygon = PackedVector2Array([Vector2(-22, -3), Vector2(22, -3), Vector2(22, 3), Vector2(-22, 3)])
-	hp_back.position = Vector2(0, -82)
+	hp_back.polygon = PackedVector2Array([Vector2(-24, -3), Vector2(24, -3), Vector2(24, 3), Vector2(-24, 3)])
+	hp_back.position = Vector2(0, -85)
 	hp_back.color = Color(0.05, 0.06, 0.05, 0.78)
 	marker.add_child(hp_back)
 	var hp_fill := Polygon2D.new()
 	hp_fill.name = "HpBarFill"
-	hp_fill.polygon = PackedVector2Array([Vector2(-21, -2), Vector2(21, -2), Vector2(21, 2), Vector2(-21, 2)])
-	hp_fill.position = Vector2(0, -82)
+	hp_fill.polygon = PackedVector2Array([Vector2(-23, -2), Vector2(23, -2), Vector2(23, 2), Vector2(-23, 2)])
+	hp_fill.position = Vector2(0, -85)
 	hp_fill.color = Color8(96, 199, 92)
 	marker.add_child(hp_fill)
 	return marker
@@ -504,6 +506,9 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		if cell_changed:
 			var moved_direction := _direction_for_delta(unit.cell - previous_cell)
 			actor_directions_by_id[actor_id] = moved_direction
+			var delta_vec := Vector2(unit.cell - previous_cell)
+			if delta_vec.length() > 0.01:
+				actor_headings_by_id[actor_id] = delta_vec.normalized()
 			last_actor_cells_by_id[actor_id] = unit.cell
 			if actor_id == planned_route_unit_id:
 				_refresh_planned_route()
@@ -557,36 +562,34 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		if hp_fill != null:
 			var fraction := clampf(unit.health_fraction(), 0.0, 1.0)
 			hp_fill.scale = Vector2(maxf(fraction, 0.001), 1.0)
-			hp_fill.position = Vector2(-21.0 + 21.0 * fraction, -82)
+			hp_fill.position = Vector2(-23.0 + 23.0 * fraction, -85)
 			hp_fill.color = Color8(96, 199, 92) if fraction > 0.5 else (Color8(232, 184, 74) if fraction > 0.25 else Color8(224, 84, 64))
 			var hp_back := marker.get_node_or_null("HpBarBack") as Polygon2D
 			if hp_back != null:
 				hp_back.visible = fraction < 0.999
 			hp_fill.visible = fraction < 0.999
 		var body_node := marker.get_node_or_null("Body")
-		if body_node != null and body_node.has_method("set_pose"):
-			var delta_cell: Vector2i = unit.cell - previous_cell
-			# Top-down: screen x is grid x; walking north/south keeps
-			# the current facing instead of snapping right.
-			var previous_facing := float(body_node.get("facing")) if body_node.get("facing") != null else 1.0
-			var pose_facing := signf(float(delta_cell.x)) if delta_cell.x != 0 else (previous_facing if previous_facing != 0.0 else 1.0)
-			body_node.set_pose(pose_facing, movement_progress if movement_active else -1.0)
+		if body_node != null and body_node.has_method("set_pose_dir"):
+			# Eight-way heading: movement sets it, idle keeps the
+			# last one (default north = back/cloak to the camera).
+			var heading: Vector2 = actor_headings_by_id.get(actor_id, Vector2(0, -1))
+			body_node.set_pose_dir(heading, movement_progress if movement_active else -1.0)
 		var name_label: Label = marker.get_node("NameLabel")
 		name_label.text = "%s  %d/%d" % [localized_unit_name(unit), unit.hp, unit.max_hp]
 		var is_active: bool = selected_unit_ids.has(actor_id)
 		var is_focus: bool = actor_id == selected_unit_id
 		name_label.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_active else 0.72)
-		name_label.add_theme_font_size_override("font_size", 9 if is_focus else 8)
+		name_label.add_theme_font_size_override("font_size", 11 if is_focus else 10)
 		if body_node != null and body_node.has_method("set_selected"):
 			body_node.set_selected(is_active)
 		if body_node != null and unit.kind == "hero" and body_node.has_method("set_equipment"):
 			body_node.set_equipment(mission_state.equipment_figure(actor_id))
 		var ring: Polygon2D = marker.get_node("SelectionRing")
 		ring.visible = is_active
-		ring.color = Color(0.98, 0.76, 0.25, 0.23) if is_focus else Color(0.27, 0.83, 0.72, 0.18)
+		ring.color = Color(0.98, 0.76, 0.25, 0.16) if is_focus else Color(0.92, 0.69, 0.24, 0.10)
 		var ring_edge: Line2D = ring.get_node("SelectionEdge") as Line2D
-		ring_edge.default_color = Color8(255, 218, 120) if is_focus else Color8(104, 235, 205)
-		ring_edge.width = 2.5 if is_focus else 1.75
+		ring_edge.default_color = Color8(255, 218, 120) if is_focus else Color8(232, 190, 92)
+		ring_edge.width = 3.0 if is_focus else 2.2
 
 func _ease_movement_progress(progress: float) -> float:
 	# Mostly linear: smoothstep made units visibly stop at every cell.
@@ -1743,6 +1746,24 @@ func _queue_interaction(target_id: String) -> void:
 		return
 	simulation.queue_command({"type": "interact", "unit_id": selected_unit_id, "target_unit_id": target_id})
 
+## Attacker turns to its target (8-way) and lunges; presentation only.
+func _face_and_strike(actor_id: String, target_id: String) -> void:
+	if actor_id.is_empty() or target_id.is_empty() or mission_state == null:
+		return
+	var actor = mission_state.units_by_id.get(actor_id)
+	var target = mission_state.units_by_id.get(target_id)
+	if actor == null or target == null:
+		return
+	var delta := Vector2(target.cell - actor.cell)
+	if delta.length() < 0.01:
+		return
+	actor_headings_by_id[actor_id] = delta.normalized()
+	var marker: Node2D = markers_by_id.get(actor_id) as Node2D
+	if marker != null:
+		var body_node := marker.get_node_or_null("Body")
+		if body_node != null and body_node.has_method("play_attack"):
+			body_node.play_attack(delta.normalized())
+
 func _on_simulation_event(event: Dictionary) -> void:
 	if str(event.get("type", "")) == "ai_profile":
 		return
@@ -1750,6 +1771,7 @@ func _on_simulation_event(event: Dictionary) -> void:
 	var message_key := str(event.get("message_key", ""))
 	if event_type == "ability_hit":
 		var target_id := str(event.get("target_id", ""))
+		_face_and_strike(str(event.get("actor_id", "")), target_id)
 		var ability_id := str(event.get("ability_id", ""))
 		ability_hit_seconds_by_id[target_id] = 0.65
 		var impact_color := Color8(74, 216, 255, 230)
@@ -1768,6 +1790,7 @@ func _on_simulation_event(event: Dictionary) -> void:
 			_sync_markers()
 	if event_type == "ai_action" and str(event.get("action", "")) == "attack":
 		var target_id := str(event.get("target_id", ""))
+		_face_and_strike(str(event.get("actor_id", "")), target_id)
 		ability_hit_seconds_by_id[target_id] = 0.65
 		var impact_color := Color8(255, 100, 70, 245)
 		ability_hit_colors_by_id[target_id] = impact_color

@@ -280,6 +280,7 @@ ui.order.stop,Stop (Z),Стоп (Z)
 ui.order.hold,Hold (H),Держать (H)
 ui.order.speed,Speed %s×,Скорость %s×
 ui.objective.complete,Objective complete,Цель выполнена
+ui.objective.current,Current objective,Текущая цель
 dialogue.lyra.reply_tamsin,Then we will drive it from the ruins before dusk.,Тогда мы выгоним его из руин до сумерек.
 dialogue.tamsin.warning,Mind the river bridge — and come back alive.,Осторожно на мосту через реку — и возвращайтесь живыми.
 dialogue.bram.reply_milo,"Our blades are ready, trader.",Наши клинки готовы торговец.

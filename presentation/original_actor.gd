@@ -13,7 +13,15 @@ var unit_id: String = ""
 var unit_kind: String = "hero"
 var unit_form: String = ""
 var facing: float = 1.0
+## Eight-way heading (screen space, snapped): the figure is seen
+## from above-and-behind, so heading decides cloak trail, head
+## turn and whether the face or the back of the hood shows.
+## Restores the pre-eea3e67 top-down viewpoint (3ac2022 plan-view
+## cloak figure) at the current scale/animation instead of the
+## frontal doll that replaced it.
+var move_dir: Vector2 = Vector2(0, -1)
 var walk_phase: float = -1.0
+var attack_phase: float = -1.0
 var local_texture: Texture2D = null
 var shadow_texture: Texture2D = null
 var contour_texture: Texture2D = null
@@ -91,6 +99,11 @@ func _process(delta: float) -> void:
 	# Idle life: breathing/stirring redraws at a modest rate; while
 	# walking, pose changes already drive redraws every step.
 	_idle_time += delta
+	if attack_phase >= 0.0:
+		attack_phase += delta / 0.38
+		if attack_phase >= 1.0:
+			attack_phase = -1.0
+		queue_redraw()
 	if walk_phase >= 0.0:
 		return
 	_idle_redraw_accum += delta
@@ -103,11 +116,35 @@ func _idle_phase() -> float:
 	return _idle_time * 2.1 + float(posmod(hash(unit_id), 628)) / 100.0
 
 func set_pose(next_facing: float, next_walk_phase: float) -> void:
-	var changed := not is_equal_approx(facing, next_facing) or not is_equal_approx(walk_phase, next_walk_phase)
-	facing = next_facing
+	set_pose_dir(Vector2(signf(next_facing) if next_facing != 0.0 else 1.0, move_dir.y).normalized(), next_walk_phase)
+
+func set_pose_dir(next_dir: Vector2, next_walk_phase: float) -> void:
+	var snapped := _snap_dir(next_dir)
+	var changed := snapped != move_dir or not is_equal_approx(walk_phase, next_walk_phase)
+	move_dir = snapped
+	if absf(snapped.x) > 0.01:
+		facing = signf(snapped.x)
 	walk_phase = next_walk_phase
 	if changed:
 		queue_redraw()
+
+## Snap any heading to the nearest of 8 directions.
+static func _snap_dir(dir: Vector2) -> Vector2:
+	if dir.length() < 0.01:
+		return Vector2(0, -1)
+	var step := roundf(dir.angle() / (TAU / 8.0)) * (TAU / 8.0)
+	return Vector2(cos(step), sin(step)).normalized()
+
+## Attack/cast lunge toward the target heading.
+func play_attack(dir: Vector2) -> void:
+	move_dir = _snap_dir(dir)
+	if absf(move_dir.x) > 0.01:
+		facing = signf(move_dir.x)
+	attack_phase = 0.0
+	queue_redraw()
+
+func _attack_curve() -> float:
+	return sin(clampf(attack_phase, 0.0, 1.0) * PI) if attack_phase >= 0.0 else 0.0
 
 func _bob() -> float:
 	if walk_phase < 0.0:
@@ -153,7 +190,7 @@ func _draw() -> void:
 		draw_texture_rect(local_texture, rect, false, Color.WHITE, facing < 0.0)
 		return
 	var figure_scale := _figure_scale()
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(figure_scale, figure_scale))
+	draw_set_transform(move_dir * _attack_curve() * 5.0, 0.0, Vector2(figure_scale, figure_scale))
 	if unit_form == "caravan":
 		_draw_caravan()
 	elif unit_form == "lever":
@@ -166,22 +203,22 @@ func _draw() -> void:
 
 func _palette() -> Dictionary:
 	var p := {"coat": Color8(57, 105, 111), "trim": Color8(190, 154, 83), "hair": Color8(82, 52, 36),
-		"cloth": Color8(72, 57, 47), "accent": Color8(129, 167, 152), "skin": Color8(203, 164, 127), "broad": false}
+		"cloth": Color8(72, 57, 47), "accent": Color8(129, 167, 152), "skin": Color8(203, 164, 127), "broad": false, "cloak": Color8(44, 82, 96)}
 	match unit_id:
 		"hero_lyra":
-			p.merge({"coat": Color8(39, 91, 107), "trim": Color8(215, 181, 97), "hair": Color8(78, 44, 31), "cloth": Color8(54, 64, 69), "accent": Color8(95, 166, 171), "skin": Color8(215, 171, 132)}, true)
+			p.merge({"coat": Color8(39, 91, 107), "trim": Color8(215, 181, 97), "hair": Color8(78, 44, 31), "cloth": Color8(54, 64, 69), "accent": Color8(95, 166, 171), "skin": Color8(215, 171, 132), "cloak": Color8(36, 84, 152)}, true)
 		"hero_bram":
-			p.merge({"coat": Color8(126, 77, 43), "trim": Color8(205, 167, 82), "hair": Color8(101, 59, 32), "cloth": Color8(81, 83, 71), "accent": Color8(157, 153, 126), "skin": Color8(183, 139, 103), "broad": true}, true)
+			p.merge({"coat": Color8(126, 77, 43), "trim": Color8(205, 167, 82), "hair": Color8(101, 59, 32), "cloth": Color8(81, 83, 71), "accent": Color8(157, 153, 126), "skin": Color8(183, 139, 103), "broad": true, "cloak": Color8(192, 86, 34)}, true)
 		"hero_nyx":
-			p.merge({"coat": Color8(67, 54, 91), "trim": Color8(169, 142, 204), "hair": Color8(41, 35, 50), "cloth": Color8(55, 48, 65), "accent": Color8(135, 109, 181), "skin": Color8(186, 151, 126)}, true)
+			p.merge({"coat": Color8(67, 54, 91), "trim": Color8(169, 142, 204), "hair": Color8(41, 35, 50), "cloth": Color8(55, 48, 65), "accent": Color8(135, 109, 181), "skin": Color8(186, 151, 126), "cloak": Color8(64, 54, 112)}, true)
 		"hero_sella":
-			p.merge({"coat": Color8(66, 104, 58), "trim": Color8(196, 164, 92), "hair": Color8(52, 38, 26), "cloth": Color8(62, 66, 50), "accent": Color8(148, 196, 104), "skin": Color8(198, 150, 110)}, true)
+			p.merge({"coat": Color8(66, 104, 58), "trim": Color8(196, 164, 92), "hair": Color8(52, 38, 26), "cloth": Color8(62, 66, 50), "accent": Color8(148, 196, 104), "skin": Color8(198, 150, 110), "cloak": Color8(62, 102, 54)}, true)
 		"hero_mira":
-			p.merge({"coat": Color8(168, 144, 92), "trim": Color8(240, 220, 160), "hair": Color8(96, 64, 38), "cloth": Color8(120, 104, 76), "accent": Color8(250, 232, 170), "skin": Color8(222, 180, 140)}, true)
+			p.merge({"coat": Color8(168, 144, 92), "trim": Color8(240, 220, 160), "hair": Color8(96, 64, 38), "cloth": Color8(120, 104, 76), "accent": Color8(250, 232, 170), "skin": Color8(222, 180, 140), "cloak": Color8(176, 138, 72)}, true)
 		"npc_tamsin":
-			p.merge({"coat": Color8(108, 111, 58), "trim": Color8(204, 183, 101), "hair": Color8(133, 73, 39), "cloth": Color8(80, 83, 55), "accent": Color8(171, 157, 88), "skin": Color8(211, 166, 119)}, true)
+			p.merge({"coat": Color8(108, 111, 58), "trim": Color8(204, 183, 101), "hair": Color8(133, 73, 39), "cloth": Color8(80, 83, 55), "accent": Color8(171, 157, 88), "skin": Color8(211, 166, 119), "cloak": Color8(46, 88, 170)}, true)
 		"npc_milo":
-			p.merge({"coat": Color8(126, 66, 48), "trim": Color8(210, 170, 98), "hair": Color8(80, 51, 38), "cloth": Color8(91, 81, 59), "accent": Color8(188, 138, 67), "skin": Color8(201, 157, 116)}, true)
+			p.merge({"coat": Color8(126, 66, 48), "trim": Color8(210, 170, 98), "hair": Color8(80, 51, 38), "cloth": Color8(91, 81, 59), "accent": Color8(188, 138, 67), "skin": Color8(201, 157, 116), "cloak": Color8(150, 78, 44)}, true)
 	return p
 
 func _draw_humanoid() -> void:
@@ -189,68 +226,137 @@ func _draw_humanoid() -> void:
 	var bob := _bob()
 	var swing := _swing()
 	var broad: bool = p["broad"]
-	var half_w := 9.5 if broad else 7.5
-	# Legs (swing while walking). Boots recolor the feet when worn.
+	var d := move_dir
+	var away := d.y < -0.3  # back to camera: cloak covers the torso
+	var toward := d.y > 0.3  # face visible under the hood
+	# Profile headings read narrower than front/back ones.
+	var half_w := (9.5 if broad else 7.5) * (0.8 if absf(d.x) > 0.9 else 1.0)
+	var head_shift := Vector2(d.x * 3.0, d.y * 1.5)
+	# Legs step along the heading, boots recolor when worn.
 	var leg_color: Color = p["cloth"].darkened(0.15)
 	var boot_color := _gear_color("boots", Color8(44, 36, 28)) if equipment.has("boots") else Color8(44, 36, 28)
-	draw_line(Vector2(-3.5, -16 + bob), Vector2(-3.5 + swing, 0), leg_color, 5.0)
-	draw_line(Vector2(3.5, -16 + bob), Vector2(3.5 - swing, 0), leg_color.darkened(0.12), 5.0)
-	_ellipse(Vector2(-3.5 + swing, 0), 3.4, 1.8, boot_color)
-	_ellipse(Vector2(3.5 - swing, 0), 3.4, 1.8, boot_color.darkened(0.12))
-	# Cloak behind: wide, flared, hem swinging against the step so
-	# the cloth visibly trails the body (the original's signature).
-	var sway := _cloak_sway() - facing * 3.5
-	var cloak_color: Color = p["coat"].darkened(0.45)
-	_poly(PackedVector2Array([
-		Vector2(-half_w - 3, -35 + bob), Vector2(half_w + 3, -35 + bob),
-		Vector2(half_w + 6 + sway, -3 + bob * 0.4),
-		Vector2(sway * 0.7, -6.5 + bob * 0.4),
-		Vector2(-half_w - 6 + sway, -3 + bob * 0.4)]), cloak_color)
-	_poly(PackedVector2Array([
-		Vector2(0, -35 + bob), Vector2(half_w + 3, -35 + bob),
-		Vector2(half_w + 6 + sway, -3 + bob * 0.4),
-		Vector2(sway * 0.7, -6.5 + bob * 0.4)]), cloak_color.darkened(0.16))
-	# Trim along the moving hem + shoulder clasp.
-	draw_line(Vector2(-half_w - 6 + sway, -3.5 + bob * 0.4), Vector2(sway * 0.7, -7 + bob * 0.4), p["trim"].darkened(0.15), 1.8)
-	draw_line(Vector2(sway * 0.7, -7 + bob * 0.4), Vector2(half_w + 6 + sway, -3.5 + bob * 0.4), p["trim"].darkened(0.3), 1.8)
-	draw_circle(Vector2(0, -34.5 + bob), 2.3, p["trim"])
-	draw_circle(Vector2(0, -34.5 + bob), 1.1, p["accent"].lightened(0.3))
-	# Torso: worn armor replaces the coat color with its material;
-	# enchanted pieces get a trim-colored rune stripe.
+	for side in [-1.0, 1.0]:
+		var hip: Vector2 = Vector2(side * 3.5, -15 + bob)
+		var foot: Vector2 = Vector2(side * 3.5, 0) + d * swing * side
+		foot.y = clampf(foot.y, -6.0, 4.0)
+		draw_line(hip, foot, leg_color if side < 0.0 else leg_color.darkened(0.12), 5.0)
+		_ellipse(foot, 3.4, 1.8, boot_color if side < 0.0 else boot_color.darkened(0.12))
+	# Long cloak, the signature of the reference: from the shoulders
+	# almost to the ground, trailing opposite the heading, hem
+	# swinging against the step and flaring on the attack lunge.
+	var sway := _cloak_sway()
+	var hem := -d * 6.5 + Vector2(sway, 0)
+	var cloak_hw := half_w + 3.0 + _attack_curve() * 2.5
+	var shoulder_y := -36.0 + bob + d.y * 1.5
+	var cloak_color: Color = p["cloak"]
+	var cloak_points := PackedVector2Array([
+		Vector2(-cloak_hw + head_shift.x, shoulder_y), Vector2(cloak_hw + head_shift.x, shoulder_y),
+		Vector2(cloak_hw + 4.5 + hem.x, -2.0 + hem.y * 0.35),
+		Vector2(hem.x * 0.8, -5.5 + hem.y * 0.35),
+		Vector2(-cloak_hw - 4.5 + hem.x, -2.0 + hem.y * 0.35)])
+	var draw_cloak := func() -> void:
+		# Dark outline pass slightly wider, so the silhouette reads
+		# against the grainy ground like the pre-rendered reference.
+		var outline := PackedVector2Array()
+		for pt in cloak_points:
+			outline.append(pt + Vector2(signf(pt.x - head_shift.x) * 1.1, 0.8 if pt.y > shoulder_y + 4.0 else -0.6))
+		_poly(outline, cloak_color.darkened(0.45))
+		_poly(cloak_points, cloak_color)
+		# Fold shading: darker trailing half, lit center fold.
+		_poly(PackedVector2Array([Vector2(head_shift.x, shoulder_y), cloak_points[1], cloak_points[2], cloak_points[3]]), cloak_color.darkened(0.18))
+		# Vertical cloth folds fanning from the shoulders to the hem:
+		# alternating shadow/light bands, not a flat cone.
+		for i in range(-3, 4):
+			if i == 0:
+				continue
+			var t := float(i) / 3.0
+			var top := Vector2(head_shift.x + t * cloak_hw * 0.72, shoulder_y + 3.0)
+			var bottom := cloak_points[3] + Vector2(t * (cloak_hw + 3.5), -1.0 + absf(t) * 2.2)
+			var fold_color := cloak_color.darkened(0.30) if i % 2 == 0 else cloak_color.lightened(0.16)
+			draw_line(top, bottom, Color(fold_color, 0.55), 2.6 - absf(t) * 0.9)
+		# Woven speckle: deterministic short strokes over the cloth.
+		for i in range(26):
+			var fx := float(posmod(hash(unit_id) + i * 37, 100)) / 100.0
+			var fy := float(posmod(hash(unit_id) + i * 61, 100)) / 100.0
+			var px := lerpf(-cloak_hw, cloak_hw, fx) * (0.55 + fy * 0.55) + head_shift.x + hem.x * fy
+			var py := lerpf(shoulder_y + 5.0, -6.0, fy)
+			var speck := cloak_color.lightened(0.20) if i % 3 == 0 else cloak_color.darkened(0.22)
+			draw_line(Vector2(px, py), Vector2(px + 1.6, py + 2.4), Color(speck, 0.5), 1.3)
+		# Shoulder cape: a lit band under the hood collar.
+		_poly(PackedVector2Array([
+			Vector2(-cloak_hw + head_shift.x, shoulder_y), Vector2(cloak_hw + head_shift.x, shoulder_y),
+			Vector2(cloak_hw - 2.0 + head_shift.x, shoulder_y + 7.5),
+			Vector2(head_shift.x, shoulder_y + 10.0),
+			Vector2(-cloak_hw + 2.0 + head_shift.x, shoulder_y + 7.5)]), cloak_color.lightened(0.13))
+		draw_line(Vector2(head_shift.x, shoulder_y + 2), cloak_points[3], cloak_color.lightened(0.22), 2.0)
+		# Hem shadow above the trim, so cloth meets ground with weight.
+		draw_line(cloak_points[4] + Vector2(1.5, -3.2), cloak_points[3] + Vector2(0, -3.2), Color(cloak_color.darkened(0.38), 0.65), 2.6)
+		draw_line(cloak_points[3] + Vector2(0, -3.2), cloak_points[2] + Vector2(-1.5, -3.2), Color(cloak_color.darkened(0.42), 0.65), 2.6)
+		draw_line(cloak_points[4], cloak_points[3], p["trim"].darkened(0.15), 1.8)
+		draw_line(cloak_points[3], cloak_points[2], p["trim"].darkened(0.3), 1.8)
+	if not away:
+		draw_cloak.call()
+	# Torso: worn armor replaces the coat color with its material.
 	var torso_color: Color = _gear_color("armor", p["coat"]) if equipment.has("armor") else p["coat"]
-	_poly(PackedVector2Array([Vector2(-half_w, -36 + bob), Vector2(half_w, -36 + bob), Vector2(half_w - 1.5, -15 + bob), Vector2(-half_w + 1.5, -15 + bob)]), torso_color)
-	_poly(PackedVector2Array([Vector2(0, -36 + bob), Vector2(half_w, -36 + bob), Vector2(half_w - 1.5, -15 + bob), Vector2(0, -15 + bob)]), torso_color.darkened(0.14))
+	_poly(PackedVector2Array([Vector2(-half_w + head_shift.x, -36 + bob), Vector2(half_w + head_shift.x, -36 + bob), Vector2(half_w - 1.5, -15 + bob), Vector2(-half_w + 1.5, -15 + bob)]), torso_color)
+	_poly(PackedVector2Array([Vector2(head_shift.x, -36 + bob), Vector2(half_w + head_shift.x, -36 + bob), Vector2(half_w - 1.5, -15 + bob), Vector2(0, -15 + bob)]), torso_color.darkened(0.14))
 	if equipment.has("armor"):
 		draw_line(Vector2(-half_w + 1, -31 + bob), Vector2(half_w - 1, -31 + bob), torso_color.lightened(0.3), 1.6)
-		draw_line(Vector2(0, -36 + bob), Vector2(0, -16 + bob), torso_color.darkened(0.28), 1.4)
 		if bool(equipment["armor"].get("enchanted", false)):
-			draw_circle(Vector2(0, -27 + bob), 2.0, Color8(140, 220, 255))
-	_ellipse(Vector2(-half_w + 1, -35 + bob), 4.6, 3.6, torso_color.lightened(0.16))
-	_ellipse(Vector2(half_w - 1, -35 + bob), 4.6, 3.6, torso_color.darkened(0.05))
+			draw_circle(Vector2(head_shift.x, -27 + bob), 2.0, Color8(140, 220, 255))
+	_ellipse(Vector2(-half_w + 1 + head_shift.x, -35 + bob), 4.6, 3.6, torso_color.lightened(0.16))
+	_ellipse(Vector2(half_w - 1 + head_shift.x, -35 + bob), 4.6, 3.6, torso_color.darkened(0.05))
 	draw_line(Vector2(-half_w + 1, -20 + bob), Vector2(half_w - 1, -20 + bob), p["trim"], 2.6)
-	_poly(PackedVector2Array([Vector2(-3, -36 + bob), Vector2(3, -36 + bob), Vector2(0, -27 + bob)]), p["accent"])
-	# Arms.
+	if toward:
+		_poly(PackedVector2Array([Vector2(-3 + head_shift.x, -36 + bob), Vector2(3 + head_shift.x, -36 + bob), Vector2(head_shift.x, -27 + bob)]), p["accent"])
+	# Arms swing against the opposite leg; the weapon arm strikes
+	# toward the heading on attack.
 	var arm_color: Color = p["coat"].darkened(0.08)
-	draw_line(Vector2(-half_w, -34 + bob), Vector2(-half_w - 3.5, -19 + bob - swing * 0.85), arm_color, 5.4)
-	draw_line(Vector2(half_w, -34 + bob), Vector2(half_w + 3.5, -19 + bob + swing * 0.85), arm_color.darkened(0.1), 5.4)
-	draw_circle(Vector2(-half_w - 3.5, -18 + bob - swing * 0.85), 2.7, p["skin"])
-	draw_circle(Vector2(half_w + 3.5, -18 + bob + swing * 0.85), 2.7, p["skin"])
-	# Hood collar behind the head, then head + hair (large enough
-	# to read from above: face, hair mass, one visible eye).
-	_ellipse(Vector2(0, -39 + bob), 9.5, 7.5, p["coat"].darkened(0.42))
-	draw_circle(Vector2(0, -42.5 + bob), 7.1, p["skin"])
-	_poly(PackedVector2Array([Vector2(-7.3, -43.5 + bob), Vector2(-5.5, -50.5 + bob), Vector2(5.5, -50.5 + bob), Vector2(7.3, -43.5 + bob), Vector2(4.4, -46.2 + bob), Vector2(-4.4, -46.2 + bob)]), p["hair"])
-	_poly(PackedVector2Array([Vector2(-7.3, -43.5 + bob), Vector2(-4.4, -46.2 + bob), Vector2(-5, -34 + bob), Vector2(-7.8, -34 + bob)]), p["hair"].darkened(0.1))
-	_poly(PackedVector2Array([Vector2(7.3, -43.5 + bob), Vector2(4.4, -46.2 + bob), Vector2(5, -36 + bob), Vector2(7.8, -36 + bob)]), p["hair"].darkened(0.18))
-	draw_circle(Vector2(2.4 * facing, -42 + bob), 1.0, Color8(36, 30, 26))
+	var strike := _attack_curve()
+	for side in [-1.0, 1.0]:
+		var shoulder: Vector2 = Vector2(side * half_w + head_shift.x, -34 + bob)
+		var hand: Vector2 = Vector2(side * (half_w + 3.5), -19 + bob + swing * 0.85 * side) + d * 2.0
+		if side > 0.0 and strike > 0.0:
+			hand += d * 9.0 * strike + Vector2(0, -7.0 * strike)
+		draw_line(shoulder, hand, arm_color if side < 0.0 else arm_color.darkened(0.1), 5.4)
+		draw_circle(hand, 2.7, p["skin"])
+	if away:
+		draw_cloak.call()
+	# Shoulder clasp over the cloak.
+	draw_circle(Vector2(head_shift.x, shoulder_y + 1.5), 2.3, p["trim"])
+	draw_circle(Vector2(head_shift.x, shoulder_y + 1.5), 1.1, p["accent"].lightened(0.3))
+	# Head from above-behind: hood collar, hair mass; the face only
+	# shows when heading toward the camera, one eye in profile.
+	var head := Vector2(head_shift.x, -42.5 + bob + head_shift.y)
+	# Hood: cloak-colored cowl ring around the head, lit on top.
+	_ellipse(head + Vector2(0, 3.5), 9.5, 7.0, cloak_color.darkened(0.3))
+	_ellipse(head + Vector2(0, 0.8), 8.6, 8.4, cloak_color.darkened(0.22))
+	_ellipse(head + Vector2(-1.5, -2.2), 6.4, 5.6, cloak_color.lightened(0.10))
+	if away:
+		_ellipse(head + Vector2(0, 0.6), 6.2, 6.6, p["hair"])
+		_ellipse(head + Vector2(-1.6, -1.8), 3.6, 3.2, p["hair"].lightened(0.22))
+		_ellipse(head + Vector2(0, 4.8), 5.2, 3.8, p["hair"].darkened(0.18))
+		# Hair strands over the cowl.
+		for i in range(-2, 3):
+			draw_line(head + Vector2(float(i) * 2.4, -4.6), head + Vector2(float(i) * 3.0, 4.4),
+				Color(p["hair"].darkened(0.25), 0.55), 1.2)
+	elif toward:
+		draw_circle(head, 7.1, p["skin"])
+		_poly(PackedVector2Array([head + Vector2(-7.3, -1), head + Vector2(-5.5, -8), head + Vector2(5.5, -8), head + Vector2(7.3, -1), head + Vector2(4.4, -3.7), head + Vector2(-4.4, -3.7)]), p["hair"])
+		draw_circle(head + Vector2(-2.4, 0.5), 1.0, Color8(36, 30, 26))
+		draw_circle(head + Vector2(2.4, 0.5), 1.0, Color8(36, 30, 26))
+	else:
+		draw_circle(head, 7.1, p["skin"])
+		_ellipse(head + Vector2(-d.x * 2.5, -1.5), 6.2, 6.6, p["hair"])
+		draw_circle(head + Vector2(d.x * 4.2, 0.5), 1.0, Color8(36, 30, 26))
 	if equipment.has("helm"):
 		var helm_color := _gear_color("helm", Color8(140, 146, 152))
-		draw_arc(Vector2(0, -43 + bob), 6.8, PI, TAU, 16, helm_color, 4.2)
-		draw_line(Vector2(-6.8, -43 + bob), Vector2(6.8, -43 + bob), helm_color.darkened(0.2), 1.8)
-		draw_line(Vector2(0, -50 + bob), Vector2(0, -44 + bob), helm_color.lightened(0.25), 2.0)
+		draw_arc(head + Vector2(0, -0.5), 6.8, PI, TAU, 16, helm_color, 4.2)
+		draw_line(head + Vector2(-6.8, -0.5), head + Vector2(6.8, -0.5), helm_color.darkened(0.2), 1.8)
+		draw_line(head + Vector2(0, -7.5), head + Vector2(0, -1.5), helm_color.lightened(0.25), 2.0)
 	if equipment.has("charm"):
-		draw_circle(Vector2(0, -33 + bob), 2.4, Color8(120, 230, 200))
-		draw_circle(Vector2(0, -33 + bob), 1.1, Color8(235, 255, 248))
+		draw_circle(Vector2(head_shift.x, -33 + bob), 2.4, Color8(120, 230, 200))
+		draw_circle(Vector2(head_shift.x, -33 + bob), 1.1, Color8(235, 255, 248))
 	if equipment_known and not equipment.is_empty():
 		_draw_equipment_gear(half_w, bob, p)
 		return
@@ -289,7 +395,7 @@ func _draw_equipment_gear(half_w: float, bob: float, p: Dictionary) -> void:
 		return
 	var weapon: Dictionary = equipment["weapon"]
 	var metal := _gear_color("weapon", Color8(196, 200, 204))
-	var hand := Vector2(half_w + 3, -18 + bob)
+	var hand: Vector2 = Vector2(half_w + 3, -18 + bob)
 	match _gear_form("weapon"):
 		"dagger":
 			draw_line(hand, hand + Vector2(5, -10), metal, 2.4)
@@ -488,9 +594,9 @@ func _draw_spider() -> void:
 	for side in [-1.0, 1.0]:
 		for i in range(4):
 			var step := sin(leg_phase + float(i) * 1.7 + (0.0 if side > 0.0 else PI)) * (3.2 if walk_phase >= 0.0 else 1.1)
-			var hip := Vector2(side * 8, -14 + bob + float(i) * 2.0)
+			var hip: Vector2 = Vector2(side * 8, -14 + bob + float(i) * 2.0)
 			var knee := Vector2(side * (18 + i * 2), -22 + bob + float(i) * 3.0 - absf(step) * 0.5)
-			var foot := Vector2(side * (24 + i * 2), -2 + step * 0.35)
+			var foot: Vector2 = Vector2(side * (24 + i * 2), -2 + step * 0.35)
 			draw_line(hip, knee, Color8(52, 44, 58), 3.2)
 			draw_line(knee, foot, Color8(52, 44, 58), 2.6)
 	_ellipse(Vector2(-4, -16 + bob), 13.0, 10.0, Color8(74, 60, 88))

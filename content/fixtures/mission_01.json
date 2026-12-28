@@ -2188,6 +2188,7 @@
     "ui.order.hold",
     "ui.order.speed",
     "ui.objective.complete",
+    "ui.objective.current",
     "dialogue.lyra.reply_tamsin",
     "dialogue.tamsin.warning",
     "dialogue.bram.reply_milo",
