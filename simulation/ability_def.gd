@@ -12,6 +12,9 @@ var chain_radius_cells: float = 0.0
 var chain_damage_percent: int = 0
 var requires_line_of_sight: bool = true
 var target_mode: String = "enemy_unit"
+var school: String = ""
+var tier: int = 1
+var ultimate: bool = false
 
 static func from_dictionary(data: Dictionary) -> AbilityDef:
 	var ability := AbilityDef.new()
@@ -26,4 +29,7 @@ static func from_dictionary(data: Dictionary) -> AbilityDef:
 	ability.chain_damage_percent = clampi(int(data.get("chain_damage_percent", 0)), 0, 100)
 	ability.requires_line_of_sight = bool(data.get("requires_line_of_sight", true))
 	ability.target_mode = str(data.get("target_mode", "enemy_unit"))
+	ability.school = str(data.get("school", ""))
+	ability.tier = clampi(int(data.get("tier", 1)), 1, 5)
+	ability.ultimate = bool(data.get("ultimate", false))
 	return ability

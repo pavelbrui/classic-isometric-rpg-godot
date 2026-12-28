@@ -11,7 +11,8 @@ const GridMathScript = preload("res://simulation/grid_math.gd")
 const TacticalSimulationScript = preload("res://simulation/tactical_simulation.gd")
 const CommandPreviewScript = preload("res://presentation/command_preview.gd")
 const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
-const SyntheticAtlasScript = preload("res://presentation/synthetic_atlas.gd")
+const IsoTerrainScript = preload("res://presentation/iso_terrain.gd")
+const FogOfWarScript = preload("res://simulation/fog_of_war.gd")
 const OriginalPropScript = preload("res://presentation/original_prop.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
 const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICKS) / TacticalSimulationScript.TICK_RATE
@@ -22,11 +23,15 @@ var mission_state: Variant
 var simulation: Variant
 var selected_unit_id: String = ""
 var selected_unit_ids: Array[String] = []
-var ground_layer: TileMapLayer
-var decor_layer: TileMapLayer
-var collision_layer: TileMapLayer
+var terrain_layer: Node2D
+var fog: Variant
+var high_contrast: bool = false
+var reduce_flashes: bool = false
+var fog_layer: Node2D
+var _fog_timer: float = 0.0
 var actors_root: Node2D
 var markers_by_id: Dictionary = {}
+var prop_nodes_by_cell: Dictionary = {}
 var destination_marker: Node2D
 var destination_cell := Vector2i(-1, -1)
 var destination_unit_id := ""
@@ -55,8 +60,16 @@ var using_private_original_world: bool = false
 var command_preview: Dictionary = {}
 var ability_preview: Dictionary = {}
 var selected_ability_id: String = ""
+## Armed scroll (package A): {owner_id, instance_id, spell, power}.
+## Reuses spell targeting + AoE preview; spent only on success.
+var pending_scroll: Dictionary = {}
 var preview_cell := Vector2i(-1, -1)
 var preview_signature := ""
+## RTS order feedback + box selection + attack-move arming.
+var order_markers: Array[Dictionary] = []
+var box_select_rect := Rect2()
+var box_select_active: bool = false
+var attack_move_armed: bool = false
 
 func setup(state: Variant, sim: Variant, private_world: Variant = null) -> void:
 	mission_state = state
@@ -73,52 +86,27 @@ func setup(state: Variant, sim: Variant, private_world: Variant = null) -> void:
 	queue_redraw()
 
 func _build_layers() -> void:
-	var tile_set := SyntheticAtlasScript.build_tile_set()
-	ground_layer = TileMapLayer.new()
-	ground_layer.name = "GroundLayer"
-	ground_layer.tile_set = tile_set
-	ground_layer.z_index = 0
-	ground_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_child(ground_layer)
-
-	collision_layer = TileMapLayer.new()
-	collision_layer.name = "CollisionLayer"
-	collision_layer.tile_set = tile_set
-	collision_layer.z_index = 1
-	collision_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_child(collision_layer)
-
-	decor_layer = TileMapLayer.new()
-	decor_layer.name = "DecorLayer"
-	decor_layer.tile_set = tile_set
-	decor_layer.z_index = 2
-	decor_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_child(decor_layer)
-
+	fog = FogOfWarScript.new()
+	fog.configure(mission_state.width, mission_state.height)
+	fog.update(mission_state)
 	if using_private_original_world:
 		var original_map := Sprite2D.new()
 		original_map.name = "OriginalRoadMap"
 		original_map.texture = private_world_texture
-		original_map.position = Vector2.ZERO
 		original_map.centered = false
+		# The decoded world image is a square cell crop; warp it onto the
+		# iso projection so it aligns with actors, fog and picking.
+		original_map.transform = GridMathScript.square_texture_transform(
+			Vector2(private_world_texture.get_width(), private_world_texture.get_height()),
+			mission_state.width, mission_state.height)
 		original_map.z_index = -1
 		original_map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(original_map)
-		ground_layer.visible = false
-		collision_layer.visible = false
-		decor_layer.visible = false
 	else:
-		for y in range(mission_state.height):
-			for x in range(mission_state.width):
-				var cell := Vector2i(x, y)
-				var visual_variant := posmod(hash("terrain:%d:%d" % [x, y]), SyntheticAtlasScript.VISUAL_VARIANTS)
-				var tile_index := _tile_for_terrain(mission_state.terrain_kind_at(cell)) + visual_variant * SyntheticAtlasScript.TILE_COUNT
-				ground_layer.set_cell(cell, 0, Vector2i(tile_index, 0))
-		for blocked_cell in mission_state.grid.blocked_cells.keys():
-			if mission_state.terrain_kind_at(blocked_cell) != "water":
-				collision_layer.set_cell(blocked_cell, 0, Vector2i(4, 0))
-		for decor_cell in mission_state.decor_cells:
-			decor_layer.set_cell(decor_cell, 0, Vector2i(5, 0))
+		terrain_layer = IsoTerrainScript.new()
+		terrain_layer.name = "IsoTerrain"
+		add_child(terrain_layer)
+		terrain_layer.setup(mission_state)
 
 	actors_root = Node2D.new()
 	actors_root.name = "Actors"
@@ -134,6 +122,12 @@ func _build_layers() -> void:
 	combat_feedback_root.name = "CombatFeedback"
 	combat_feedback_root.z_index = 6
 	add_child(combat_feedback_root)
+	if not using_private_original_world:
+		fog_layer = Node2D.new()
+		fog_layer.name = "FogOfWar"
+		fog_layer.z_index = 7
+		fog_layer.draw.connect(_draw_fog)
+		add_child(fog_layer)
 
 func _build_destination_marker() -> void:
 	destination_marker = Node2D.new()
@@ -143,12 +137,12 @@ func _build_destination_marker() -> void:
 	add_child(destination_marker)
 	var fill := Polygon2D.new()
 	fill.name = "Fill"
-	fill.polygon = PackedVector2Array([Vector2(-18, -18), Vector2(18, -18), Vector2(18, 18), Vector2(-18, 18)])
+	fill.polygon = PackedVector2Array([Vector2(0, -14), Vector2(28, 0), Vector2(0, 14), Vector2(-28, 0)])
 	fill.color = Color(0.95, 0.72, 0.23, 0.10)
 	destination_marker.add_child(fill)
 	var outline := Line2D.new()
 	outline.name = "Outline"
-	outline.points = PackedVector2Array([Vector2(-18, -18), Vector2(18, -18), Vector2(18, 18), Vector2(-18, 18)])
+	outline.points = PackedVector2Array([Vector2(0, -14), Vector2(28, 0), Vector2(0, 14), Vector2(-28, 0)])
 	outline.closed = true
 	outline.width = 2.0
 	outline.default_color = Color8(255, 218, 120, 235)
@@ -162,19 +156,47 @@ func _build_destination_marker() -> void:
 
 func _build_actor_markers() -> void:
 	if not using_private_original_world:
-		for blocked_cell in mission_state.grid.blocked_cells.keys():
-			if mission_state.terrain_kind_at(blocked_cell) != "water":
-				_add_prop("stone", blocked_cell)
+		var prop_cells: Dictionary = {}
+		for cell in mission_state.props_by_cell.keys():
+			_add_prop(str(mission_state.props_by_cell[cell]), cell)
+			prop_cells[cell] = true
 		for decor_cell in mission_state.decor_cells:
-			_add_prop("tree", decor_cell)
+			if not prop_cells.has(decor_cell):
+				_add_prop(["oak", "pine", "willow", "autumn"][posmod(hash("tree:%d:%d" % [decor_cell.x, decor_cell.y]), 4)], decor_cell)
+				prop_cells[decor_cell] = true
+		for blocked_cell in mission_state.grid.blocked_cells.keys():
+			if prop_cells.has(blocked_cell):
+				continue
+			if mission_state.terrain_kind_at(blocked_cell) not in ["water", "shallow", "rock"]:
+				_add_prop("rock", blocked_cell)
+				prop_cells[blocked_cell] = true
+		_scatter_ground_detail(prop_cells)
 	for unit in mission_state.all_units_sorted():
 		var marker := _make_marker(unit)
 		actors_root.add_child(marker)
 		markers_by_id[unit.id] = marker
 	_sync_markers()
 
+## Deterministic non-blocking bushes/tufts so open grass does not look bare.
+## Visual only; they never affect collision or pathfinding.
+func _scatter_ground_detail(prop_cells: Dictionary) -> void:
+	var unit_cells: Dictionary = {}
+	for unit in mission_state.all_units_sorted():
+		unit_cells[unit.cell] = true
+	for y in range(mission_state.height):
+		for x in range(mission_state.width):
+			var cell := Vector2i(x, y)
+			if prop_cells.has(cell) or unit_cells.has(cell) or mission_state.grid.blocked_cells.has(cell):
+				continue
+			if mission_state.terrain_kind_at(cell) not in ["grass", "moss", "dark_grass"]:
+				continue
+			var roll := posmod(hash("scatter:%d:%d" % [x, y]), 100)
+			if roll < 2:
+				_add_prop("bush", cell)
+
 func _add_prop(prop_kind: String, cell: Vector2i) -> void:
 	var prop := OriginalPropScript.new()
+	prop_nodes_by_cell[cell] = prop
 	prop.name = "%s_%d_%d" % [prop_kind.capitalize(), cell.x, cell.y]
 	prop.position = GridMathScript.cell_to_local(cell)
 	prop.configure(prop_kind, posmod(hash("%s:%d:%d" % [prop_kind, cell.x, cell.y]), 4))
@@ -189,7 +211,7 @@ func _make_marker(unit: Variant) -> Node2D:
 
 	var selection := Polygon2D.new()
 	selection.name = "SelectionRing"
-	selection.polygon = _circle_points(15.0, 24)
+	selection.polygon = _ellipse_points(21.0, 10.5, 24)
 	selection.color = Color(0.92, 0.69, 0.24, 0.16)
 	selection.visible = false
 	marker.add_child(selection)
@@ -226,7 +248,7 @@ func _make_marker(unit: Variant) -> Node2D:
 	var petrified_shell := Polygon2D.new()
 	petrified_shell.name = "PetrifiedShell"
 	petrified_shell.polygon = PackedVector2Array([
-		Vector2(-10, -27), Vector2(-3, -31), Vector2(8, -27), Vector2(13, -18),
+		Vector2(-12, -40), Vector2(-4, -52), Vector2(9, -48), Vector2(14, -30),
 		Vector2(11, -5), Vector2(5, 3), Vector2(-7, 4), Vector2(-13, -6), Vector2(-14, -18)
 	])
 	petrified_shell.color = Color8(145, 158, 165, 168)
@@ -259,7 +281,7 @@ func _make_marker(unit: Variant) -> Node2D:
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = localized_unit_name(unit)
-	name_label.position = Vector2(-62, -43)
+	name_label.position = Vector2(-62, -76)
 	name_label.custom_minimum_size = Vector2(124, 18)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -271,6 +293,18 @@ func _make_marker(unit: Variant) -> Node2D:
 	name_label.add_theme_constant_override("outline_size", 2)
 	name_label.add_theme_color_override("font_outline_color", Color8(24, 27, 23))
 	marker.add_child(name_label)
+	var hp_back := Polygon2D.new()
+	hp_back.name = "HpBarBack"
+	hp_back.polygon = PackedVector2Array([Vector2(-19, -3), Vector2(19, -3), Vector2(19, 3), Vector2(-19, 3)])
+	hp_back.position = Vector2(0, -60)
+	hp_back.color = Color(0.05, 0.06, 0.05, 0.78)
+	marker.add_child(hp_back)
+	var hp_fill := Polygon2D.new()
+	hp_fill.name = "HpBarFill"
+	hp_fill.polygon = PackedVector2Array([Vector2(-18, -2), Vector2(18, -2), Vector2(18, 2), Vector2(-18, 2)])
+	hp_fill.position = Vector2(0, -60)
+	hp_fill.color = Color8(96, 199, 92)
+	marker.add_child(hp_fill)
 	return marker
 
 func _apply_original_actor_frame(sprite: Sprite2D, unit_id: String, direction: int) -> bool:
@@ -302,6 +336,13 @@ func _label_color_for_kind(kind: String) -> Color:
 			return Color8(230, 202, 137)
 		_:
 			return Color8(220, 170, 157)
+
+func _ellipse_points(radius_x: float, radius_y: float, segments: int) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for index in range(segments):
+		var angle := TAU * float(index) / float(segments)
+		points.append(Vector2(cos(angle) * radius_x, sin(angle) * radius_y))
+	return points
 
 func _circle_points(radius: float, segments: int) -> PackedVector2Array:
 	var points := PackedVector2Array()
@@ -368,13 +409,55 @@ func _tile_for_terrain(kind: String) -> int:
 			return 0
 
 func sync_view(delta: float = 0.0, simulation_is_running: bool = false) -> void:
+	_fog_timer += delta
+	if _fog_timer >= 0.18 and fog != null and mission_state != null:
+		_fog_timer = 0.0
+		if fog.update(mission_state) and fog_layer != null:
+			fog_layer.queue_redraw()
 	_reconcile_defeated_party_selection()
+	if delta > 0.0 and not order_markers.is_empty():
+		for i in range(order_markers.size() - 1, -1, -1):
+			order_markers[i]["age"] = float(order_markers[i].get("age", 0.0)) + delta
+			if float(order_markers[i]["age"]) > 0.8:
+				order_markers.remove_at(i)
+		queue_redraw()
 	_sync_markers(delta, simulation_is_running)
 	_refresh_command_preview()
 	_update_spell_effects(delta)
 	_update_combat_feedback(delta)
 
 func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> void:
+	# Runtime-created units (summons, package C) get markers on sync.
+	for unit in mission_state.all_units_sorted():
+		if not markers_by_id.has(unit.id):
+			var marker := _make_marker(unit)
+			actors_root.add_child(marker)
+			markers_by_id[unit.id] = marker
+	# Earth-wall segments appear/disappear as props.
+	for cell_value in mission_state.wall_cells.keys():
+		if not prop_nodes_by_cell.has(cell_value):
+			_add_prop("earth_wall", cell_value)
+	for cell_value in prop_nodes_by_cell.keys():
+		var prop = prop_nodes_by_cell[cell_value]
+		if str(prop.get("prop_kind")) == "earth_wall" and not mission_state.wall_cells.has(cell_value):
+			prop.queue_free()
+			prop_nodes_by_cell.erase(cell_value)
+	# Treasure chests (package E) appear/open at runtime.
+	for cell_value in mission_state.treasure_chests.keys():
+		var chest: Dictionary = mission_state.treasure_chests[cell_value]
+		var wanted_chest := "chest_open" if bool(chest.get("opened", false)) else "chest"
+		var chest_prop = prop_nodes_by_cell.get(cell_value)
+		if chest_prop == null:
+			_add_prop(wanted_chest, cell_value)
+		elif str(chest_prop.get("prop_kind")) != wanted_chest:
+			chest_prop.configure(wanted_chest, 0)
+	# Gates open/close at runtime: keep their prop drawing in step.
+	for gate_id in mission_state.gates_by_id.keys():
+		var gate: Dictionary = mission_state.gates_by_id[gate_id]
+		var gate_prop = prop_nodes_by_cell.get(gate.cell)
+		var wanted_kind := "gate_open" if bool(gate.get("open", false)) else "gate_closed"
+		if gate_prop != null and str(gate_prop.get("prop_kind")) != wanted_kind:
+			gate_prop.configure(wanted_kind, 0)
 	for unit_id in markers_by_id.keys():
 		var marker: Node2D = markers_by_id[unit_id]
 		var unit = mission_state.units_by_id.get(str(unit_id))
@@ -382,7 +465,7 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 			continue
 		var actor_id := str(unit_id)
 		var target_position := GridMathScript.cell_to_local(unit.cell)
-		marker.visible = unit.is_alive()
+		marker.visible = (unit.is_alive() or unit.downed) and not unit.dormant and not unit.off_map and (unit.kind == "hero" or fog == null or fog.is_visible(unit.cell))
 		var is_petrified: bool = unit.is_immobilized()
 		var petrified_shell: Polygon2D = marker.get_node("PetrifiedShell") as Polygon2D
 		petrified_shell.visible = is_petrified
@@ -394,7 +477,7 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		var ability_flash: Line2D = marker.get_node("AbilityHitFlash")
 		ability_flash.default_color = ability_hit_colors_by_id.get(actor_id, Color8(74, 216, 255, 230))
 		var flash_alpha := clampf(flash_remaining / 0.65, 0.0, 1.0)
-		ability_flash.visible = flash_alpha > 0.0
+		ability_flash.visible = flash_alpha > 0.0 and not reduce_flashes
 		ability_flash.modulate = Color(1.0, 1.0, 1.0, flash_alpha)
 		ability_flash.scale = Vector2.ONE * (1.0 + (1.0 - flash_alpha) * 0.35)
 		var previous_cell: Vector2i = last_actor_cells_by_id.get(actor_id, unit.cell)
@@ -451,12 +534,32 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 				if bool(actor_walking_by_id.get(actor_id, false)) or cell_changed:
 					_apply_original_actor_frame(sprite, actor_id, direction)
 				actor_walking_by_id[actor_id] = false
+		var hp_fill := marker.get_node_or_null("HpBarFill") as Polygon2D
+		if hp_fill != null:
+			var fraction := clampf(unit.health_fraction(), 0.0, 1.0)
+			hp_fill.scale = Vector2(maxf(fraction, 0.001), 1.0)
+			hp_fill.position = Vector2(-18.0 + 18.0 * fraction, -60)
+			hp_fill.color = Color8(96, 199, 92) if fraction > 0.5 else (Color8(232, 184, 74) if fraction > 0.25 else Color8(224, 84, 64))
+			var hp_back := marker.get_node_or_null("HpBarBack") as Polygon2D
+			if hp_back != null:
+				hp_back.visible = fraction < 0.999
+			hp_fill.visible = fraction < 0.999
+		var body_node := marker.get_node_or_null("Body")
+		if body_node != null and body_node.has_method("set_pose"):
+			var delta_cell: Vector2i = unit.cell - previous_cell
+			var screen_dx := float(delta_cell.x - delta_cell.y)
+			var pose_facing := signf(screen_dx) if screen_dx != 0.0 else 1.0
+			body_node.set_pose(pose_facing, movement_progress if movement_active else -1.0)
 		var name_label: Label = marker.get_node("NameLabel")
 		name_label.text = "%s  %d/%d" % [localized_unit_name(unit), unit.hp, unit.max_hp]
 		var is_active: bool = selected_unit_ids.has(actor_id)
 		var is_focus: bool = actor_id == selected_unit_id
 		name_label.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_active else 0.72)
 		name_label.add_theme_font_size_override("font_size", 9 if is_focus else 8)
+		if body_node != null and body_node.has_method("set_selected"):
+			body_node.set_selected(is_active)
+		if body_node != null and unit.kind == "hero" and body_node.has_method("set_equipment"):
+			body_node.set_equipment(mission_state.equipment_figure(actor_id))
 		var ring: Polygon2D = marker.get_node("SelectionRing")
 		ring.visible = is_active
 		ring.color = Color(0.98, 0.76, 0.25, 0.23) if is_focus else Color(0.27, 0.83, 0.72, 0.18)
@@ -465,8 +568,9 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		ring_edge.width = 2.5 if is_focus else 1.75
 
 func _ease_movement_progress(progress: float) -> float:
+	# Mostly linear: smoothstep made units visibly stop at every cell.
 	var clamped_progress := clampf(progress, 0.0, 1.0)
-	return clamped_progress * clamped_progress * (3.0 - 2.0 * clamped_progress)
+	return clamped_progress * 0.82 + clamped_progress * clamped_progress * (3.0 - 2.0 * clamped_progress) * 0.18
 
 func _spawn_spell_hit_visual(event: Dictionary) -> void:
 	if spell_effects_root == null:
@@ -481,14 +585,14 @@ func _spawn_spell_hit_visual(event: Dictionary) -> void:
 		"spark":
 			var actor_marker: Node2D = markers_by_id.get(actor_id) as Node2D
 			if actor_marker != null:
-				_spawn_spark_visual(actor_marker.position, target_marker.position)
+				_spawn_spark_visual(actor_marker.position + Vector2(0, -28), target_marker.position + Vector2(0, -28))
 		"frost_nova":
-			_spawn_frost_hit_visual(target_marker.position)
+			_spawn_frost_hit_visual(target_marker.position + Vector2(0, -16))
 		"lightning":
 			var source_id := str(event.get("visual_source_id", actor_id))
 			var source_marker: Node2D = markers_by_id.get(source_id) as Node2D
 			if source_marker != null:
-				_spawn_lightning_arc_visual(source_marker.position, target_marker.position, source_id != actor_id)
+				_spawn_lightning_arc_visual(source_marker.position + Vector2(0, -28), target_marker.position + Vector2(0, -28), source_id != actor_id)
 		"fireball":
 			var actor_marker: Node2D = markers_by_id.get(actor_id) as Node2D
 			if actor_marker != null:
@@ -499,7 +603,7 @@ func _spawn_spell_hit_visual(event: Dictionary) -> void:
 				var cast_id := str(event.get("cast_id", ""))
 				if cast_id.is_empty():
 					cast_id = "%s:%s:%s:%s" % [actor_id, ability_id, str(event.get("tick", -1)), str(cast_cell_value)]
-				_spawn_fireball_visual(actor_marker.position, cast_position, cast_id)
+				_spawn_fireball_visual(actor_marker.position + Vector2(0, -28), cast_position + Vector2(0, -10), cast_id)
 
 func _spawn_spark_visual(start_position: Vector2, target_position: Vector2) -> void:
 	spell_effect_sequence += 1
@@ -827,7 +931,8 @@ func _spawn_combat_impact_feedback(event: Dictionary, impact_color: Color) -> vo
 	var target = mission_state.units_by_id.get(target_id)
 	var target_marker: Node2D = markers_by_id.get(target_id) as Node2D
 	var damage := maxi(int(event.get("damage", 0)), 0)
-	if target_id.is_empty() or target == null or target_marker == null or damage <= 0:
+	var missed := bool(event.get("missed", false))
+	if target_id.is_empty() or target == null or target_marker == null or (damage <= 0 and not missed):
 		return
 	var current_hp := int(event.get("hp", target.hp))
 	var maximum_hp := maxi(int(event.get("max_hp", target.max_hp)), 1)
@@ -847,7 +952,7 @@ func _spawn_combat_impact_feedback(event: Dictionary, impact_color: Color) -> vo
 	combat_feedback_root.add_child(root)
 	var damage_label := Label.new()
 	damage_label.name = "DamageLabel"
-	damage_label.text = "-%d" % damage
+	damage_label.text = tr("combat.miss") if missed else ("-%d!" % damage if bool(event.get("critical", false)) else "-%d" % damage)
 	damage_label.position = Vector2(-85.0, -102.0)
 	damage_label.size = Vector2(170.0, 34.0)
 	damage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -926,7 +1031,7 @@ func _update_combat_feedback(delta: float) -> void:
 
 func select_unit(unit_id: String) -> void:
 	var unit = mission_state.units_by_id.get(unit_id)
-	if unit == null or unit.kind != "hero" or not unit.is_alive():
+	if unit == null or unit.kind != "hero" or not unit.is_standing() or not str(unit.charmed_by).is_empty():
 		return
 	destination_marker.visible = false
 	destination_unit_id = ""
@@ -957,7 +1062,7 @@ func toggle_all_party_selection() -> void:
 	for hero_id_value in mission_state.party_ids:
 		var hero_id := str(hero_id_value)
 		var hero = mission_state.units_by_id.get(hero_id)
-		if hero != null and hero.kind == "hero" and hero.is_alive():
+		if hero != null and hero.kind == "hero" and hero.is_standing() and str(hero.charmed_by).is_empty():
 			living_party.append(hero_id)
 	var all_selected := not living_party.is_empty()
 	for hero_id in living_party:
@@ -1009,7 +1114,7 @@ func _reconcile_defeated_party_selection() -> void:
 	selection_changed.emit(selected_unit_id)
 
 func _drop_unavailable_spell_selection() -> void:
-	if selected_ability_id.is_empty() or _caster_for_ability(selected_ability_id) != null:
+	if selected_ability_id.is_empty() or not pending_scroll.is_empty() or _caster_for_ability(selected_ability_id) != null:
 		return
 	selected_ability_id = ""
 	ability_preview = {}
@@ -1036,8 +1141,107 @@ func localized_ability_name(ability_id: String) -> String:
 func refresh_localized_view() -> void:
 	_sync_markers()
 
+## Touch tap keeps the one-finger smart order (select hero / move / attack /
+## talk), because touch has no right button.
 func handle_world_tap(world_position: Vector2) -> void:
 	_handle_world_click(to_local(world_position))
+
+## Desktop left click: selection only (RTS standard).
+func handle_select_click(world_position: Vector2, additive: bool = false) -> void:
+	var cell := GridMathScript.local_to_cell(to_local(world_position))
+	if not selected_ability_id.is_empty():
+		if mission_state.grid.is_in_bounds(cell):
+			_queue_spell_target(cell)
+		return
+	var target = _pick_unit(to_local(world_position))
+	if target != null and target.kind == "hero":
+		if additive:
+			toggle_unit_selection(target.id)
+		else:
+			select_unit(target.id)
+	elif not additive:
+		selected_unit_ids.clear()
+		selected_unit_id = ""
+		_apply_party_selection("ui.select_hero_first")
+
+## Desktop right click: contextual smart order for the selected group.
+func handle_order_click(world_position: Vector2) -> void:
+	if attack_move_armed:
+		attack_move_armed = false
+		var cell := GridMathScript.local_to_cell(to_local(world_position))
+		if mission_state.grid.is_in_bounds(cell):
+			for hero_id in _living_selected_hero_ids():
+				simulation.queue_command({"type": "attack_move", "unit_id": hero_id, "target": cell})
+			_spawn_order_marker(GridMathScript.cell_to_local(cell), Color8(240, 120, 60))
+		return
+	_handle_world_click(to_local(world_position))
+
+func handle_box_select(world_rect: Rect2, additive: bool = false) -> void:
+	var local_rect := Rect2(to_local(world_rect.position), world_rect.size)
+	# to_local only translates (no rotation/scale on the view), size is kept.
+	var picked: Array[String] = []
+	for hero_id_value in mission_state.party_ids:
+		var hero_id := str(hero_id_value)
+		var hero = mission_state.units_by_id.get(hero_id)
+		if hero != null and hero.is_alive() and local_rect.has_point(GridMathScript.cell_to_local(hero.cell)):
+			picked.append(hero_id)
+	if picked.is_empty():
+		if not additive:
+			selected_unit_ids.clear()
+			selected_unit_id = ""
+			_apply_party_selection("ui.select_hero_first")
+		return
+	if additive:
+		for hero_id in picked:
+			if not selected_unit_ids.has(hero_id):
+				selected_unit_ids.append(hero_id)
+	else:
+		selected_unit_ids = picked
+	selected_unit_id = picked[0]
+	_apply_party_selection("ui.selected_message")
+
+func set_box_select(world_rect: Rect2, active: bool) -> void:
+	box_select_active = active
+	if active:
+		box_select_rect = Rect2(to_local(world_rect.position), world_rect.size)
+	queue_redraw()
+
+func arm_attack_move() -> void:
+	if _living_selected_hero_ids().is_empty():
+		feedback_changed.emit("ui.select_hero_first", [])
+		return
+	attack_move_armed = true
+	feedback_changed.emit("ui.attack_move_hint", [])
+
+func stop_selected() -> void:
+	for hero_id in _living_selected_hero_ids():
+		simulation.queue_command({"type": "stop", "unit_id": hero_id})
+	destination_marker.visible = false
+	_clear_planned_route()
+
+func _spawn_order_marker(local_position: Vector2, color: Color) -> void:
+	order_markers.append({"position": local_position, "color": color, "age": 0.0})
+	queue_redraw()
+
+## Pick the unit whose figure is under the cursor (figures are taller than a
+## cell, so cell-only picking feels broken); falls back to the cell occupant.
+func _pick_unit(local_position: Vector2) -> Variant:
+	var best: Variant = null
+	var best_distance := 30.0
+	for unit in mission_state.all_units_sorted():
+		if not unit.is_alive():
+			continue
+		var anchor := GridMathScript.cell_to_local(unit.cell) + Vector2(0, -22)
+		var distance := anchor.distance_to(local_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = unit
+	if best != null:
+		return best
+	var cell := GridMathScript.local_to_cell(local_position)
+	if mission_state.grid.is_in_bounds(cell):
+		return mission_state.unit_at(cell)
+	return null
 
 ## Desktop hover affordance. Touch input never calls this, so a mobile tap remains
 ## an explicit command and cannot accidentally alter a command while previewing.
@@ -1071,6 +1275,11 @@ func _refresh_ability_preview() -> void:
 		ability_preview = {}
 		queue_redraw()
 		return
+	if not pending_scroll.is_empty():
+		ability_preview = AbilityResolverScript.preview(mission_state, str(pending_scroll.owner_id), selected_ability_id, preview_cell, {"from_scroll": true, "power": float(pending_scroll.power)})
+		ability_preview["target_cell"] = preview_cell
+		queue_redraw()
+		return
 	var caster = _caster_for_ability(selected_ability_id)
 	if caster == null:
 		ability_preview = {"ok": false, "reason_key": "ui.select_hero_before_ability", "target_cell": preview_cell}
@@ -1095,7 +1304,35 @@ func _clear_command_preview() -> void:
 	preview_changed.emit("", [])
 	queue_redraw()
 
+func _draw_fog() -> void:
+	if fog == null or mission_state == null or fog_layer == null:
+		return
+	for y in range(mission_state.height):
+		for x in range(mission_state.width):
+			var cell := Vector2i(x, y)
+			var state: int = fog.state_at(cell)
+			if state == 2:
+				continue
+			var color := Color(0, 0, 0, 0.97) if state == 0 else Color(0, 0, 0, 0.72) if high_contrast else Color(0.02, 0.04, 0.03, 0.94) if state == 0 else Color(0.02, 0.04, 0.03, 0.48)
+			fog_layer.draw_colored_polygon(GridMathScript.cell_diamond(cell, 0.0), color)
+
 func _draw() -> void:
+	for marker in order_markers:
+		var age := float(marker.get("age", 0.0))
+		var progress := clampf(age / 0.8, 0.0, 1.0)
+		var marker_pos: Vector2 = marker.get("position", Vector2.ZERO)
+		var marker_color: Color = marker.get("color", Color.WHITE)
+		marker_color.a = 1.0 - progress
+		var radius := lerpf(26.0, 10.0, progress)
+		var ring := PackedVector2Array()
+		for i in range(25):
+			var angle := TAU * float(i) / 24.0
+			ring.append(marker_pos + Vector2(cos(angle) * radius, sin(angle) * radius * 0.5))
+		draw_polyline(ring, marker_color, 2.5)
+		draw_circle(marker_pos, 2.5, marker_color)
+	if box_select_active and box_select_rect.size.length() > 4.0:
+		draw_rect(box_select_rect, Color(0.35, 0.85, 0.65, 0.14), true)
+		draw_rect(box_select_rect, Color(0.45, 0.95, 0.72, 0.9), false, 1.6)
 	if planned_route_cells.size() > 1:
 		for index in range(1, planned_route_cells.size()):
 			var from_position := GridMathScript.cell_to_local(planned_route_cells[index - 1])
@@ -1108,15 +1345,16 @@ func _draw() -> void:
 		var is_fireball_targeting := selected_ability_id == "fireball"
 		var affected_tint := Color(1.0, 0.36, 0.08, 0.22) if is_fireball_targeting else Color(0.28, 0.78, 0.96, 0.20)
 		for affected_cell in ability_preview.get("affected_cells", []):
-			var affected_center := GridMathScript.cell_to_local(affected_cell)
-			draw_rect(Rect2(affected_center - Vector2(21, 21), Vector2(42, 42)), affected_tint, true)
+			draw_colored_polygon(GridMathScript.cell_diamond(affected_cell, 1.0), affected_tint)
 		var spell_target_cell: Vector2i = ability_preview.get("target_cell", Vector2i(-1, -1))
 		if mission_state.grid.is_in_bounds(spell_target_cell):
 			var spell_target_center := GridMathScript.cell_to_local(spell_target_cell)
 			var valid_tint := Color(1.0, 0.46, 0.10, 0.38) if is_fireball_targeting else Color(0.26, 0.88, 0.98, 0.34)
 			var spell_tint := valid_tint if is_valid_spell_target else Color(0.90, 0.24, 0.22, 0.30)
-			draw_rect(Rect2(spell_target_center - Vector2(22, 22), Vector2(44, 44)), spell_tint, true)
-			draw_rect(Rect2(spell_target_center - Vector2(22, 22), Vector2(44, 44)), spell_tint.lightened(0.38), false, 3.0)
+			draw_colored_polygon(GridMathScript.cell_diamond(spell_target_cell, 1.0), spell_tint)
+			var spell_outline := GridMathScript.cell_diamond(spell_target_cell, 1.0)
+			spell_outline.append(spell_outline[0])
+			draw_polyline(spell_outline, spell_tint.lightened(0.38), 3.0)
 			var caster = _caster_for_ability(selected_ability_id)
 			if caster != null:
 				draw_line(GridMathScript.cell_to_local(caster.cell), spell_target_center, spell_tint.lightened(0.20), 3.0, false)
@@ -1131,8 +1369,10 @@ func _draw() -> void:
 		"attack_invalid", "talk_invalid", "invalid": tint = Color(0.78, 0.25, 0.23, 0.24)
 	var cell: Vector2i = command_preview.get("cell", Vector2i(-1, -1))
 	var center := GridMathScript.cell_to_local(cell)
-	draw_rect(Rect2(center - Vector2(22, 22), Vector2(44, 44)), tint, true)
-	draw_rect(Rect2(center - Vector2(22, 22), Vector2(44, 44)), tint.lightened(0.32), false, 2.0)
+	draw_colored_polygon(GridMathScript.cell_diamond(cell, 2.0), tint)
+	var preview_outline := GridMathScript.cell_diamond(cell, 2.0)
+	preview_outline.append(preview_outline[0])
+	draw_polyline(preview_outline, tint.lightened(0.32), 2.0)
 	if kind == "move":
 		var path: Array = command_preview.get("path", [])
 		for index in range(1, path.size()):
@@ -1143,7 +1383,7 @@ func _draw() -> void:
 		var actor = mission_state.units_by_id.get(selected_unit_id)
 		if actor != null:
 			draw_line(GridMathScript.cell_to_local(actor.cell), center, Color(0.98, 0.32, 0.27, 0.76 if bool(command_preview.get("los", false)) else 0.32), 3.0, false)
-			draw_arc(center, 25.0, 0.0, TAU, 24, Color(0.98, 0.32, 0.27, 0.8), 2.0)
+			draw_arc(center + Vector2(0, -18), 24.0, 0.0, TAU, 24, Color(0.98, 0.32, 0.27, 0.8), 2.0)
 	elif kind in ["talk", "talk_invalid"]:
 		draw_circle(center + Vector2(0, -28), 5.0, Color(0.98, 0.78, 0.28, 0.85))
 
@@ -1154,14 +1394,29 @@ func _handle_world_click(local_position: Vector2) -> void:
 	if not selected_ability_id.is_empty():
 		_queue_spell_target(cell)
 		return
-	var target = mission_state.unit_at(cell)
+	if mission_state.treasure_chests.has(cell) and not bool(mission_state.treasure_chests[cell].get("opened", false)):
+		var openers := _living_selected_hero_ids()
+		if openers.is_empty():
+			feedback_changed.emit("ui.select_hero_first", [])
+			return
+		simulation.queue_command({"type": "open_chest", "unit_id": openers[0], "target": cell})
+		_spawn_order_marker(GridMathScript.cell_to_local(cell), Color8(245, 200, 90))
+		return
+	var target = _pick_unit(local_position)
 	if target != null:
 		if target.kind == "hero":
 			select_unit(target.id)
 		elif target.kind == "npc":
 			_queue_interaction(target.id)
+			_spawn_order_marker(GridMathScript.cell_to_local(target.cell), Color8(245, 200, 90))
 		elif target.kind == "enemy":
-			feedback_changed.emit("ui.select_spell_first", [])
+			var attackers := _living_selected_hero_ids()
+			if attackers.is_empty():
+				feedback_changed.emit("ui.select_hero_first", [])
+				return
+			for hero_id in attackers:
+				simulation.queue_command({"type": "attack", "unit_id": hero_id, "target_unit_id": target.id})
+			_spawn_order_marker(GridMathScript.cell_to_local(target.cell), Color8(240, 80, 60))
 		return
 	var active_hero_ids := _living_selected_hero_ids()
 	if active_hero_ids.is_empty():
@@ -1178,6 +1433,7 @@ func _handle_world_click(local_position: Vector2) -> void:
 	planned_route_cells = mission_state.grid.find_path(mission_state.units_by_id[planned_route_unit_id].cell, focus_destination, planned_route_unit_id)
 	destination_marker.position = GridMathScript.cell_to_local(focus_destination)
 	destination_marker.visible = true
+	_spawn_order_marker(GridMathScript.cell_to_local(cell), Color8(120, 235, 170))
 	queue_redraw()
 	for hero_id in active_hero_ids:
 		if destinations.has(hero_id):
@@ -1188,39 +1444,44 @@ func _living_selected_hero_ids() -> Array[String]:
 	for hero_id_value in mission_state.party_ids:
 		var hero_id := str(hero_id_value)
 		var hero = mission_state.units_by_id.get(hero_id)
-		if selected_unit_ids.has(hero_id) and hero != null and hero.kind == "hero" and hero.is_alive():
+		if selected_unit_ids.has(hero_id) and hero != null and hero.kind == "hero" and hero.is_standing() and str(hero.charmed_by).is_empty():
 			result.append(hero_id)
 	return result
 
 func _formation_destinations(target_cell: Vector2i, hero_ids: Array[String]) -> Dictionary:
-	var candidates: Array[Vector2i] = []
-	for y in range(mission_state.height):
-		for x in range(mission_state.width):
-			candidates.append(Vector2i(x, y))
-	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		var distance_a := absi(a.x - target_cell.x) + absi(a.y - target_cell.y)
-		var distance_b := absi(b.x - target_cell.x) + absi(b.y - target_cell.y)
-		if distance_a == distance_b:
-			if a.y == b.y:
-				return a.x < b.x
-			return a.y < b.y
-		return distance_a < distance_b
-	)
+	# Wedge slots around the target (web formation parity), pulled to the
+	# nearest reachable cell; no full-map sort + A* per candidate.
+	var slots := [Vector2i(0, 0), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]
 	var destinations: Dictionary = {}
 	var reserved_cells: Dictionary = {}
-	for hero_id in hero_ids:
+	for index in range(hero_ids.size()):
+		var hero_id := hero_ids[index]
 		var hero = mission_state.units_by_id.get(hero_id)
 		if hero == null:
 			continue
-		for candidate in candidates:
-			if reserved_cells.has(candidate):
-				continue
-			var path: Array[Vector2i] = mission_state.grid.find_path(hero.cell, candidate, hero_id)
-			if path.is_empty():
-				continue
-			reserved_cells[candidate] = hero_id
-			destinations[hero_id] = candidate
-			break
+		var wanted: Vector2i = target_cell + slots[mini(index, slots.size() - 1)]
+		var chosen := Vector2i(-1, -1)
+		for radius in range(0, 7):
+			for dy in range(-radius, radius + 1):
+				for dx in range(-radius, radius + 1):
+					if maxi(absi(dx), absi(dy)) != radius:
+						continue
+					var candidate := wanted + Vector2i(dx, dy)
+					if reserved_cells.has(candidate):
+						continue
+					if not mission_state.grid.is_walkable(candidate, hero_id):
+						continue
+					if mission_state.grid.find_path(hero.cell, candidate, hero_id).is_empty():
+						continue
+					chosen = candidate
+					break
+				if chosen != Vector2i(-1, -1):
+					break
+			if chosen != Vector2i(-1, -1):
+				break
+		if chosen != Vector2i(-1, -1):
+			reserved_cells[chosen] = hero_id
+			destinations[hero_id] = chosen
 	return destinations
 
 func _refresh_planned_route() -> void:
@@ -1289,9 +1550,17 @@ func select_spell(ability_id: String) -> void:
 	spell_selection_changed.emit(selected_ability_id)
 	feedback_changed.emit("ui.spell_target_hint", [localized_ability_name(ability_id)])
 
+func arm_scroll(owner_id: String, instance_id: String, spell_id: String, power: float) -> void:
+	pending_scroll = {"owner_id": owner_id, "instance_id": instance_id, "spell": spell_id, "power": power}
+	selected_ability_id = spell_id
+	ability_preview = {}
+	_clear_command_preview()
+	feedback_changed.emit("ui.scroll_target_hint", [localized_ability_name(spell_id)])
+
 func cancel_spell_targeting() -> void:
 	if selected_ability_id.is_empty():
 		return
+	pending_scroll = {}
 	selected_ability_id = ""
 	ability_preview = {}
 	spell_selection_changed.emit("")
@@ -1323,6 +1592,24 @@ func _caster_for_ability(ability_id: String) -> Variant:
 	return null
 
 func _queue_spell_target(target_cell: Vector2i) -> void:
+	if not pending_scroll.is_empty():
+		var result: Dictionary = mission_state.use_scroll_at(str(pending_scroll.owner_id), str(pending_scroll.instance_id), target_cell, simulation.tick_count)
+		if not bool(result.get("ok", false)):
+			ability_preview = result.get("preview", {"ok": false, "reason_key": str(result.get("reason", "ability.error.invalid_target"))})
+			ability_preview["target_cell"] = target_cell
+			feedback_changed.emit(str(result.get("reason", "ability.error.invalid_target")), [])
+			queue_redraw()
+			return
+		for scroll_event in result.get("events", []):
+			simulation_event.emit(scroll_event)
+		feedback_changed.emit("ui.scroll_used", [localized_ability_name(selected_ability_id)])
+		pending_scroll = {}
+		selected_ability_id = ""
+		ability_preview = {}
+		spell_selection_changed.emit("")
+		_sync_markers()
+		queue_redraw()
+		return
 	var caster = _caster_for_ability(selected_ability_id)
 	if caster == null:
 		feedback_changed.emit("ui.select_hero_before_ability", [])
@@ -1370,7 +1657,7 @@ func _on_simulation_event(event: Dictionary) -> void:
 		if target_marker != null:
 			ability_hit_seconds_by_id[target_id] = 0.65
 			ability_hit_colors_by_id[target_id] = _spell_flash_color("stone_curse")
-			_spawn_stone_curse_visual(target_marker.position)
+			_spawn_stone_curse_visual(target_marker.position + Vector2(0, -16))
 			_sync_markers()
 	if event_type == "ai_action" and str(event.get("action", "")) == "attack":
 		var target_id := str(event.get("target_id", ""))

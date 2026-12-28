@@ -66,7 +66,7 @@ ui.spellbook.contents,Spells: %s · %d · %s · %d · %s · %d,Заклинан�
 ui.talk,Talk,Говорить
 ui.load,Load,Загрузить
 ui.focus_hero,Hero,Герой
-ui.help,"Tap a hero, then a cell to move; tap enemies or NPCs to act. Drag to pan, pinch/wheel to zoom. Hold WASD/arrows to pan; +/- zoom; C centers the selected hero; Home resets the overview.","Выберите героя и коснитесь клетки для движения; коснитесь врага или NPC для действия. Перетаскивание — панорама, щипок/колесо — масштаб. Удерживайте WASD/стрелки для обзора; +/- — масштаб; C — центр на выбранном герое; Home — общий вид."
+ui.help,"Left click: select (drag = box, Shift = add, 1-4 heroes, Tab = all). Right click: move / attack / talk. X = attack-move, Z = stop, H = hold position, Space = pause, [ ] = speed. WASD/arrows/edge/middle-drag: camera, wheel: zoom, C: center hero, Esc: cancel.","ЛКМ: выбор (рамка — группа, Shift — добавить, 1–4 — герои, Tab — все). ПКМ: движение / атака / разговор. X — атака-движение, Z — стоп, H — держать позицию, Space — пауза, [ ] — скорость. WASD/стрелки/край экрана/СКМ: камера, колесо: масштаб, C: центр на герое, Esc: отмена."
 ui.prototype,Mission 01 · Synthetic prototype,Миссия 01 · Тестовый прототип
 ui.selected,Selected: %s · %d/%d HP,Выбран: %s · %d/%d здоровья
 ui.selected_message,Selected %s.,Выбран персонаж: %s.
@@ -211,19 +211,19 @@ preview.talk_invalid,Talk · move adjacent,Разговор · подойдит�
 preview.occupied,Occupied,Занято
 preview.move,Go · %d step(s),Идти · шагов: %d
 preview.blocked,Blocked · no reachable path,Заблокировано · достижимого пути нет
-dialogue.tamsin.stonegate,"The stone span is still held. Break through the eastern yard and stop the captain before the road closes.","Каменный мост всё ещё удерживают. Пробейтесь во двор и остановите капитана, пока дорога не закрыта."
+dialogue.tamsin.stonegate,The stone span is still held. Break through the eastern yard and stop the captain before the road closes.,"Каменный мост всё ещё удерживают. Пробейтесь во двор и остановите капитана, пока дорога не закрыта."
 quest.stonegate.title,The Stonegate Assault,Штурм Каменных ворот
 unit.enemy_stonegate_captain.name,Stonegate Captain,Капитан Каменных ворот
-dialogue.tamsin.three_spans,"Three spans cross the gorge. The raiders hold the far trail; choose a crossing and bring their leader down.",Через ущелье ведут три пролёта. Налётчики заняли дальнюю тропу — выберите переправу и одолейте их предводителя.
+dialogue.tamsin.three_spans,Three spans cross the gorge. The raiders hold the far trail; choose a crossing and bring their leader down.,Через ущелье ведут три пролёта. Налётчики заняли дальнюю тропу — выберите переправу и одолейте их предводителя.
 quest.three_spans.title,Three Spans,Три пролёта
 unit.enemy_gorge_ogre.name,Gorge Ogre,Ущельный огр
-dialogue.tamsin.reedbed,"A spellcaster vanished into the reeds. Clear the marsh route and end the pursuit; the missing scroll can be recovered after the fight.",Колдун скрылся в камышах. Расчистите топкую тропу и остановите погоню; пропавший свиток можно будет найти после боя.
+dialogue.tamsin.reedbed,A spellcaster vanished into the reeds. Clear the marsh route and end the pursuit; the missing scroll can be recovered after the fight.,Колдун скрылся в камышах. Расчистите топкую тропу и остановите погоню; пропавший свиток можно будет найти после боя.
 quest.reedbed.title,Whispers in the Reedbed,Шёпот в камышах
 unit.enemy_reed_sage.name,Reedbed Sage,Камышовый мудрец
-dialogue.tamsin.hollow_watch,"The burial hollow has stirred again. Reach the broken rows and defeat the keeper who commands the restless guards.","В погребальной лощине снова неспокойно. Доберитесь до разрушенных рядов и победите хранителя, ведущего за собой стражей."
+dialogue.tamsin.hollow_watch,The burial hollow has stirred again. Reach the broken rows and defeat the keeper who commands the restless guards.,"В погребальной лощине снова неспокойно. Доберитесь до разрушенных рядов и победите хранителя, ведущего за собой стражей."
 quest.hollow_watch.title,Watchers of the Hollow,Стражи лощины
 unit.enemy_hollow_keeper.name,Keeper of the Hollow,Хранитель лощины
-dialogue.tamsin.cinderward,"The upper tower lies beyond two vent-cut ridges. Follow the surviving causeways and defeat the brute guarding the ward.","Верхняя башня находится за двумя расселинами. Идите по уцелевшим переходам и победите громилу, охраняющего заставу."
+dialogue.tamsin.cinderward,The upper tower lies beyond two vent-cut ridges. Follow the surviving causeways and defeat the brute guarding the ward.,"Верхняя башня находится за двумя расселинами. Идите по уцелевшим переходам и победите громилу, охраняющего заставу."
 quest.cinderward.title,The Cinderward Spire,Башня Пепельного дозора
 unit.enemy_cinder_troll.name,Cinder Troll,Пепельный тролль
 dialogue.tamsin.riverwatch,"Both bridges cross the forest river. Take the northern span, then clear the old road.",Обе переправы ведут через лесную реку. Идите по северному мосту и освободите старый тракт.
@@ -236,7 +236,7 @@ unit.enemy_alpha_wolf.name,Alpha Wolf,Вожак стаи
 unit.enemy_orc_chief.name,Orc Chief,Вождь орков
 ui.town.title,Plagat Town,Город Плагат
 ui.town.intro,"A lantern-lit square. Browse the market, improve armor at the forge, or visit the tavern.","Площадь в свете фонарей. Загляните на рынок, улучшите броню в кузнице или посетите таверну."
-ui.town.tavern_intro,"The fire is warm and the tables are ready for the next expedition.","У очага тепло, а столы ждут тех, кто готовится к следующему походу."
+ui.town.tavern_intro,The fire is warm and the tables are ready for the next expedition.,"У очага тепло, а столы ждут тех, кто готовится к следующему походу."
 ui.town.visit_tavern,Enter the Three Axes Tavern,Зайти в таверну «Три топора»
 ui.town.back_to_plaza,Return to the town square,Вернуться на городскую площадь
 ui.town.tavern_sign,THE THREE AXES,ТРИ ТОПОРА
@@ -248,3 +248,361 @@ ui.forge_maxed,Maximum rank,Максимальный уровень
 ui.forge_unavailable,Only armor can be improved at the forge.,В кузнице можно улучшать только броню.
 ui.forge_success,%s improved to +%d for %d gold.,%s улучшена до +%d за %d золота.
 combat.impact_hp,HP %d/%d,ЗД %d/%d
+event.attack_ordered,%s attacks %s,%s атакует: %s
+event.attack_move_ordered,%s: attack-move,%s: атака-движение
+event.stance_changed,Stance: %s,Стойка: %s
+ui.attack_move_hint,Attack-move: right-click a destination,Атака-движение: ПКМ по точке назначения
+ui.hold_position,Hold position,Держать позицию
+ui.stance_aggressive,Aggressive stance,Агрессивная стойка
+ui.stance_defensive,Defensive stance,Оборонительная стойка
+ui.stance_hold,Hold position stance,Стойка: держать позицию
+preview.attack_order,Attack (right click),Атаковать (ПКМ)
+ui.order.attack_move,Attack-move (X),Атака-движение (X)
+ui.order.stop,Stop (Z),Стоп (Z)
+ui.order.hold,Hold (H),Держать (H)
+ui.order.speed,Speed %s×,Скорость %s×
+ui.objective.complete,Objective complete,Цель выполнена
+dialogue.lyra.reply_tamsin,Then we will drive it from the ruins before dusk.,Тогда мы выгоним его из руин до сумерек.
+dialogue.tamsin.warning,Mind the river bridge — and come back alive.,Осторожно на мосту через реку — и возвращайтесь живыми.
+dialogue.bram.reply_milo,"Our blades are ready, trader.",Наши клинки готовы торговец.
+ui.dialogue.next,Next,Далее
+ui.dialogue.close,Close,Закрыть
+item.healing_potion.name,Healing Potion,Зелье лечения
+item.mana_potion.name,Mana Potion,Зелье маны
+ui.use_item,Use,Использовать
+ui.item_used,Used %s (+%d),Использовано: %s (+%d)
+ui.item_use_failed,Cannot use that now,Сейчас это использовать нельзя
+ui.shop.damage_bonus,Damage bonus: +%d,Бонус урона: +%d
+ui.shop.heal_amount,Restores %d HP,Восстанавливает %d здоровья
+ui.shop.mana_amount,Restores %d mana,Восстанавливает %d маны
+ui.equipment_totals,"Armor: %d  Damage: +%d  Weight: %s","Броня: %d  Урон: +%d  Вес: %s"
+ui.shield_slot,Shield,Щит
+ui.helm_slot,Helm,Шлем
+ui.boots_slot,Boots,Сапоги
+ui.item_broken,Broken,Сломано
+ability.error.choose_ally,Choose a living ally.,Выберите живого союзника.
+event.ability_heal,%s restores %d HP,%s восстанавливает %d здоровья
+event.ai_cast,%s casts a spell,%s колдует
+event.autocast_changed,Autocast: %s,Автокаст: %s
+event.burning_tick,%s burns for %d,%s горит: %d
+event.boss_phase,%s enters phase %d!,%s входит в фазу %d!
+event.hero_defeated,%s has fallen,%s пал
+ability.mend.name,Mend,Лечение
+ability.blessing.name,Blessing,Благословение
+ability.renewal.name,Renewal,Обновление
+ability.sanctuary.name,Sanctuary,Святилище
+ability.ember_dart.name,Ember Dart,Уголёк
+ability.flame_wave.name,Flame Wave,Волна пламени
+ability.immolate.name,Immolate,Самосожжение
+ability.frost_shard.name,Frost Shard,Ледяной осколок
+ability.ice_lance.name,Ice Lance,Ледяное копьё
+ability.blizzard.name,Blizzard,Метель
+ability.chain_spark.name,Chain Spark,Цепная искра
+ability.thunderclap.name,Thunderclap,Раскат грома
+ability.rock_throw.name,Rock Throw,Бросок камня
+ability.quake.name,Quake,Землетрясение
+ability.stoneskin.name,Stoneskin,Каменная кожа
+ability.shadow_bolt.name,Shadow Bolt,Сгусток тьмы
+ability.drain_life.name,Drain Life,Вытягивание жизни
+ability.wither.name,Wither,Увядание
+ability.void_nova.name,Void Nova,Вспышка пустоты
+status.burning,Burning,Горение
+status.blessed,Blessed,Благословлён
+status.armored,Armored,Защищён
+ui.order.autocast,Autocast: %s,Автокаст: %s
+ui.town.heal_party,Temple: heal party,Храм: вылечить отряд
+ui.town.repair_all,Forge: repair all,Кузница: починить всё
+ui.town.learn_spell,Magic school: learn spell (80),Школа магии: выучить заклинание (80)
+ui.town.storage,Storage: deposit/withdraw (%d stored),Хранилище: положить/забрать (лежит: %d)
+ui.town.hire,Hire %s (%d gold),Нанять: %s (%d золота)
+ui.town.hired,%s (hired),%s (нанят)
+ui.town.service_done,Done for %d gold,Готово за %d золота
+ui.town.service_failed,Service unavailable,Услуга недоступна
+merc.merc_scout.name,Scout,Разведчик
+merc.merc_guard.name,Guard,Стражник
+merc.merc_archer.name,Archer,Лучник
+merc.merc_mage.name,Battle Mage,Боевой маг
+merc.merc_cleric.name,Cleric,Клирик
+merc.merc_knight.name,Knight,Рыцарь
+item.gen.blade.name,Blade,Клинок
+item.gen.armor.name,Armor,Доспех
+item.gen.shield.name,Shield,Щит
+item.gen.helm.name,Helm,Шлем
+item.gen.boots.name,Boots,Сапоги
+item.gen.charm.name,Charm,Амулет
+ui.settings.difficulty,Difficulty: %s,Сложность: %s
+ui.settings.autocast,Autocast: %s,Автокаст: %s
+ui.settings.ui_scale,UI scale: %s,Масштаб интерфейса: %s
+ui.settings.high_contrast,High contrast: %s,Высокий контраст: %s
+ui.settings.reduce_flashes,Reduce flashes: %s,Меньше вспышек: %s
+ui.settings.save_slot,Save slot: %d,Слот сохранения: %d
+ui.difficulty.easy,Easy,Лёгкая
+ui.difficulty.normal,Normal,Обычная
+ui.difficulty.hard,Hard,Сложная
+ui.on,On,Вкл
+ui.off,Off,Выкл
+ui.mission_locked,%s (locked),%s (закрыта)
+dialogue.joining.nyx.1,"You kept the lantern road without me. Impressive.","Вы прошли фонарную дорогу без меня. Впечатляет."
+dialogue.joining.nyx.2,"Nyx! We thought the reedbeds took you.","Никс! Мы думали, тростники тебя забрали."
+dialogue.joining.nyx.3,"They tried. Now show me what Riverwatch is hiding.","Пытались. Теперь покажите, что прячет Речной Дозор."
+ui.settings.sound,Sound: %s,Звук: %s
+ui.settings.hero_build,Lead hero build: %s,Сборка главного героя: %s
+ui.build.balanced,Balanced,Сбалансированная
+ui.build.warrior,Warrior (+HP/damage),Воин (+HP/урон)
+ui.build.mage,Mage (+mana/spells),Маг (+мана/заклинания)
+ui.build.scout,Scout (+range/damage),Разведчик (+дальность/урон)
+ui.settings.slot_saved,saved,есть сейв
+ui.settings.slot_empty,empty,пусто
+ui.ack.move_1,%s: On my way.,%s: Уже иду.
+ui.ack.move_2,%s: As you command.,%s: Как прикажете.
+ui.ack.move_3,%s: Moving out.,%s: Выдвигаюсь.
+event.gate_opened,The gate grinds open.,Ворота с грохотом открываются.
+event.gate_closed,The gate slams shut.,Ворота с грохотом закрываются.
+event.wave_arrived,A new wave of attackers approaches!,Приближается новая волна нападающих!
+event.route_started,The journey begins. Stay close.,Путь начался. Держитесь рядом.
+event.caravan_arrived,The caravan reached safety.,Караван добрался до безопасного места.
+event.escort_arrived,Your charge reached safety.,Ваш подопечный добрался до безопасного места.
+unit.hero_sella.name,Sella,Селла
+unit.hero_mira.name,Mira,Мира
+dialogue.joining.sella.1,"You walk loud for people hunting quiet things. Sella, ranger of the hollow watch — I know these paths.","Вы идёте шумно для тех, кто охотится на тихих тварей. Селла, следопыт дозора лощины — я знаю эти тропы."
+dialogue.joining.sella.2,"Then walk with us, Sella. We need eyes that know the dark.","Тогда иди с нами, Селла. Нам нужны глаза, знающие тьму."
+dialogue.joining.sella.3,Done. Keep your lanterns low and I will keep the arrows honest.,"Договорились. Держите фонари ниже, а я прослежу, чтобы стрелы не врали."
+dialogue.joining.mira.1,"The temple sent me when the bells rang wrong. Mira, healer — nobody falls while I stand.","Храм послал меня, когда колокола зазвонили не так. Мира, целительница — никто не падёт, пока я стою."
+dialogue.joining.mira.2,"Mira, we have missed a healer more than we admit.","Мира, нам не хватало целителя сильнее, чем мы признаёмся."
+dialogue.joining.mira.3,"Then let us finish this, and I will patch whoever argues.","Тогда закончим это, а я перевяжу всех, кто будет спорить."
+quest.bandit_treasure.title,The Bandit Treasure,Сокровище бандитов
+dialogue.tamsin.bandit_treasure,Bandits buried a tax chest in the pines east of here and guard it like a shrine. Their chief walks the camp road — follow his patrol and the chest is yours.,"Бандиты закопали налоговый сундук в соснах к востоку и сторожат его, как святыню. Их главарь ходит по лагерной дороге — идите за его патрулём, и сундук ваш."
+unit.enemy_bandit_scout_09.name,Bandit Scout,Бандит-разведчик
+unit.enemy_bandit_blade_09.name,Bandit Blade,Бандит-рубака
+unit.enemy_bandit_archer_09.name,Bandit Archer,Бандит-лучник
+unit.enemy_bandit_chief_09.name,Bandit Chief,Главарь бандитов
+quest.adamantine_mines.title,The Adamantine Mines,Адамантиновые рудники
+dialogue.tamsin.adamantine_mines,"The mine gate is shut and the lever rusted stiff, but it still turns. Beyond it, something big has claimed the adamantine seam — miners hear it breathing.","Ворота рудника закрыты, рычаг заржавел, но ещё поворачивается. За ними что-то большое заняло адамантиновую жилу — шахтёры слышат его дыхание."
+unit.enemy_mine_spider_10.name,Mine Spider,Рудничный паук
+unit.enemy_mine_goblin_10.name,Mine Goblin,Рудничный гоблин
+unit.enemy_mine_shaman_10.name,Mine Shaman,Рудничный шаман
+unit.enemy_seam_ogre_10.name,Seam Ogre,Огр жилы
+unit.npc_mine_lever.name,Mine Gate Lever,Рычаг ворот рудника
+quest.lost_caravan.title,The Lost Caravan,Пропавший обоз
+dialogue.tamsin.lost_caravan,"The supply caravan never reached the village — we found it here, wheels intact, drivers fled. Walk it east along the road and keep the raiders off the wagons.","Обоз с припасами не дошёл до деревни — мы нашли его здесь: колёса целы, возницы сбежали. Проведите его на восток по дороге и не подпускайте налётчиков к повозкам."
+unit.enemy_raider_wolf_11.name,Raider Wolf,Волк налётчиков
+unit.enemy_raider_archer_11.name,Raider Archer,Лучник налётчиков
+unit.enemy_raider_blade_11.name,Raider Blade,Рубака налётчиков
+unit.enemy_ambush_orc_11.name,Ambush Orc,Орк из засады
+unit.enemy_ambush_wolf_11.name,Ambush Wolf,Волк из засады
+unit.npc_supply_caravan.name,Supply Caravan,Обоз с припасами
+quest.squirrel_attack.title,The Squirrel Attack,Атака белок
+dialogue.tamsin.squirrel_attack,Laugh if you like — the squirrels took the granary roof last night and they are coming back in waves. Hold the village green until their king shows himself.,"Смейтесь, если хотите, — белки прошлой ночью взяли крышу амбара и вернутся волнами. Держите деревенскую площадь, пока не покажется их король."
+unit.enemy_squirrel_a1_12.name,Feral Squirrel,Дикая белка
+unit.enemy_squirrel_a2_12.name,Feral Squirrel,Дикая белка
+unit.enemy_squirrel_a3_12.name,Feral Squirrel,Дикая белка
+unit.enemy_squirrel_b1_12.name,Bold Squirrel,Дерзкая белка
+unit.enemy_squirrel_b2_12.name,Bold Squirrel,Дерзкая белка
+unit.enemy_squirrel_b3_12.name,Bold Squirrel,Дерзкая белка
+unit.enemy_squirrel_b4_12.name,Bold Squirrel,Дерзкая белка
+unit.enemy_squirrel_king_12.name,Squirrel King,Король белок
+unit.enemy_squirrel_c1_12.name,Royal Squirrel,Королевская белка
+unit.enemy_squirrel_c2_12.name,Royal Squirrel,Королевская белка
+quest.stone_web.title,The Stone Web,Каменная паутина
+dialogue.tamsin.stone_web,The old quarry gate still works — pull the lever and mind the webs. The queen below turns her prey to stone before she eats; do not let her finish the spell.,"Старые ворота каменоломни ещё работают — тяните рычаг и берегитесь паутины. Королева внизу обращает добычу в камень, прежде чем съесть; не дайте ей закончить заклинание."
+unit.enemy_web_spider_13.name,Web Spider,Паук паутины
+unit.enemy_web_spider_b_13.name,Web Spider,Паук паутины
+unit.enemy_stone_cultist_13.name,Stone Cultist,Культист камня
+unit.enemy_web_queen_13.name,Web Queen,Королева паутины
+unit.npc_quarry_lever.name,Quarry Gate Lever,Рычаг ворот каменоломни
+quest.dragon_slayer.title,The Dragon Slayer,Убийца драконов
+dialogue.tamsin.dragon_slayer,"It nested in the cinder hollow and the cult feeds it tribute. Kill the cultists if you must, but the dragon is the contract — bring it down and the road is free.","Он свил гнездо в пепельной лощине, а культ носит ему дань. Культистов убивайте, если придётся, но контракт — дракон: свалите его, и дорога свободна."
+unit.enemy_cult_acolyte_14.name,Cult Acolyte,Послушник культа
+unit.enemy_cult_blade_14.name,Cult Blade,Клинок культа
+unit.enemy_cinder_dragon_14.name,Cinder Dragon,Пепельный дракон
+quest.druid_grove.title,The Druid Grove,Роща друидов
+dialogue.tamsin.druid_grove,"Elder Wren must reach the grove heart to renew the ward, and the dead know it. Walk with her, keep her standing, and the forest will remember you.","Старейшина Рен должна дойти до сердца рощи и обновить оберег, и мёртвые это знают. Идите с ней, не дайте ей пасть — и лес вас запомнит."
+unit.enemy_grove_skeleton_15.name,Grove Skeleton,Скелет рощи
+unit.enemy_grove_zombie_15.name,Grove Zombie,Зомби рощи
+unit.enemy_grove_ghost_15.name,Grove Ghost,Призрак рощи
+unit.enemy_grove_necromancer_15.name,Grove Necromancer,Некромант рощи
+unit.npc_elder_wren.name,Elder Wren,Старейшина Рен
+ui.briefing.objective.pull_lever,Pull the gate lever,Потянуть рычаг ворот
+ui.briefing.objective.caravan,Escort %s to safety,Довести до безопасности: %s
+ui.briefing.objective.escort,Protect %s on the road,Защитить в пути: %s
+ui.town.quest_accept,Accept the request,Принять просьбу
+ui.town.quest_turn_in,Claim reward (%d gold),Забрать награду (%d золота)
+ui.town.quest_active,Request in progress,Просьба выполняется
+ui.town.quest_claimed,Request fulfilled,Просьба исполнена
+ui.town.quest_none,No requests here,Здесь нет просьб
+ui.town.quest_accepted,Request accepted.,Просьба принята.
+ui.town.quest_reward,Reward received: %d gold.,Награда получена: %d золота.
+ui.town.quest_not_ready,The request is not fulfilled yet.,Просьба ещё не исполнена.
+town.quest.giver_abel.name,Elder Abel,Старейшина Абель
+town.quest.giver_abel.available,Clear the Green March road for our carts and Plagat will pay.,"Расчистите дорогу Зелёного марша для наших телег, и Плагат заплатит."
+town.quest.giver_abel.active,The carts still wait on the Green March.,Телегам всё ещё не пройти по Зелёному маршу.
+town.quest.giver_abel.ready,"The road is clear — take this, with Plagat's thanks.","Дорога свободна — возьмите, с благодарностью Плагата."
+town.quest.giver_abel.claimed,Our carts roll again thanks to you.,Наши телеги снова едут благодаря вам.
+town.quest.giver_marta.name,Ferrymistress Marta,Перевозчица Марта
+town.quest.giver_marta.available,Secure both crossings at Riverwatch and the ferry guild owes you.,"Обезопасьте обе переправы у Речного Дозора, и гильдия перевозчиков будет в долгу."
+town.quest.giver_marta.active,"The crossings are still unsafe, friend.","Переправы всё ещё опасны, друг."
+town.quest.giver_marta.ready,Both crossings safe — the guild pays its debts.,Обе переправы безопасны — гильдия платит по долгам.
+town.quest.giver_marta.claimed,The ferry runs on time again.,Паром снова ходит по расписанию.
+town.quest.giver_osric.name,Warden Osric,Дозорный Осрик
+town.quest.giver_osric.available,Bring down the brute on the Cinderward Spire and the wardens will reward you.,"Свалите громилу на башне Пепельного дозора, и дозорные вас наградят."
+town.quest.giver_osric.active,The spire brute still watches our roofs.,Громила с башни всё ещё смотрит на наши крыши.
+town.quest.giver_osric.ready,The spire is quiet — Cinderward thanks you.,На башне тихо — Пепельный дозор благодарит вас.
+town.quest.giver_osric.claimed,We sleep easier under a quiet spire.,Мы спим спокойнее под тихой башней.
+ui.imported_mission_title,Imported: %s,Импорт: %s
+ui.imported_mission_subtitle,Local map: %s,Локальная карта: %s
+ui.briefing.objective.script,Follow the map script,Следуйте скрипту карты
+ui.imported_hostile,hostile,враждебна
+ui.imported_neutral,neutral,нейтральна
+event.script_message,%s,%s
+event.script_victory,The map script declares victory.,Скрипт карты объявляет победу.
+event.script_defeat,The map script declares defeat.,Скрипт карты объявляет поражение.
+event.script_gold,The script grants %d gold (total %d).,Скрипт выдаёт %d золота (всего %d).
+event.script_diplomacy,Diplomacy: side %d is now %s.,Дипломатия: сторона %d теперь %s.
+event.script_unsupported,Unsupported script action %d (%s) skipped.,Неподдержанное действие скрипта %d (%s) пропущено.
+event.script_budget_exhausted,Script action budget exhausted for this pass.,Бюджет действий скрипта на проход исчерпан.
+event.script_sack_dropped,%s drops a sack.,%s бросает мешок.
+event.script_unit_moved,%s is moved to %s.,%s перемещён в клетку %s.
+quest.medicine_hamlet.title,Medicine for the Hamlet,Лекарство для слободы
+dialogue.tamsin.medicine_hamlet,Fever has the hamlet by the throat and Sana's herb chest is the only medicine within a day's walk. Walk her east to the houses — the road has grown teeth lately.,"Лихорадка держит слободу за горло, а сундук трав Саны — единственное лекарство на день пути вокруг. Проведите её на восток к домам — у дороги в последнее время выросли зубы."
+unit.enemy_medicine_wolf_16.name,Road Wolf,Дорожный волк
+unit.enemy_medicine_spider_16.name,Hedge Spider,Паук изгороди
+unit.enemy_medicine_archer_16.name,Toll Archer,Лучник пошлины
+unit.enemy_medicine_raider_16.name,Toll Raider,Налётчик пошлины
+unit.enemy_medicine_ghost_16.name,Fever Ghost,Призрак лихорадки
+unit.enemy_medicine_zombie_16.name,Fever Dead,Мертвец лихорадки
+unit.npc_herbalist_sana.name,Sana the Herbalist,Травница Сана
+quest.mire_guide.title,The Guide Through the Mire,Проводник через топи
+dialogue.tamsin.mire_guide,Petr knows the firm path through the mire by the smell of the water. Stay on his heels and keep him breathing — without him the swamp keeps us all.,Пётр знает твёрдую тропу через топи по запаху воды. Идите за ним по пятам и берегите его — без него болото оставит нас всех себе.
+unit.enemy_mire_zombie_17.name,Mire Dead,Топкий мертвец
+unit.enemy_mire_ghost_17.name,Mire Ghost,Топкий призрак
+unit.enemy_mire_spider_17.name,Mire Spider,Топкий паук
+unit.enemy_mire_skeleton_17.name,Mire Skeleton,Топкий скелет
+unit.enemy_mire_necromancer_17.name,Mire Necromancer,Топкий некромант
+unit.npc_guide_petr.name,Petr the Guide,Проводник Пётр
+quest.astrologer.title,The Astrologer,Звездочёт
+dialogue.tamsin.astrologer,Ivo read a falling star over his tower and something read it back. Hold the yard through the night waves until the starfall wraith shows itself.,"Иво прочёл падающую звезду над своей башней — и что-то прочло её в ответ. Держите двор сквозь ночные волны, пока не покажется призрак звездопада."
+unit.enemy_star_bat_a_18.name,Night Bat,Ночная летучая мышь
+unit.enemy_star_bat_b_18.name,Night Bat,Ночная летучая мышь
+unit.enemy_star_bat_c_18.name,Night Bat,Ночная летучая мышь
+unit.enemy_star_bee_a_18.name,Star Bee,Звёздная пчела
+unit.enemy_star_bee_b_18.name,Star Bee,Звёздная пчела
+unit.enemy_star_bee_c_18.name,Star Bee,Звёздная пчела
+unit.enemy_star_ghost_a_18.name,Star Ghost,Звёздный призрак
+unit.enemy_star_ghost_b_18.name,Star Ghost,Звёздный призрак
+unit.enemy_star_wraith_18.name,Starfall Wraith,Призрак звездопада
+unit.npc_astrologer_ivo.name,Ivo the Astrologer,Звездочёт Иво
+quest.amulet_riddle.title,The Amulet Riddle,Загадка амулета
+dialogue.tamsin.amulet_riddle,"The riddle says the amulet sleeps behind a gate that only opens for the patient. Pull the lever, walk the ruin, and take it from its guardian.","Загадка гласит: амулет спит за воротами, что открываются только терпеливым. Тяните рычаг, пройдите руину и отнимите его у стража."
+unit.enemy_amulet_cultist_19.name,Amulet Cultist,Культист амулета
+unit.enemy_amulet_blade_19.name,Amulet Blade,Клинок амулета
+unit.enemy_amulet_spider_19.name,Ruin Spider,Паук руины
+unit.enemy_amulet_guardian_19.name,Amulet Guardian,Страж амулета
+unit.npc_amulet_lever.name,Ruin Gate Lever,Рычаг ворот руины
+quest.oracle.title,The Oracle,Оракул
+dialogue.tamsin.oracle,The oracle's keeper sells prophecies to the dead and charges the living double. Clear the shrine road and ask your question over his silence.,"Хранитель оракула продаёт пророчества мёртвым, а с живых берёт вдвое. Расчистите дорогу к святилищу и задайте свой вопрос над его молчанием."
+unit.enemy_oracle_skeleton_20.name,Shrine Skeleton,Скелет святилища
+unit.enemy_oracle_ghost_20.name,Shrine Ghost,Призрак святилища
+unit.enemy_oracle_cultist_20.name,Oracle Cultist,Культист оракула
+unit.enemy_oracle_zombie_20.name,Shrine Dead,Мертвец святилища
+unit.enemy_oracle_skeleton_b_20.name,Shrine Skeleton,Скелет святилища
+unit.enemy_oracle_keeper_20.name,Keeper of the Oracle,Хранитель оракула
+quest.sword_chase.title,The Sword Chase,Погоня за мечом
+dialogue.tamsin.sword_chase,"The thief has the captain's sword and a head start, and he runs the old toll loop like he owns it. Cut across, corner him, and bring the blade home.","У вора меч капитана и фора, а он бежит по старой пошлиной петле, будто она его собственная. Срежьте путь, загоните его в угол и верните клинок домой."
+unit.enemy_sword_archer_21.name,Thief's Archer,Лучник вора
+unit.enemy_sword_blade_21.name,Thief's Blade,Клинок вора
+unit.enemy_sword_wolf_21.name,Thief's Wolf,Волк вора
+unit.enemy_sword_thief_21.name,The Sword Thief,Вор меча
+event.script_group_order,"The map script orders a group (order %d, %d units).","Скрипт карты приказывает группе (приказ %d, юнитов: %d)."
+event.script_cast,Script spell %d strikes (%d damage).,Заклинание скрипта %d бьёт (урон %d).
+event.script_trap,Cell trap springs on %s (spell %d).,Ловушка клетки срабатывает на %s (заклинание %d).
+event.script_trap_set,Cell trap armed (spell %d).,Ловушка клетки установлена (заклинание %d).
+event.script_objective,Objective %d updated.,Цель %d обновлена.
+ui.voice.select,Ready.,Готов.
+ui.voice.move,On my way.,Уже иду.
+ui.voice.attack,For the road!,За дорогу!
+ui.voice.cast,Feel this!,Почувствуй это!
+ui.voice.hurt,That stings!,Больно!
+ui.voice.low_health,I need help!,Мне нужна помощь!
+ui.voice.death,Tell them... I held.,Скажите им... я держался.
+ui.voice.join,Glad to walk with you.,Рад идти с вами.
+ui.voice.victory,The road is ours!,Дорога наша!
+ui.scroll_target_hint,Choose a target for the scroll: %s (Esc cancels),Выберите цель свитка: %s (Esc — отмена)
+ui.scroll_used,Scroll read: %s,Свиток прочитан: %s
+ui.town.train,Train %s,Тренировать: %s
+ui.town.contract,Kill contract,Контракт на убийства
+ui.attr.body,Body,Тело
+ui.attr.reaction,Reaction,Реакция
+ui.attr.mind,Mind,Разум
+ui.attr.spirit,Spirit,Дух
+item.potion_hp.name,Healing Potion,Зелье лечения
+item.potion_hp_big.name,Greater Healing Potion,Большое зелье лечения
+item.potion_mp.name,Mana Potion,Зелье маны
+item.potion_antipoison.name,Antipoison,Противоядие
+item.potion_regen.name,Regeneration Potion,Зелье регенерации
+item.potion_fighter.name,Fighter's Draught,Настой бойца
+item.potion_mage.name,Mage's Draught,Настой мага
+item.potion_mana_regen.name,Mana Flow Potion,Зелье потока маны
+item.elixir_body.name,Elixir of Body,Эликсир тела
+item.elixir_mind.name,Elixir of Mind,Эликсир разума
+item.elixir_reaction.name,Elixir of Reaction,Эликсир реакции
+item.elixir_spirit.name,Elixir of Spirit,Эликсир духа
+item.scroll_mend.name,Scroll of Mending,Свиток лечения
+item.scroll_fireball.name,Scroll of Fireball,Свиток огненного шара
+item.scroll_lightning.name,Scroll of Lightning,Свиток молнии
+item.scroll_blessing.name,Scroll of Blessing,Свиток благословения
+item.scroll_stoneskin.name,Scroll of Stoneskin,Свиток каменной кожи
+item.scroll_wall_of_earth.name,Scroll of Earth Wall,Свиток стены земли
+item.scroll_animate_dead.name,Scroll of Animate Dead,Свиток поднятия мёртвых
+item.scroll_blizzard.name,Scroll of Blizzard,Свиток метели
+item.scroll_elven_mend.name,Elven Scroll of Mending,Эльфийский свиток лечения
+item.scroll_elven_fireball.name,Elven Scroll of Fireball,Эльфийский свиток огненного шара
+item.scroll_elven_lightning.name,Elven Scroll of Lightning,Эльфийский свиток молнии
+item.scroll_elven_prismatic.name,Elven Scroll of Prismatic Spray,Эльфийский свиток радужного веера
+status.regen,Regenerating,Регенерация
+status.mana_regen,Mana flow,Поток маны
+status.fighter,Fighter's fury,Ярость бойца
+status.mage_power,Mage power,Сила мага
+status.antipoison,Poison ward,Защита от яда
+status.poisoned,Poisoned,Отравление
+status.cursed,Cursed,Проклятие
+status.slowed,Slowed,Замедление
+ui.forge_enchant,✦ Enchant,✦ Зачаровать
+ui.forge_enchanted,Enchanted: %s (%d gold),Зачаровано: %s (%d золота)
+ui.forge_enchant_failed,The item holds no more magic.,Предмет больше не держит чар.
+ability.mage_fire_arrow.name,Fire Arrow,Огненная стрела
+ability.ice_missile.name,Ice Missile,Ледяная стрела
+ability.stone_missile.name,Stone Missile,Каменная стрела
+ability.curse.name,Curse,Проклятие
+ability.wall_of_earth.name,Wall of Earth,Стена земли
+ability.prismatic_spray.name,Prismatic Spray,Радужный веер
+ability.animate_dead.name,Animate Dead,Поднятие мёртвых
+ui.order.offensive,Attack cast: %s,Атак. автокаст: %s
+ui.order.offensive_none,No offensive spell known yet.,Атакующих заклинаний пока нет.
+event.wall_raised,Earth wall rises!,Стена земли поднимается!
+event.unit_summoned,The dead rise to serve.,Мёртвые встают на службу.
+event.blizzard_started,A blizzard howls!,Метель завывает!
+combat.miss,Miss,Промах
+status.stunned,Stunned,Оглушение
+ui.town.inn_quest,Inn quests (%d active),Задания трактира (активно: %d)
+event.hero_downed,%s is downed! Heal them before they bleed out.,"%s упал! Вылечите его, пока не истёк кровью."
+event.chest_opened,Chest opened: +%d gold,Сундук открыт: +%d золота
+event.chest_failed,The chest cannot be opened.,Сундук не открывается.
+event.charm_expired,%s shakes off the charm.,%s сбрасывает очарование.
+event.charm_broken,The charm on %s is broken.,Очарование на %s разрушено.
+status.charmed,Charmed,Очарован
+item.unique.quiet_road_blade.name,Blade of the Quiet Road,Клинок Тихого тракта
+item.unique.vesel_wall_shield.name,Shield of the Vesel Wall,Щит Весельской стены
+item.unique.ash_dawn_bow.name,Bow of Ashen Dawn,Лук Ясеневой зари
+item.unique.seven_roads_amulet.name,Amulet of Seven Roads,Амулет Семи дорог
+item.set.roadwarden_helm.name,Roadwarden Helm,Шлем Дорожной стражи
+item.set.roadwarden_mail.name,Roadwarden Mail,Кольчуга Дорожной стражи
+item.set.roadwarden_boots.name,Roadwarden Boots,Сапоги Дорожной стражи
+item.set.quiet_dawn_robe.name,Quiet Dawn Robe,Роба Тихой зари
+item.set.quiet_dawn_hood.name,Quiet Dawn Hood,Капюшон Тихой зари
+item.set.quiet_dawn_ring.name,Quiet Dawn Ring,Кольцо Тихой зари
+inn.quest.delivery,Deliver a parcel,Доставить посылку
+inn.quest.caravan,Guard a caravan,Охранять караван
+inn.quest.defense,Defend the outpost,Защитить заставу
+inn.quest.escort,Escort a traveller,Сопроводить путника
+inn.quest.nest,Clear a nest,Зачистить гнездо
+inn.quest.lost,Find the lost,Найти пропавшего

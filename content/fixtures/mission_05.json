@@ -12,38 +12,961 @@
       "moss": 3
     },
     "blocked": [
-      [0,11],[1,11],[2,11],[3,11],[7,11],[8,11],[9,11],[10,11],[11,11],[12,11],[16,11],[17,11],[18,11],[19,11],[20,11],[21,11],[22,11],[23,11],[27,11],[28,11],[29,11],[30,11],[31,11],
-      [0,12],[1,12],[2,12],[3,12],[7,12],[8,12],[9,12],[10,12],[11,12],[12,12],[16,12],[17,12],[18,12],[19,12],[20,12],[21,12],[22,12],[23,12],[27,12],[28,12],[29,12],[30,12],[31,12],
-      [0,13],[1,13],[2,13],[3,13],[7,13],[8,13],[9,13],[10,13],[11,13],[12,13],[16,13],[17,13],[18,13],[19,13],[20,13],[21,13],[22,13],[23,13],[27,13],[28,13],[29,13],[30,13],[31,13],
-      [0,14],[1,14],[2,14],[3,14],[7,14],[8,14],[9,14],[10,14],[11,14],[12,14],[16,14],[17,14],[18,14],[19,14],[20,14],[21,14],[22,14],[23,14],[27,14],[28,14],[29,14],[30,14],[31,14]
+      [0, 11],
+      [1, 11],
+      [2, 11],
+      [3, 11],
+      [7, 11],
+      [8, 11],
+      [9, 11],
+      [10, 11],
+      [11, 11],
+      [12, 11],
+      [16, 11],
+      [17, 11],
+      [18, 11],
+      [19, 11],
+      [20, 11],
+      [21, 11],
+      [22, 11],
+      [23, 11],
+      [27, 11],
+      [28, 11],
+      [29, 11],
+      [30, 11],
+      [31, 11],
+      [0, 12],
+      [1, 12],
+      [2, 12],
+      [3, 12],
+      [7, 12],
+      [8, 12],
+      [9, 12],
+      [10, 12],
+      [11, 12],
+      [12, 12],
+      [16, 12],
+      [17, 12],
+      [18, 12],
+      [19, 12],
+      [20, 12],
+      [21, 12],
+      [22, 12],
+      [23, 12],
+      [27, 12],
+      [28, 12],
+      [29, 12],
+      [30, 12],
+      [31, 12],
+      [0, 13],
+      [1, 13],
+      [2, 13],
+      [3, 13],
+      [7, 13],
+      [8, 13],
+      [9, 13],
+      [10, 13],
+      [11, 13],
+      [12, 13],
+      [16, 13],
+      [17, 13],
+      [18, 13],
+      [19, 13],
+      [20, 13],
+      [21, 13],
+      [22, 13],
+      [23, 13],
+      [27, 13],
+      [28, 13],
+      [29, 13],
+      [30, 13],
+      [31, 13],
+      [0, 14],
+      [1, 14],
+      [2, 14],
+      [3, 14],
+      [7, 14],
+      [8, 14],
+      [9, 14],
+      [10, 14],
+      [11, 14],
+      [12, 14],
+      [16, 14],
+      [17, 14],
+      [18, 14],
+      [19, 14],
+      [20, 14],
+      [21, 14],
+      [22, 14],
+      [23, 14],
+      [27, 14],
+      [28, 14],
+      [29, 14],
+      [30, 14],
+      [31, 14]
     ],
     "decor": [],
     "terrain": [
-      {"cell":[4,11],"kind":"path"},{"cell":[5,11],"kind":"path"},{"cell":[6,11],"kind":"path"},{"cell":[13,11],"kind":"path"},{"cell":[14,11],"kind":"path"},{"cell":[15,11],"kind":"path"},{"cell":[24,11],"kind":"path"},{"cell":[25,11],"kind":"path"},{"cell":[26,11],"kind":"path"},
-      {"cell":[4,12],"kind":"path"},{"cell":[5,12],"kind":"path"},{"cell":[6,12],"kind":"path"},{"cell":[13,12],"kind":"path"},{"cell":[14,12],"kind":"path"},{"cell":[15,12],"kind":"path"},{"cell":[24,12],"kind":"path"},{"cell":[25,12],"kind":"path"},{"cell":[26,12],"kind":"path"},
-      {"cell":[4,13],"kind":"path"},{"cell":[5,13],"kind":"path"},{"cell":[6,13],"kind":"path"},{"cell":[13,13],"kind":"path"},{"cell":[14,13],"kind":"path"},{"cell":[15,13],"kind":"path"},{"cell":[24,13],"kind":"path"},{"cell":[25,13],"kind":"path"},{"cell":[26,13],"kind":"path"},
-      {"cell":[4,14],"kind":"path"},{"cell":[5,14],"kind":"path"},{"cell":[6,14],"kind":"path"},{"cell":[13,14],"kind":"path"},{"cell":[14,14],"kind":"path"},{"cell":[15,14],"kind":"path"},{"cell":[24,14],"kind":"path"},{"cell":[25,14],"kind":"path"},{"cell":[26,14],"kind":"path"},
-      {"cell":[0,11],"kind":"water"},{"cell":[1,11],"kind":"water"},{"cell":[2,11],"kind":"water"},{"cell":[3,11],"kind":"water"},{"cell":[7,11],"kind":"water"},{"cell":[8,11],"kind":"water"},{"cell":[9,11],"kind":"water"},{"cell":[10,11],"kind":"water"},{"cell":[11,11],"kind":"water"},{"cell":[12,11],"kind":"water"},{"cell":[16,11],"kind":"water"},{"cell":[17,11],"kind":"water"},{"cell":[18,11],"kind":"water"},{"cell":[19,11],"kind":"water"},{"cell":[20,11],"kind":"water"},{"cell":[21,11],"kind":"water"},{"cell":[22,11],"kind":"water"},{"cell":[23,11],"kind":"water"},{"cell":[27,11],"kind":"water"},{"cell":[28,11],"kind":"water"},{"cell":[29,11],"kind":"water"},{"cell":[30,11],"kind":"water"},{"cell":[31,11],"kind":"water"},
-      {"cell":[0,12],"kind":"water"},{"cell":[1,12],"kind":"water"},{"cell":[2,12],"kind":"water"},{"cell":[3,12],"kind":"water"},{"cell":[7,12],"kind":"water"},{"cell":[8,12],"kind":"water"},{"cell":[9,12],"kind":"water"},{"cell":[10,12],"kind":"water"},{"cell":[11,12],"kind":"water"},{"cell":[12,12],"kind":"water"},{"cell":[16,12],"kind":"water"},{"cell":[17,12],"kind":"water"},{"cell":[18,12],"kind":"water"},{"cell":[19,12],"kind":"water"},{"cell":[20,12],"kind":"water"},{"cell":[21,12],"kind":"water"},{"cell":[22,12],"kind":"water"},{"cell":[23,12],"kind":"water"},{"cell":[27,12],"kind":"water"},{"cell":[28,12],"kind":"water"},{"cell":[29,12],"kind":"water"},{"cell":[30,12],"kind":"water"},{"cell":[31,12],"kind":"water"},
-      {"cell":[0,13],"kind":"water"},{"cell":[1,13],"kind":"water"},{"cell":[2,13],"kind":"water"},{"cell":[3,13],"kind":"water"},{"cell":[7,13],"kind":"water"},{"cell":[8,13],"kind":"water"},{"cell":[9,13],"kind":"water"},{"cell":[10,13],"kind":"water"},{"cell":[11,13],"kind":"water"},{"cell":[12,13],"kind":"water"},{"cell":[16,13],"kind":"water"},{"cell":[17,13],"kind":"water"},{"cell":[18,13],"kind":"water"},{"cell":[19,13],"kind":"water"},{"cell":[20,13],"kind":"water"},{"cell":[21,13],"kind":"water"},{"cell":[22,13],"kind":"water"},{"cell":[23,13],"kind":"water"},{"cell":[27,13],"kind":"water"},{"cell":[28,13],"kind":"water"},{"cell":[29,13],"kind":"water"},{"cell":[30,13],"kind":"water"},{"cell":[31,13],"kind":"water"},
-      {"cell":[0,14],"kind":"water"},{"cell":[1,14],"kind":"water"},{"cell":[2,14],"kind":"water"},{"cell":[3,14],"kind":"water"},{"cell":[7,14],"kind":"water"},{"cell":[8,14],"kind":"water"},{"cell":[9,14],"kind":"water"},{"cell":[10,14],"kind":"water"},{"cell":[11,14],"kind":"water"},{"cell":[12,14],"kind":"water"},{"cell":[16,14],"kind":"water"},{"cell":[17,14],"kind":"water"},{"cell":[18,14],"kind":"water"},{"cell":[19,14],"kind":"water"},{"cell":[20,14],"kind":"water"},{"cell":[21,14],"kind":"water"},{"cell":[22,14],"kind":"water"},{"cell":[23,14],"kind":"water"},{"cell":[27,14],"kind":"water"},{"cell":[28,14],"kind":"water"},{"cell":[29,14],"kind":"water"},{"cell":[30,14],"kind":"water"},{"cell":[31,14],"kind":"water"},
-      {"cell":[8,8],"kind":"moss"},{"cell":[9,8],"kind":"moss"},{"cell":[22,6],"kind":"moss"},{"cell":[23,6],"kind":"moss"}
+      {
+        "cell": [4, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [5, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [6, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [26, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [4, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [5, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [6, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [26, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [4, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [5, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [6, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [26, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [4, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [5, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [6, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [26, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [0, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [1, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [2, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [3, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [16, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [17, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [18, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [19, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [20, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [21, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [22, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [23, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [0, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [1, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [2, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [3, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [16, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [17, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [18, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [19, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [20, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [21, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [22, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [23, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [0, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [1, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [2, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [3, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [16, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [17, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [18, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [19, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [20, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [21, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [22, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [23, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [0, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [1, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [2, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [3, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [16, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [17, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [18, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [19, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [20, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [21, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [22, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [23, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 8],
+        "kind": "moss"
+      },
+      {
+        "cell": [9, 8],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 6],
+        "kind": "moss"
+      },
+      {
+        "cell": [23, 6],
+        "kind": "moss"
+      }
+    ],
+    "props": [
+      {
+        "cell": [5, 22],
+        "kind": "autumn"
+      },
+      {
+        "cell": [6, 25],
+        "kind": "willow"
+      },
+      {
+        "cell": [7, 1],
+        "kind": "oak"
+      },
+      {
+        "cell": [7, 6],
+        "kind": "willow"
+      },
+      {
+        "cell": [7, 21],
+        "kind": "pine"
+      },
+      {
+        "cell": [8, 0],
+        "kind": "rock"
+      },
+      {
+        "cell": [8, 2],
+        "kind": "willow"
+      },
+      {
+        "cell": [8, 24],
+        "kind": "rock"
+      },
+      {
+        "cell": [8, 25],
+        "kind": "rock"
+      },
+      {
+        "cell": [9, 1],
+        "kind": "bush"
+      },
+      {
+        "cell": [9, 21],
+        "kind": "pine"
+      },
+      {
+        "cell": [9, 23],
+        "kind": "autumn"
+      },
+      {
+        "cell": [10, 24],
+        "kind": "oak"
+      },
+      {
+        "cell": [10, 25],
+        "kind": "rock"
+      },
+      {
+        "cell": [11, 2],
+        "kind": "autumn"
+      },
+      {
+        "cell": [14, 18],
+        "kind": "pine"
+      },
+      {
+        "cell": [14, 23],
+        "kind": "rock"
+      },
+      {
+        "cell": [16, 16],
+        "kind": "bush"
+      },
+      {
+        "cell": [17, 7],
+        "kind": "bush"
+      },
+      {
+        "cell": [17, 16],
+        "kind": "willow"
+      },
+      {
+        "cell": [18, 1],
+        "kind": "willow"
+      },
+      {
+        "cell": [18, 4],
+        "kind": "willow"
+      },
+      {
+        "cell": [18, 16],
+        "kind": "oak"
+      },
+      {
+        "cell": [18, 17],
+        "kind": "pine"
+      },
+      {
+        "cell": [18, 18],
+        "kind": "bush"
+      },
+      {
+        "cell": [19, 2],
+        "kind": "oak"
+      },
+      {
+        "cell": [19, 3],
+        "kind": "bush"
+      },
+      {
+        "cell": [19, 6],
+        "kind": "oak"
+      },
+      {
+        "cell": [19, 15],
+        "kind": "oak"
+      },
+      {
+        "cell": [20, 2],
+        "kind": "autumn"
+      },
+      {
+        "cell": [20, 3],
+        "kind": "bush"
+      },
+      {
+        "cell": [20, 5],
+        "kind": "willow"
+      },
+      {
+        "cell": [20, 7],
+        "kind": "bush"
+      },
+      {
+        "cell": [20, 10],
+        "kind": "autumn"
+      },
+      {
+        "cell": [20, 16],
+        "kind": "oak"
+      },
+      {
+        "cell": [21, 5],
+        "kind": "autumn"
+      },
+      {
+        "cell": [21, 6],
+        "kind": "pine"
+      },
+      {
+        "cell": [21, 7],
+        "kind": "willow"
+      },
+      {
+        "cell": [22, 2],
+        "kind": "pine"
+      },
+      {
+        "cell": [22, 5],
+        "kind": "oak"
+      },
+      {
+        "cell": [22, 10],
+        "kind": "pine"
+      },
+      {
+        "cell": [25, 6],
+        "kind": "willow"
+      },
+      {
+        "cell": [25, 21],
+        "kind": "pine"
+      },
+      {
+        "cell": [28, 1],
+        "kind": "autumn"
+      },
+      {
+        "cell": [30, 21],
+        "kind": "rock"
+      }
     ]
   },
   "units": [
-    {"id":"hero_lyra","name":"Lyra","kind":"hero","faction":"party","cell":[4,17],"hp":100,"max_hp":100,"damage":18,"range":4,"resource":100,"max_resource":100,"abilities":["spark","frost_nova","lightning", "fireball"],"name_key":"unit.hero_lyra.name"},
-    {"id":"hero_bram","name":"Bram","kind":"hero","faction":"party","cell":[5,17],"hp":120,"max_hp":120,"damage":24,"range":1,"resource":60,"max_resource":60,"abilities":["spark"],"name_key":"unit.hero_bram.name"},
-    {"id":"hero_nyx","name":"Nyx","kind":"hero","faction":"party","cell":[4,18],"hp":85,"max_hp":85,"damage":20,"range":3,"resource":80,"max_resource":80,"abilities":["spark","frost_nova","lightning"],"name_key":"unit.hero_nyx.name"},
-    {"id":"npc_tamsin","name":"Tamsin the Guide","kind":"npc","faction":"neutral","cell":[6,17],"hp":60,"max_hp":60,"damage":0,"range":1,"resource":0,"max_resource":0,"abilities":[],"name_key":"unit.npc_tamsin.name"},
-    {"id":"enemy_goblin_scout","name":"Goblin Scout","name_key":"unit.enemy_goblin_scout.name","kind":"enemy","faction":"wild","cell":[9,7],"hp":36,"max_hp":36,"damage":8,"range":1,"resource":0,"max_resource":0,"abilities":[]},
-    {"id":"enemy_orc_raider","name":"Orc Raider","name_key":"unit.enemy_orc_raider.name","kind":"enemy","faction":"wild","cell":[18,8],"hp":58,"max_hp":58,"damage":14,"range":1,"resource":0,"max_resource":0,"abilities":[]},
-    {"id":"enemy_alpha_wolf","name":"Alpha Wolf","name_key":"unit.enemy_alpha_wolf.name","kind":"enemy","faction":"wild","cell":[27,8],"hp":62,"max_hp":62,"damage":15,"range":1,"resource":0,"max_resource":0,"abilities":[]},
-    {"id":"enemy_gorge_ogre","name":"Gorge Ogre","name_key":"unit.enemy_gorge_ogre.name","kind":"enemy","faction":"wild","cell":[15,5],"hp":120,"max_hp":120,"damage":22,"range":1,"resource":0,"max_resource":0,"abilities":[]}
+    {
+      "id": "hero_lyra",
+      "name": "Lyra",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [4, 17],
+      "hp": 100,
+      "max_hp": 100,
+      "damage": 18,
+      "range": 4,
+      "resource": 100,
+      "max_resource": 100,
+      "abilities": ["spark", "frost_nova", "lightning", "fireball", "mend", "blessing"],
+      "name_key": "unit.hero_lyra.name"
+    },
+    {
+      "id": "hero_bram",
+      "name": "Bram",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [5, 17],
+      "hp": 120,
+      "max_hp": 120,
+      "damage": 24,
+      "range": 1,
+      "resource": 60,
+      "max_resource": 60,
+      "abilities": ["spark"],
+      "name_key": "unit.hero_bram.name"
+    },
+    {
+      "id": "hero_nyx",
+      "name": "Nyx",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [4, 18],
+      "hp": 85,
+      "max_hp": 85,
+      "damage": 20,
+      "range": 3,
+      "resource": 80,
+      "max_resource": 80,
+      "abilities": ["spark", "frost_nova", "lightning", "mend"],
+      "name_key": "unit.hero_nyx.name"
+    },
+    {
+      "id": "npc_tamsin",
+      "name": "Tamsin the Guide",
+      "kind": "npc",
+      "faction": "neutral",
+      "cell": [6, 17],
+      "hp": 60,
+      "max_hp": 60,
+      "damage": 0,
+      "range": 1,
+      "resource": 0,
+      "max_resource": 0,
+      "abilities": [],
+      "name_key": "unit.npc_tamsin.name"
+    },
+    {
+      "id": "enemy_goblin_scout",
+      "name": "Goblin Scout",
+      "name_key": "unit.enemy_goblin_scout.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [9, 7],
+      "hp": 36,
+      "max_hp": 36,
+      "damage": 8,
+      "range": 1,
+      "resource": 0,
+      "max_resource": 0,
+      "abilities": []
+    },
+    {
+      "id": "enemy_orc_raider",
+      "name": "Orc Raider",
+      "name_key": "unit.enemy_orc_raider.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [18, 8],
+      "hp": 58,
+      "max_hp": 58,
+      "damage": 14,
+      "range": 1,
+      "resource": 0,
+      "max_resource": 0,
+      "abilities": []
+    },
+    {
+      "id": "enemy_alpha_wolf",
+      "name": "Alpha Wolf",
+      "name_key": "unit.enemy_alpha_wolf.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [27, 8],
+      "hp": 62,
+      "max_hp": 62,
+      "damage": 15,
+      "range": 1,
+      "resource": 0,
+      "max_resource": 0,
+      "abilities": []
+    },
+    {
+      "id": "enemy_gorge_ogre",
+      "name": "Gorge Ogre",
+      "name_key": "unit.enemy_gorge_ogre.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [15, 5],
+      "hp": 120,
+      "max_hp": 120,
+      "damage": 22,
+      "range": 1,
+      "resource": 0,
+      "max_resource": 0,
+      "abilities": []
+    }
   ],
-  "party": ["hero_lyra","hero_bram","hero_nyx"],
+  "party": ["hero_lyra", "hero_bram", "hero_nyx"],
   "abilities": [
-    {"id":"spark","name_key":"ability.spark.name","name":"Spark","effect_id":"effect_spark","range":4,"resource_cost":5,"cooldown_ticks":20,"aoe_radius":0,"requires_line_of_sight":true,"target_mode":"enemy_unit"},
-    {"id":"frost_nova","name_key":"ability.frost_nova.name","name":"Frost Nova","effect_id":"effect_frost_nova","range":3,"resource_cost":12,"cooldown_ticks":60,"aoe_radius":1,"requires_line_of_sight":true,"target_mode":"enemy_unit"},
+    {
+      "id": "spark",
+      "name_key": "ability.spark.name",
+      "name": "Spark",
+      "effect_id": "effect_spark",
+      "range": 4,
+      "resource_cost": 5,
+      "cooldown_ticks": 20,
+      "aoe_radius": 0,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "frost_nova",
+      "name_key": "ability.frost_nova.name",
+      "name": "Frost Nova",
+      "effect_id": "effect_frost_nova",
+      "range": 3,
+      "resource_cost": 12,
+      "cooldown_ticks": 60,
+      "aoe_radius": 1,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
     {
       "id": "lightning",
       "name_key": "ability.lightning.name",
@@ -72,8 +995,20 @@
     }
   ],
   "effects": [
-    {"id":"effect_spark","damage":18,"status_id":"","status_duration_ticks":0,"status_magnitude":0},
-    {"id":"effect_frost_nova","damage":8,"status_id":"chilled","status_duration_ticks":40,"status_magnitude":1},
+    {
+      "id": "effect_spark",
+      "damage": 18,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_frost_nova",
+      "damage": 8,
+      "status_id": "chilled",
+      "status_duration_ticks": 40,
+      "status_magnitude": 1
+    },
     {
       "id": "effect_lightning",
       "damage": 48,
@@ -90,27 +1025,131 @@
     }
   ],
   "dialogues": [
-    {"id":"dialogue_tamsin_three_spans","speaker_id":"npc_tamsin","text_key":"dialogue.tamsin.three_spans","text":"Three spans cross this gorge. Choose the opening that suits you, then climb north and break the ogre's hold."}
+    {
+      "id": "dialogue_tamsin_three_spans",
+      "speaker_id": "npc_tamsin",
+      "text_key": "dialogue.tamsin.three_spans",
+      "text": "Three spans cross this gorge. Choose the opening that suits you, then climb north and break the ogre's hold."
+    }
   ],
   "quests": [
-    {"id":"quest_three_spans","title_key":"quest.three_spans.title","title":"Three Spans","stages":["briefing","defeat_boss"],"initial_stage":"briefing"}
+    {
+      "id": "quest_three_spans",
+      "title_key": "quest.three_spans.title",
+      "title": "Three Spans",
+      "stages": ["briefing", "defeat_boss"],
+      "initial_stage": "briefing"
+    }
   ],
   "triggers": [
-    {"id":"trigger_three_spans_tamsin","event":"interaction","source_id":"npc_tamsin","quest_id":"quest_three_spans","from_stage":"briefing","to_stage":"defeat_boss"},
-    {"id":"trigger_three_spans_ogre","event":"enemy_defeated","target_id":"enemy_gorge_ogre","quest_id":"quest_three_spans","from_stage":"defeat_boss","to_stage":"complete"}
+    {
+      "id": "trigger_three_spans_tamsin",
+      "event": "interaction",
+      "source_id": "npc_tamsin",
+      "quest_id": "quest_three_spans",
+      "from_stage": "briefing",
+      "to_stage": "defeat_boss"
+    },
+    {
+      "id": "trigger_three_spans_ogre",
+      "event": "enemy_defeated",
+      "target_id": "enemy_gorge_ogre",
+      "quest_id": "quest_three_spans",
+      "from_stage": "defeat_boss",
+      "to_stage": "complete"
+    }
   ],
   "items": [
-    {"id":"item_moss_charm","name_key":"item.moss_charm.name","name":"Moss Charm","stackable":false,"max_stack":1,"equip_slot":"charm","armor_bonus":1},
-    {"id":"item_copper_blade","name_key":"item.copper_blade.name","name":"Copper Blade","stackable":false,"max_stack":1,"equip_slot":"weapon","armor_bonus":0},
-    {"id":"item_iron_armor","name_key":"item.iron_armor.name","name":"Iron Armor","stackable":false,"max_stack":1,"equip_slot":"armor","armor_bonus":3}
+    {
+      "id": "item_moss_charm",
+      "name_key": "item.moss_charm.name",
+      "name": "Moss Charm",
+      "stackable": false,
+      "max_stack": 1,
+      "equip_slot": "charm",
+      "armor_bonus": 1
+    },
+    {
+      "id": "item_copper_blade",
+      "name_key": "item.copper_blade.name",
+      "name": "Copper Blade",
+      "stackable": false,
+      "max_stack": 1,
+      "equip_slot": "weapon",
+      "armor_bonus": 0,
+      "damage_bonus": 4,
+      "weight": 2.5,
+      "durability_max": 60
+    },
+    {
+      "id": "item_iron_armor",
+      "name_key": "item.iron_armor.name",
+      "name": "Iron Armor",
+      "stackable": false,
+      "max_stack": 1,
+      "equip_slot": "armor",
+      "armor_bonus": 3,
+      "weight": 9.0,
+      "durability_max": 80
+    },
+    {
+      "id": "item_healing_potion",
+      "name_key": "item.healing_potion.name",
+      "name": "Healing Potion",
+      "stackable": true,
+      "max_stack": 9,
+      "equip_slot": "",
+      "armor_bonus": 0,
+      "heal_amount": 45,
+      "weight": 0.4
+    },
+    {
+      "id": "item_mana_potion",
+      "name_key": "item.mana_potion.name",
+      "name": "Mana Potion",
+      "stackable": true,
+      "max_stack": 9,
+      "equip_slot": "",
+      "armor_bonus": 0,
+      "mana_amount": 30,
+      "weight": 0.4
+    }
   ],
   "shop_stock": [
-    {"item_def_id":"item_moss_charm","buy_price":24,"sell_price":10},
-    {"item_def_id":"item_copper_blade","buy_price":55,"sell_price":24},
-    {"item_def_id":"item_iron_armor","buy_price":90,"sell_price":40}
+    {
+      "item_def_id": "item_moss_charm",
+      "buy_price": 24,
+      "sell_price": 10
+    },
+    {
+      "item_def_id": "item_copper_blade",
+      "buy_price": 55,
+      "sell_price": 24
+    },
+    {
+      "item_def_id": "item_iron_armor",
+      "buy_price": 90,
+      "sell_price": 40
+    },
+    {
+      "item_def_id": "item_healing_potion",
+      "buy_price": 30,
+      "sell_price": 12
+    },
+    {
+      "item_def_id": "item_mana_potion",
+      "buy_price": 35,
+      "sell_price": 14
+    }
   ],
   "starting_inventory": [
-    {"owner_id":"hero_bram","item_def_id":"item_moss_charm","instance_id":"item_start_moss_charm","quantity":1,"equip":true}
+    {
+      "owner_id": "hero_bram",
+      "item_def_id": "item_moss_charm",
+      "instance_id": "item_start_moss_charm",
+      "quantity": 1,
+      "equip": true
+    }
   ],
   "localization_keys": [
     "ability.spark.name",
@@ -121,6 +1160,8 @@
     "item.moss_charm.name",
     "item.copper_blade.name",
     "item.iron_armor.name",
+    "item.healing_potion.name",
+    "item.mana_potion.name",
     "unit.hero_lyra.name",
     "unit.hero_bram.name",
     "unit.hero_nyx.name",
@@ -132,8 +1173,8 @@
     "ability.fireball.name"
   ],
   "mission_rules": {
-    "victory":"eliminate_all_enemies",
-    "defeat":"no_living_heroes",
-    "reward_id":"reward_three_spans_05"
+    "victory": "eliminate_all_enemies",
+    "defeat": "no_living_heroes",
+    "reward_id": "reward_three_spans_05"
   }
 }

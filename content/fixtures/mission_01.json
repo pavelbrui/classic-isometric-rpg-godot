@@ -2,8 +2,8 @@
   "id": "green_march_01",
   "title": "The Green March",
   "map": {
-    "width": 24,
-    "height": 24,
+    "width": 36,
+    "height": 30,
     "tile_count": 6,
     "tile_palette": {
       "grass": 0,
@@ -14,238 +14,1403 @@
       "decor": 5
     },
     "blocked": [
-      [
-        10,
-        9
-      ],
-      [
-        10,
-        10
-      ],
-      [
-        10,
-        11
-      ],
-      [
-        11,
-        9
-      ],
-      [
-        11,
-        10
-      ],
-      [
-        11,
-        11
-      ],
-      [
-        12,
-        10
-      ],
-      [
-        15,
-        5
-      ],
-      [
-        15,
-        6
-      ]
+      [8, 22],
+      [8, 23],
+      [9, 23],
+      [9, 24],
+      [9, 25],
+      [10, 9],
+      [10, 10],
+      [10, 11],
+      [10, 12],
+      [10, 19],
+      [10, 24],
+      [10, 25],
+      [10, 26],
+      [11, 9],
+      [11, 10],
+      [11, 11],
+      [11, 12],
+      [11, 13],
+      [11, 14],
+      [11, 17],
+      [11, 18],
+      [11, 19],
+      [11, 26],
+      [11, 27],
+      [11, 28],
+      [12, 10],
+      [12, 13],
+      [12, 14],
+      [12, 15],
+      [12, 16],
+      [12, 17],
+      [12, 18],
+      [12, 27],
+      [12, 28],
+      [12, 29],
+      [13, 15],
+      [13, 16],
+      [13, 29],
+      [15, 5],
+      [15, 6],
+      [25, 23],
+      [25, 24],
+      [25, 25],
+      [26, 23],
+      [26, 24],
+      [27, 22],
+      [27, 23],
+      [27, 24],
+      [27, 25],
+      [27, 26],
+      [28, 22],
+      [28, 23],
+      [28, 24],
+      [28, 25],
+      [28, 26],
+      [29, 22],
+      [29, 23],
+      [29, 24],
+      [29, 25],
+      [29, 26],
+      [30, 23],
+      [30, 24],
+      [30, 25],
+      [31, 23],
+      [31, 24],
+      [31, 25]
     ],
     "decor": [
-      [
-        2,
-        3
-      ],
-      [
-        6,
-        2
-      ],
-      [
-        8,
-        9
-      ],
-      [
-        5,
-        13
-      ],
-      [
-        18,
-        4
-      ],
-      [
-        20,
-        9
-      ],
-      [
-        7,
-        18
-      ],
-      [
-        17,
-        20
-      ]
+      [6, 2],
+      [7, 18],
+      [8, 9],
+      [17, 20],
+      [18, 4],
+      [20, 9]
     ],
     "terrain": [
       {
-        "cell": [
-          10,
-          9
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          10,
-          10
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          10,
-          11
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          11,
-          9
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          11,
-          10
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          11,
-          11
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          12,
-          10
-        ],
-        "kind": "water"
-      },
-      {
-        "cell": [
-          4,
-          5
-        ],
+        "cell": [4, 5],
         "kind": "path"
       },
       {
-        "cell": [
-          5,
-          5
-        ],
+        "cell": [5, 5],
         "kind": "path"
       },
       {
-        "cell": [
-          6,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          7,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          8,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          9,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          10,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          11,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          12,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          13,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          14,
-          5
-        ],
-        "kind": "path"
-      },
-      {
-        "cell": [
-          5,
-          6
-        ],
+        "cell": [5, 6],
         "kind": "moss"
       },
       {
-        "cell": [
-          6,
-          6
-        ],
+        "cell": [5, 14],
         "kind": "moss"
       },
       {
-        "cell": [
-          7,
-          6
-        ],
+        "cell": [6, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [6, 6],
         "kind": "moss"
       },
       {
-        "cell": [
-          18,
-          11
-        ],
+        "cell": [6, 13],
         "kind": "moss"
       },
       {
-        "cell": [
-          18,
-          12
-        ],
+        "cell": [6, 14],
         "kind": "moss"
+      },
+      {
+        "cell": [6, 15],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [7, 6],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 12],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 13],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 14],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 15],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 16],
+        "kind": "moss"
+      },
+      {
+        "cell": [7, 22],
+        "kind": "shallow"
+      },
+      {
+        "cell": [7, 23],
+        "kind": "shallow"
+      },
+      {
+        "cell": [8, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [8, 13],
+        "kind": "moss"
+      },
+      {
+        "cell": [8, 14],
+        "kind": "moss"
+      },
+      {
+        "cell": [8, 15],
+        "kind": "moss"
+      },
+      {
+        "cell": [8, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [8, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [8, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 24],
+        "kind": "shallow"
+      },
+      {
+        "cell": [8, 25],
+        "kind": "shallow"
+      },
+      {
+        "cell": [9, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [9, 12],
+        "kind": "shallow"
+      },
+      {
+        "cell": [9, 14],
+        "kind": "moss"
+      },
+      {
+        "cell": [9, 19],
+        "kind": "shallow"
+      },
+      {
+        "cell": [9, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [9, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [9, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [9, 26],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [10, 9],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 10],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 13],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 14],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 17],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 18],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 19],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [10, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [10, 22],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 23],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 26],
+        "kind": "water"
+      },
+      {
+        "cell": [10, 27],
+        "kind": "shallow"
+      },
+      {
+        "cell": [10, 28],
+        "kind": "shallow"
+      },
+      {
+        "cell": [11, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [11, 9],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 10],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 15],
+        "kind": "shallow"
+      },
+      {
+        "cell": [11, 16],
+        "kind": "shallow"
+      },
+      {
+        "cell": [11, 17],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 18],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 19],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [11, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [11, 24],
+        "kind": "shallow"
+      },
+      {
+        "cell": [11, 25],
+        "kind": "shallow"
+      },
+      {
+        "cell": [11, 26],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 27],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 28],
+        "kind": "water"
+      },
+      {
+        "cell": [11, 29],
+        "kind": "shallow"
+      },
+      {
+        "cell": [12, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 10],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 12],
+        "kind": "shallow"
+      },
+      {
+        "cell": [12, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 15],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 16],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 17],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 18],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 19],
+        "kind": "shallow"
+      },
+      {
+        "cell": [12, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [12, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [12, 24],
+        "kind": "moss"
+      },
+      {
+        "cell": [12, 25],
+        "kind": "moss"
+      },
+      {
+        "cell": [12, 26],
+        "kind": "shallow"
+      },
+      {
+        "cell": [12, 27],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 28],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 29],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 13],
+        "kind": "shallow"
+      },
+      {
+        "cell": [13, 14],
+        "kind": "shallow"
+      },
+      {
+        "cell": [13, 15],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 16],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 17],
+        "kind": "shallow"
+      },
+      {
+        "cell": [13, 18],
+        "kind": "shallow"
+      },
+      {
+        "cell": [13, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [13, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [13, 23],
+        "kind": "moss"
+      },
+      {
+        "cell": [13, 24],
+        "kind": "moss"
+      },
+      {
+        "cell": [13, 25],
+        "kind": "moss"
+      },
+      {
+        "cell": [13, 26],
+        "kind": "moss"
+      },
+      {
+        "cell": [13, 27],
+        "kind": "shallow"
+      },
+      {
+        "cell": [13, 28],
+        "kind": "shallow"
+      },
+      {
+        "cell": [13, 29],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 15],
+        "kind": "shallow"
+      },
+      {
+        "cell": [14, 16],
+        "kind": "shallow"
+      },
+      {
+        "cell": [14, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [14, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [14, 24],
+        "kind": "moss"
+      },
+      {
+        "cell": [14, 25],
+        "kind": "moss"
+      },
+      {
+        "cell": [14, 26],
+        "kind": "moss"
+      },
+      {
+        "cell": [14, 29],
+        "kind": "shallow"
+      },
+      {
+        "cell": [15, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [15, 20],
+        "kind": "bridge"
+      },
+      {
+        "cell": [15, 21],
+        "kind": "bridge"
+      },
+      {
+        "cell": [15, 25],
+        "kind": "moss"
+      },
+      {
+        "cell": [16, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 6],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 9],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 10],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 12],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 13],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 14],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 15],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [17, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [18, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [18, 11],
+        "kind": "moss"
+      },
+      {
+        "cell": [18, 12],
+        "kind": "moss"
+      },
+      {
+        "cell": [18, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [18, 25],
+        "kind": "swamp"
+      },
+      {
+        "cell": [18, 26],
+        "kind": "swamp"
+      },
+      {
+        "cell": [18, 27],
+        "kind": "swamp"
+      },
+      {
+        "cell": [19, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [19, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [19, 25],
+        "kind": "swamp"
+      },
+      {
+        "cell": [19, 26],
+        "kind": "swamp"
+      },
+      {
+        "cell": [19, 27],
+        "kind": "swamp"
+      },
+      {
+        "cell": [20, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [20, 9],
+        "kind": "moss"
+      },
+      {
+        "cell": [20, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [20, 25],
+        "kind": "swamp"
+      },
+      {
+        "cell": [20, 26],
+        "kind": "swamp"
+      },
+      {
+        "cell": [20, 27],
+        "kind": "swamp"
+      },
+      {
+        "cell": [21, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [21, 8],
+        "kind": "moss"
+      },
+      {
+        "cell": [21, 9],
+        "kind": "moss"
+      },
+      {
+        "cell": [21, 10],
+        "kind": "moss"
+      },
+      {
+        "cell": [21, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [21, 25],
+        "kind": "swamp"
+      },
+      {
+        "cell": [21, 26],
+        "kind": "swamp"
+      },
+      {
+        "cell": [21, 27],
+        "kind": "swamp"
+      },
+      {
+        "cell": [22, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [22, 7],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 8],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 9],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 10],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 11],
+        "kind": "moss"
+      },
+      {
+        "cell": [22, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [22, 25],
+        "kind": "swamp"
+      },
+      {
+        "cell": [22, 26],
+        "kind": "swamp"
+      },
+      {
+        "cell": [22, 27],
+        "kind": "swamp"
+      },
+      {
+        "cell": [23, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [23, 8],
+        "kind": "moss"
+      },
+      {
+        "cell": [23, 9],
+        "kind": "moss"
+      },
+      {
+        "cell": [23, 10],
+        "kind": "moss"
+      },
+      {
+        "cell": [23, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 9],
+        "kind": "moss"
+      },
+      {
+        "cell": [24, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [24, 23],
+        "kind": "sand"
+      },
+      {
+        "cell": [24, 24],
+        "kind": "sand"
+      },
+      {
+        "cell": [24, 25],
+        "kind": "sand"
+      },
+      {
+        "cell": [25, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 18],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 19],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 20],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 21],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 22],
+        "kind": "path"
+      },
+      {
+        "cell": [25, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [25, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [25, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [25, 26],
+        "kind": "sand"
+      },
+      {
+        "cell": [26, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [26, 22],
+        "kind": "sand"
+      },
+      {
+        "cell": [26, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [26, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [26, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [26, 26],
+        "kind": "sand"
+      },
+      {
+        "cell": [27, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [27, 21],
+        "kind": "sand"
+      },
+      {
+        "cell": [27, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 26],
+        "kind": "water"
+      },
+      {
+        "cell": [27, 27],
+        "kind": "sand"
+      },
+      {
+        "cell": [28, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [28, 6],
+        "kind": "path"
+      },
+      {
+        "cell": [28, 21],
+        "kind": "sand"
+      },
+      {
+        "cell": [28, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 26],
+        "kind": "water"
+      },
+      {
+        "cell": [28, 27],
+        "kind": "sand"
+      },
+      {
+        "cell": [29, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [29, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [29, 19],
+        "kind": "moss"
+      },
+      {
+        "cell": [29, 21],
+        "kind": "sand"
+      },
+      {
+        "cell": [29, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 26],
+        "kind": "water"
+      },
+      {
+        "cell": [29, 27],
+        "kind": "sand"
+      },
+      {
+        "cell": [30, 9],
+        "kind": "path"
+      },
+      {
+        "cell": [30, 10],
+        "kind": "path"
+      },
+      {
+        "cell": [30, 18],
+        "kind": "moss"
+      },
+      {
+        "cell": [30, 19],
+        "kind": "moss"
+      },
+      {
+        "cell": [30, 20],
+        "kind": "moss"
+      },
+      {
+        "cell": [30, 22],
+        "kind": "sand"
+      },
+      {
+        "cell": [30, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [30, 26],
+        "kind": "sand"
+      },
+      {
+        "cell": [31, 11],
+        "kind": "path"
+      },
+      {
+        "cell": [31, 17],
+        "kind": "moss"
+      },
+      {
+        "cell": [31, 18],
+        "kind": "moss"
+      },
+      {
+        "cell": [31, 19],
+        "kind": "moss"
+      },
+      {
+        "cell": [31, 20],
+        "kind": "moss"
+      },
+      {
+        "cell": [31, 21],
+        "kind": "moss"
+      },
+      {
+        "cell": [31, 22],
+        "kind": "sand"
+      },
+      {
+        "cell": [31, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 24],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 25],
+        "kind": "water"
+      },
+      {
+        "cell": [31, 26],
+        "kind": "sand"
+      },
+      {
+        "cell": [32, 18],
+        "kind": "moss"
+      },
+      {
+        "cell": [32, 19],
+        "kind": "moss"
+      },
+      {
+        "cell": [32, 20],
+        "kind": "moss"
+      },
+      {
+        "cell": [32, 23],
+        "kind": "sand"
+      },
+      {
+        "cell": [32, 24],
+        "kind": "sand"
+      },
+      {
+        "cell": [32, 25],
+        "kind": "sand"
+      },
+      {
+        "cell": [33, 19],
+        "kind": "moss"
+      }
+    ],
+    "props": [
+      {
+        "cell": [0, 14],
+        "kind": "willow"
+      },
+      {
+        "cell": [1, 11],
+        "kind": "oak"
+      },
+      {
+        "cell": [1, 27],
+        "kind": "oak"
+      },
+      {
+        "cell": [1, 29],
+        "kind": "pine"
+      },
+      {
+        "cell": [2, 3],
+        "kind": "house"
+      },
+      {
+        "cell": [2, 9],
+        "kind": "oak"
+      },
+      {
+        "cell": [3, 10],
+        "kind": "haystack"
+      },
+      {
+        "cell": [3, 13],
+        "kind": "willow"
+      },
+      {
+        "cell": [3, 21],
+        "kind": "pine"
+      },
+      {
+        "cell": [3, 24],
+        "kind": "pine"
+      },
+      {
+        "cell": [3, 28],
+        "kind": "willow"
+      },
+      {
+        "cell": [4, 15],
+        "kind": "pine"
+      },
+      {
+        "cell": [4, 26],
+        "kind": "pine"
+      },
+      {
+        "cell": [5, 13],
+        "kind": "pine"
+      },
+      {
+        "cell": [5, 24],
+        "kind": "pine"
+      },
+      {
+        "cell": [6, 4],
+        "kind": "campfire"
+      },
+      {
+        "cell": [6, 8],
+        "kind": "well"
+      },
+      {
+        "cell": [6, 10],
+        "kind": "pine"
+      },
+      {
+        "cell": [6, 14],
+        "kind": "autumn"
+      },
+      {
+        "cell": [6, 21],
+        "kind": "oak"
+      },
+      {
+        "cell": [6, 27],
+        "kind": "autumn"
+      },
+      {
+        "cell": [7, 19],
+        "kind": "pine"
+      },
+      {
+        "cell": [7, 26],
+        "kind": "autumn"
+      },
+      {
+        "cell": [7, 29],
+        "kind": "oak"
+      },
+      {
+        "cell": [8, 17],
+        "kind": "oak"
+      },
+      {
+        "cell": [9, 1],
+        "kind": "pine"
+      },
+      {
+        "cell": [9, 22],
+        "kind": "bush"
+      },
+      {
+        "cell": [12, 4],
+        "kind": "bush"
+      },
+      {
+        "cell": [14, 0],
+        "kind": "pine"
+      },
+      {
+        "cell": [14, 6],
+        "kind": "signpost"
+      },
+      {
+        "cell": [15, 3],
+        "kind": "oak"
+      },
+      {
+        "cell": [15, 24],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [16, 12],
+        "kind": "bush"
+      },
+      {
+        "cell": [17, 21],
+        "kind": "autumn"
+      },
+      {
+        "cell": [18, 27],
+        "kind": "dead_tree"
+      },
+      {
+        "cell": [19, 4],
+        "kind": "oak"
+      },
+      {
+        "cell": [19, 15],
+        "kind": "willow"
+      },
+      {
+        "cell": [20, 3],
+        "kind": "pine"
+      },
+      {
+        "cell": [20, 6],
+        "kind": "bush"
+      },
+      {
+        "cell": [20, 14],
+        "kind": "autumn"
+      },
+      {
+        "cell": [21, 2],
+        "kind": "pine"
+      },
+      {
+        "cell": [23, 3],
+        "kind": "rock"
+      },
+      {
+        "cell": [23, 11],
+        "kind": "pine"
+      },
+      {
+        "cell": [23, 13],
+        "kind": "oak"
+      },
+      {
+        "cell": [23, 16],
+        "kind": "pine"
+      },
+      {
+        "cell": [24, 2],
+        "kind": "rock"
+      },
+      {
+        "cell": [24, 15],
+        "kind": "oak"
+      },
+      {
+        "cell": [24, 16],
+        "kind": "bush"
+      },
+      {
+        "cell": [25, 3],
+        "kind": "rock"
+      },
+      {
+        "cell": [25, 11],
+        "kind": "autumn"
+      },
+      {
+        "cell": [25, 14],
+        "kind": "willow"
+      },
+      {
+        "cell": [25, 18],
+        "kind": "gravestone"
+      },
+      {
+        "cell": [26, 19],
+        "kind": "gravestone"
+      },
+      {
+        "cell": [26, 25],
+        "kind": "willow"
+      },
+      {
+        "cell": [28, 8],
+        "kind": "bush"
+      },
+      {
+        "cell": [29, 9],
+        "kind": "ruin_wall"
+      },
+      {
+        "cell": [29, 14],
+        "kind": "ruin_pillar"
+      },
+      {
+        "cell": [30, 9],
+        "kind": "ruin_pillar"
+      },
+      {
+        "cell": [30, 12],
+        "kind": "campfire"
+      },
+      {
+        "cell": [30, 22],
+        "kind": "willow"
+      },
+      {
+        "cell": [31, 11],
+        "kind": "obelisk"
+      },
+      {
+        "cell": [31, 21],
+        "kind": "pine"
+      },
+      {
+        "cell": [32, 13],
+        "kind": "chest"
+      },
+      {
+        "cell": [33, 4],
+        "kind": "tower"
+      },
+      {
+        "cell": [33, 10],
+        "kind": "ruin_wall"
+      },
+      {
+        "cell": [33, 14],
+        "kind": "ruin_wall"
+      },
+      {
+        "cell": [33, 17],
+        "kind": "willow"
+      },
+      {
+        "cell": [33, 27],
+        "kind": "autumn"
+      },
+      {
+        "cell": [34, 18],
+        "kind": "oak"
+      },
+      {
+        "cell": [34, 23],
+        "kind": "pine"
+      },
+      {
+        "cell": [35, 17],
+        "kind": "autumn"
+      },
+      {
+        "cell": [35, 21],
+        "kind": "pine"
       }
     ]
   },
@@ -255,23 +1420,14 @@
       "name": "Lyra",
       "kind": "hero",
       "faction": "party",
-      "cell": [
-        4,
-        5
-      ],
+      "cell": [4, 5],
       "hp": 100,
       "max_hp": 100,
       "damage": 18,
       "range": 4,
       "resource": 100,
       "max_resource": 100,
-      "abilities": [
-        "spark",
-        "frost_nova",
-        "stone_curse",
-        "lightning",
-        "fireball"
-      ],
+      "abilities": ["spark", "frost_nova", "stone_curse", "lightning", "fireball", "mend", "blessing"],
       "name_key": "unit.hero_lyra.name"
     },
     {
@@ -279,19 +1435,14 @@
       "name": "Bram",
       "kind": "hero",
       "faction": "party",
-      "cell": [
-        5,
-        6
-      ],
+      "cell": [5, 6],
       "hp": 120,
       "max_hp": 120,
       "damage": 24,
       "range": 1,
       "resource": 60,
       "max_resource": 60,
-      "abilities": [
-        "spark"
-      ],
+      "abilities": ["spark"],
       "name_key": "unit.hero_bram.name"
     },
     {
@@ -299,21 +1450,14 @@
       "name": "Nyx",
       "kind": "hero",
       "faction": "party",
-      "cell": [
-        3,
-        7
-      ],
+      "cell": [3, 7],
       "hp": 85,
       "max_hp": 85,
       "damage": 20,
       "range": 3,
       "resource": 80,
       "max_resource": 80,
-      "abilities": [
-        "spark",
-        "frost_nova",
-        "lightning"
-      ],
+      "abilities": ["spark", "frost_nova", "lightning", "mend"],
       "name_key": "unit.hero_nyx.name"
     },
     {
@@ -321,10 +1465,7 @@
       "name": "Tamsin the Guide",
       "kind": "npc",
       "faction": "neutral",
-      "cell": [
-        9,
-        5
-      ],
+      "cell": [9, 5],
       "hp": 60,
       "max_hp": 60,
       "damage": 0,
@@ -337,10 +1478,7 @@
       "name": "Milo the Trader",
       "kind": "npc",
       "faction": "neutral",
-      "cell": [
-        17,
-        18
-      ],
+      "cell": [17, 18],
       "hp": 60,
       "max_hp": 60,
       "damage": 0,
@@ -353,71 +1491,59 @@
       "name": "Ashfang",
       "kind": "enemy",
       "faction": "wild",
-      "cell": [
-        17,
-        10
-      ],
+      "cell": [17, 10],
       "hp": 54,
       "max_hp": 54,
       "damage": 12,
       "range": 1,
       "abilities": [],
-      "name_key": "unit.enemy_ashfang.name"
+      "name_key": "unit.enemy_ashfang.name",
+      "aggro_range": 7.0
     },
     {
       "id": "enemy_mossling",
       "name": "Mossling",
       "kind": "enemy",
       "faction": "wild",
-      "cell": [
-        19,
-        11
-      ],
+      "cell": [19, 11],
       "hp": 42,
       "max_hp": 42,
       "damage": 10,
       "range": 1,
       "abilities": [],
-      "name_key": "unit.enemy_mossling.name"
+      "name_key": "unit.enemy_mossling.name",
+      "aggro_range": 7.0
     },
     {
       "id": "enemy_wisp",
       "name": "Blue Wisp",
       "kind": "enemy",
       "faction": "wild",
-      "cell": [
-        15,
-        15
-      ],
+      "cell": [15, 15],
       "hp": 36,
       "max_hp": 36,
       "damage": 14,
       "range": 3,
       "abilities": [],
-      "name_key": "unit.enemy_wisp.name"
+      "name_key": "unit.enemy_wisp.name",
+      "aggro_range": 7.0
     },
     {
       "id": "enemy_briar",
       "name": "Briar Guard",
       "kind": "enemy",
       "faction": "wild",
-      "cell": [
-        20,
-        7
-      ],
+      "cell": [20, 7],
       "hp": 64,
       "max_hp": 64,
       "damage": 16,
       "range": 1,
       "abilities": [],
-      "name_key": "unit.enemy_briar.name"
+      "name_key": "unit.enemy_briar.name",
+      "aggro_range": 7.0
     }
   ],
-  "party": [
-    "hero_lyra",
-    "hero_bram",
-    "hero_nyx"
-  ],
+  "party": ["hero_lyra", "hero_bram", "hero_nyx"],
   "abilities": [
     {
       "id": "spark",
@@ -525,13 +1651,42 @@
       "id": "dialogue_tamsin",
       "speaker_id": "npc_tamsin",
       "text_key": "dialogue.tamsin.greeting",
-      "text": "The moss trail is safe again. Ashfang still prowls the old stones."
+      "text": "The moss trail is safe again. Ashfang still prowls the old stones.",
+      "lines": [
+        {
+          "speaker_id": "npc_tamsin",
+          "text_key": "dialogue.tamsin.greeting",
+          "text": "The moss trail is safe again. Ashfang still prowls the old stones."
+        },
+        {
+          "speaker_id": "hero_lyra",
+          "text_key": "dialogue.lyra.reply_tamsin",
+          "text": "Then we will drive it from the ruins before dusk."
+        },
+        {
+          "speaker_id": "npc_tamsin",
+          "text_key": "dialogue.tamsin.warning",
+          "text": "Mind the river bridge — and come back alive."
+        }
+      ]
     },
     {
       "id": "dialogue_milo",
       "speaker_id": "npc_milo",
       "text_key": "dialogue.milo.greeting",
-      "text": "Keep your gear ready for the road ahead."
+      "text": "Keep your gear ready for the road ahead.",
+      "lines": [
+        {
+          "speaker_id": "npc_milo",
+          "text_key": "dialogue.milo.greeting",
+          "text": "Keep your gear ready for the road ahead."
+        },
+        {
+          "speaker_id": "hero_bram",
+          "text_key": "dialogue.bram.reply_milo",
+          "text": "Our blades are ready, trader."
+        }
+      ]
     }
   ],
   "quests": [
@@ -539,10 +1694,7 @@
       "id": "quest_green_march",
       "title_key": "quest.green_march.title",
       "title": "The Green March",
-      "stages": [
-        "speak_to_guide",
-        "clear_ashfang"
-      ],
+      "stages": ["speak_to_guide", "clear_ashfang"],
       "initial_stage": "speak_to_guide"
     }
   ],
@@ -581,7 +1733,10 @@
       "stackable": false,
       "max_stack": 1,
       "equip_slot": "weapon",
-      "armor_bonus": 0
+      "armor_bonus": 0,
+      "damage_bonus": 4,
+      "weight": 2.5,
+      "durability_max": 60
     },
     {
       "id": "item_iron_armor",
@@ -590,13 +1745,59 @@
       "stackable": false,
       "max_stack": 1,
       "equip_slot": "armor",
-      "armor_bonus": 3
+      "armor_bonus": 3,
+      "weight": 9.0,
+      "durability_max": 80
+    },
+    {
+      "id": "item_healing_potion",
+      "name_key": "item.healing_potion.name",
+      "name": "Healing Potion",
+      "stackable": true,
+      "max_stack": 9,
+      "equip_slot": "",
+      "armor_bonus": 0,
+      "heal_amount": 45,
+      "weight": 0.4
+    },
+    {
+      "id": "item_mana_potion",
+      "name_key": "item.mana_potion.name",
+      "name": "Mana Potion",
+      "stackable": true,
+      "max_stack": 9,
+      "equip_slot": "",
+      "armor_bonus": 0,
+      "mana_amount": 30,
+      "weight": 0.4
     }
   ],
   "shop_stock": [
-    {"item_def_id": "item_moss_charm", "buy_price": 24, "sell_price": 10},
-    {"item_def_id": "item_copper_blade", "buy_price": 55, "sell_price": 24},
-    {"item_def_id": "item_iron_armor", "buy_price": 90, "sell_price": 40}
+    {
+      "item_def_id": "item_moss_charm",
+      "buy_price": 24,
+      "sell_price": 10
+    },
+    {
+      "item_def_id": "item_copper_blade",
+      "buy_price": 55,
+      "sell_price": 24
+    },
+    {
+      "item_def_id": "item_iron_armor",
+      "buy_price": 90,
+      "sell_price": 40
+    },
+    {
+      "item_def_id": "item_healing_potion",
+      "buy_price": 30,
+      "sell_price": 12
+    },
+    {
+      "item_def_id": "item_mana_potion",
+      "buy_price": 35,
+      "sell_price": 14
+    }
   ],
   "starting_inventory": [
     {
@@ -605,9 +1806,105 @@
       "instance_id": "item_start_moss_charm",
       "quantity": 1,
       "equip": true
+    },
+    {
+      "owner_id": "hero_nyx",
+      "item_def_id": "item_healing_potion",
+      "instance_id": "item_start_potions",
+      "quantity": 2,
+      "equip": false
     }
   ],
   "localization_keys": [
+    "ui.town.inn_quest",
+    "event.hero_downed",
+    "event.chest_opened",
+    "event.chest_failed",
+    "event.charm_expired",
+    "event.charm_broken",
+    "status.charmed",
+    "item.unique.quiet_road_blade.name",
+    "item.unique.vesel_wall_shield.name",
+    "item.unique.ash_dawn_bow.name",
+    "item.unique.seven_roads_amulet.name",
+    "item.set.roadwarden_helm.name",
+    "item.set.roadwarden_mail.name",
+    "item.set.roadwarden_boots.name",
+    "item.set.quiet_dawn_robe.name",
+    "item.set.quiet_dawn_hood.name",
+    "item.set.quiet_dawn_ring.name",
+    "inn.quest.delivery",
+    "inn.quest.caravan",
+    "inn.quest.defense",
+    "inn.quest.escort",
+    "inn.quest.nest",
+    "inn.quest.lost",
+    "combat.miss",
+    "status.stunned",
+    "ability.mage_fire_arrow.name",
+    "ability.ice_missile.name",
+    "ability.stone_missile.name",
+    "ability.curse.name",
+    "ability.wall_of_earth.name",
+    "ability.prismatic_spray.name",
+    "ability.animate_dead.name",
+    "ui.order.offensive",
+    "ui.order.offensive_none",
+    "event.wall_raised",
+    "event.unit_summoned",
+    "event.blizzard_started",
+    "ui.forge_enchant",
+    "ui.forge_enchanted",
+    "ui.forge_enchant_failed",
+    "ui.scroll_target_hint",
+    "ui.scroll_used",
+    "ui.town.train",
+    "ui.town.contract",
+    "ui.attr.body",
+    "ui.attr.reaction",
+    "ui.attr.mind",
+    "ui.attr.spirit",
+    "item.potion_hp.name",
+    "item.potion_hp_big.name",
+    "item.potion_mp.name",
+    "item.potion_antipoison.name",
+    "item.potion_regen.name",
+    "item.potion_fighter.name",
+    "item.potion_mage.name",
+    "item.potion_mana_regen.name",
+    "item.elixir_body.name",
+    "item.elixir_mind.name",
+    "item.elixir_reaction.name",
+    "item.elixir_spirit.name",
+    "item.scroll_mend.name",
+    "item.scroll_fireball.name",
+    "item.scroll_lightning.name",
+    "item.scroll_blessing.name",
+    "item.scroll_stoneskin.name",
+    "item.scroll_wall_of_earth.name",
+    "item.scroll_animate_dead.name",
+    "item.scroll_blizzard.name",
+    "item.scroll_elven_mend.name",
+    "item.scroll_elven_fireball.name",
+    "item.scroll_elven_lightning.name",
+    "item.scroll_elven_prismatic.name",
+    "status.regen",
+    "status.mana_regen",
+    "status.fighter",
+    "status.mage_power",
+    "status.antipoison",
+    "status.poisoned",
+    "status.cursed",
+    "status.slowed",
+    "ui.voice.select",
+    "ui.voice.move",
+    "ui.voice.attack",
+    "ui.voice.cast",
+    "ui.voice.hurt",
+    "ui.voice.low_health",
+    "ui.voice.death",
+    "ui.voice.join",
+    "ui.voice.victory",
     "ability.error.choose_hostile",
     "ability.error.invalid_target",
     "ability.error.line_of_sight_blocked",
@@ -626,19 +1923,44 @@
     "status.petrified",
     "dialogue.milo.greeting",
     "dialogue.tamsin.greeting",
+    "ui.imported_mission_title",
+    "ui.imported_mission_subtitle",
+    "ui.briefing.objective.script",
+    "ui.imported_hostile",
+    "ui.imported_neutral",
+    "event.script_message",
+    "event.script_victory",
+    "event.script_defeat",
+    "event.script_gold",
+    "event.script_diplomacy",
+    "event.script_unsupported",
+    "event.script_budget_exhausted",
+    "event.script_sack_dropped",
+    "event.script_unit_moved",
+    "event.script_group_order",
+    "event.script_cast",
+    "event.script_trap",
+    "event.script_trap_set",
+    "event.script_objective",
+    "event.gate_opened",
+    "event.gate_closed",
+    "event.wave_arrived",
+    "event.route_started",
+    "event.caravan_arrived",
+    "event.escort_arrived",
     "event.ability_hit",
     "event.ability_rejected",
     "event.ability_target_invalid",
-		"event.ai_advance",
-		"event.ai_attack",
-		"event.ai_lethal_warning",
-		"event.ai_target_defeated",
-		"event.ai_wait",
-		"event.command_unknown",
-		"event.command_inactive_hero",
-		"event.enemy_defeated",
-		"event.interaction_choose_npc",
-		"event.interaction_dialogue",
+    "event.ai_advance",
+    "event.ai_attack",
+    "event.ai_lethal_warning",
+    "event.ai_target_defeated",
+    "event.ai_wait",
+    "event.command_unknown",
+    "event.command_inactive_hero",
+    "event.enemy_defeated",
+    "event.interaction_choose_npc",
+    "event.interaction_dialogue",
     "event.interaction_move_adjacent",
     "event.interaction_no_dialogue",
     "event.interaction_requires_hero",
@@ -657,6 +1979,8 @@
     "item.moss_charm.name",
     "item.copper_blade.name",
     "item.iron_armor.name",
+    "item.healing_potion.name",
+    "item.mana_potion.name",
     "quest.green_march.title",
     "status.chilled",
     "ui.cancel",
@@ -703,6 +2027,14 @@
     "ui.town.intro",
     "ui.town.market",
     "ui.town.return",
+    "ui.town.quest_accept",
+    "ui.town.quest_turn_in",
+    "ui.town.quest_active",
+    "ui.town.quest_claimed",
+    "ui.town.quest_none",
+    "ui.town.quest_accepted",
+    "ui.town.quest_reward",
+    "ui.town.quest_not_ready",
     "ui.town.title",
     "ui.town.back_to_plaza",
     "ui.town.tavern_intro",
@@ -720,32 +2052,32 @@
     "ui.load",
     "ui.load_failed",
     "ui.menu",
-	    "ui.menu_continue",
-		    "ui.map_switch",
-		    "ui.map_switch_reset",
-		    "ui.map_switch_action",
-		    "ui.map_switch_confirm",
-			"ui.party",
-			"ui.party_health",
-			"ui.party_resource",
-			"ui.party_active",
-			"ui.party_inactive",
-			"ui.party_select_all",
-			"ui.party_select_all_tooltip",
-			"ui.party_clear_all_tooltip",
-			"ui.party_selected_all",
-			"ui.no_active_heroes",
-			"ui.hero_inspect",
-			"ui.hero_inspect_tooltip",
-			"ui.mission.title",
-		    "ui.mission_loaded",
-		    "ui.mission_picker",
-	    "ui.mission_ready",
-	    "ui.mission_subtitle",
-	    "ui.mission_switch_action",
-	    "ui.mission_switch_confirm",
-	    "ui.mission_switch_reset",
-	    "ui.move_next_to_npc",
+    "ui.menu_continue",
+    "ui.map_switch",
+    "ui.map_switch_reset",
+    "ui.map_switch_action",
+    "ui.map_switch_confirm",
+    "ui.party",
+    "ui.party_health",
+    "ui.party_resource",
+    "ui.party_active",
+    "ui.party_inactive",
+    "ui.party_select_all",
+    "ui.party_select_all_tooltip",
+    "ui.party_clear_all_tooltip",
+    "ui.party_selected_all",
+    "ui.no_active_heroes",
+    "ui.hero_inspect",
+    "ui.hero_inspect_tooltip",
+    "ui.mission.title",
+    "ui.mission_loaded",
+    "ui.mission_picker",
+    "ui.mission_ready",
+    "ui.mission_subtitle",
+    "ui.mission_switch_action",
+    "ui.mission_switch_confirm",
+    "ui.mission_switch_reset",
+    "ui.move_next_to_npc",
     "ui.no_hostile_in_range",
     "ui.no_save",
     "ui.pause",
@@ -786,25 +2118,28 @@
     "ui.briefing.legend.enemy",
     "ui.briefing.legend.npc",
     "ui.briefing.legend.start",
+    "ui.briefing.objective.pull_lever",
+    "ui.briefing.objective.caravan",
+    "ui.briefing.objective.escort",
     "ui.briefing.objective.defeat",
     "ui.briefing.objective.meet",
     "ui.briefing.objectives",
     "ui.briefing.objectives.empty",
     "ui.briefing.open",
-	    "ui.briefing.preview",
-	    "ui.briefing.start",
-	    "ui.briefing.title",
-	    "ui.summary.title",
-	    "ui.summary.victory",
-	    "ui.summary.defeat",
-	    "ui.summary.enemies",
-	    "ui.summary.quests",
-	    "ui.summary.campaign_complete",
-	    "ui.summary.next",
-	    "ui.summary.finish",
-	    "ui.summary.retry",
-	    "ui.summary.close",
-	    "unit.enemy_ashfang.name",
+    "ui.briefing.preview",
+    "ui.briefing.start",
+    "ui.briefing.title",
+    "ui.summary.title",
+    "ui.summary.victory",
+    "ui.summary.defeat",
+    "ui.summary.enemies",
+    "ui.summary.quests",
+    "ui.summary.campaign_complete",
+    "ui.summary.next",
+    "ui.summary.finish",
+    "ui.summary.retry",
+    "ui.summary.close",
+    "unit.enemy_ashfang.name",
     "unit.enemy_briar.name",
     "unit.enemy_mossling.name",
     "unit.enemy_wisp.name",
@@ -813,7 +2148,80 @@
     "unit.hero_nyx.name",
     "unit.npc_milo.name",
     "unit.npc_tamsin.name",
-    "ability.fireball.name"
+    "ability.fireball.name",
+    "event.attack_ordered",
+    "event.attack_move_ordered",
+    "event.stance_changed",
+    "ui.attack_move_hint",
+    "ui.stance_aggressive",
+    "ui.stance_defensive",
+    "ui.stance_hold",
+    "ui.order.attack_move",
+    "ui.order.stop",
+    "ui.order.hold",
+    "ui.order.speed",
+    "ui.objective.complete",
+    "dialogue.lyra.reply_tamsin",
+    "dialogue.tamsin.warning",
+    "dialogue.bram.reply_milo",
+    "ui.dialogue.next",
+    "ui.dialogue.close",
+    "ui.use_item",
+    "ui.item_used",
+    "ui.item_use_failed",
+    "ui.shop.damage_bonus",
+    "ui.shop.heal_amount",
+    "ui.shop.mana_amount",
+    "ui.equipment_totals",
+    "ui.shield_slot",
+    "ui.helm_slot",
+    "ui.boots_slot",
+    "ui.item_broken",
+    "ability.error.choose_ally",
+    "event.ability_heal",
+    "event.ai_cast",
+    "event.autocast_changed",
+    "event.burning_tick",
+    "event.boss_phase",
+    "event.hero_defeated",
+    "status.burning",
+    "status.blessed",
+    "status.armored",
+    "ui.order.autocast",
+    "ui.town.heal_party",
+    "ui.town.repair_all",
+    "ui.town.learn_spell",
+    "ui.town.storage",
+    "ui.ack.move_3",
+    "ui.ack.move_2",
+    "ui.ack.move_1",
+    "ui.settings.slot_empty",
+    "ui.settings.slot_saved",
+    "ui.build.scout",
+    "ui.build.mage",
+    "ui.build.warrior",
+    "ui.build.balanced",
+    "ui.settings.hero_build",
+    "ui.town.hire",
+    "ui.town.hired",
+    "ui.town.service_done",
+    "ui.town.service_failed",
+    "ui.settings.difficulty",
+    "ui.settings.autocast",
+    "ui.settings.ui_scale",
+    "ui.settings.high_contrast",
+    "ui.settings.reduce_flashes",
+    "ui.settings.save_slot",
+    "ui.difficulty.easy",
+    "ui.difficulty.normal",
+    "ui.difficulty.hard",
+    "ui.on",
+    "ui.off",
+    "ui.mission_locked",
+    "dialogue.joining.nyx.1",
+    "dialogue.joining.nyx.2",
+    "dialogue.joining.nyx.3",
+    "ui.settings.sound"
   ],
   "mission_rules": {
     "victory": "eliminate_all_enemies",

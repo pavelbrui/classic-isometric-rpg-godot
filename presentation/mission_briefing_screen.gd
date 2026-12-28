@@ -319,9 +319,16 @@ func _objective_texts() -> Array[String]:
 			var target_id := str(stage_trigger.get("source_id", "")) if event_type == "interaction" else str(stage_trigger.get("target_id", ""))
 			var target_name := _localized_unit_name(target_id)
 			if event_type == "interaction":
-				result.append(tr("ui.briefing.objective.meet") % [target_name])
+				if str(stage_trigger.get("action", "")) == "open_gate":
+					result.append(tr("ui.briefing.objective.pull_lever"))
+				else:
+					result.append(tr("ui.briefing.objective.meet") % [target_name])
 			elif event_type == "enemy_defeated":
 				result.append(tr("ui.briefing.objective.defeat") % [target_name])
+			elif event_type == "caravan_arrived":
+				result.append(tr("ui.briefing.objective.caravan") % [target_name])
+			elif event_type == "escort_arrived":
+				result.append(tr("ui.briefing.objective.escort") % [target_name])
 	if result.is_empty():
 		result.append(tr("ui.briefing.objectives.empty"))
 	return result

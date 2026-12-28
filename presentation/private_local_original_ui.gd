@@ -11,6 +11,12 @@ signal sell_requested(owner_id: String, instance_id: String)
 signal equip_requested(owner_id: String, instance_id: String)
 signal unequip_requested(owner_id: String, slot: String)
 signal armor_upgrade_requested(owner_id: String, instance_id: String)
+signal enchant_requested(owner_id: String, instance_id: String)
+signal use_item_requested(owner_id: String, instance_id: String)
+signal town_service_requested(service_id: String)
+signal hire_mercenary_requested(merc_id: String)
+signal town_quest_requested(giver_id: String)
+signal setting_cycle_requested(setting_id: String)
 signal camera_zoom_changed(value: float)
 signal camera_zoom_reset_requested
 signal simulation_speed_changed(value: float)
@@ -24,6 +30,9 @@ const ORIGINAL_DOCK_MIN_SIZE := Vector2(1280.0, 650.0)
 const CAMERA_ZOOM_DEFAULT := 0.82
 const ForgeSystemScript = preload("res://simulation/forge_system.gd")
 const TownHubWorldScript = preload("res://presentation/town_hub_world.gd")
+const TownSystemScript = preload("res://simulation/town_system.gd")
+const EquipmentFigureScript = preload("res://presentation/equipment_figure.gd")
+const EnchantScript = preload("res://simulation/enchant.gd")
 const SHOP_CATEGORY_IDS := ["all", "armor", "weapon", "charm", "other"]
 const SHOP_CATEGORY_LABEL_KEYS := {
 	"all": "ui.shop.category.all",
@@ -58,6 +67,18 @@ var town_market_button: Button
 var town_forge_button: Button
 var town_tavern_button: Button
 var town_return_button: Button
+var town_heal_button: Button
+var town_repair_button: Button
+var town_learn_button: Button
+var town_storage_button: Button
+var town_mercenary_buttons: Dictionary = {}
+var town_quest_label: Label
+var town_quest_button: Button
+var town_train_buttons: Dictionary = {}
+var town_contract_button: Button
+var town_inn_button: Button
+var town_inn_label: Label
+var current_town_id: String = "plagat"
 var town_actions_grid: GridContainer
 var town_viewport_container: SubViewportContainer
 var town_viewport: SubViewport
@@ -80,6 +101,7 @@ var current_page_name: String = ""
 var trade_owner_picker: OptionButton
 var shop_category_picker: OptionButton
 var equipment_owner_picker: OptionButton
+var equipment_figure: Control
 var trade_gold_label: Label
 var shop_stock_list: Control
 var shop_bag_list: Control
@@ -93,6 +115,7 @@ var settings_zoom_slider: HSlider
 var settings_zoom_label: Label
 var settings_reset_button: Button
 var settings_note_label: Label
+var settings_cycle_buttons: Dictionary = {}
 var selected_owner_id: String = "hero_lyra"
 var current_state: Variant
 var current_mission_view: Variant
@@ -235,9 +258,9 @@ func _build_town_page() -> void:
 	town_viewport_container = SubViewportContainer.new()
 	town_viewport_container.name = "TownHub3D"
 	town_viewport_container.stretch = false
-	town_viewport_container.custom_minimum_size = Vector2(0, 390)
+	town_viewport_container.custom_minimum_size = Vector2(0, 170)
 	town_viewport_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	town_viewport_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	town_viewport_container.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	town_viewport = SubViewport.new()
 	town_viewport.name = "TownRenderViewport"
 	town_viewport.size = Vector2i.ONE
@@ -252,32 +275,88 @@ func _build_town_page() -> void:
 	town_viewport_container.resized.connect(_resize_town_viewport)
 	page_column.add_child(town_viewport_container)
 	town_intro_label = _make_body_label("TownIntro")
-	town_intro_label.custom_minimum_size.y = 52
+	town_intro_label.custom_minimum_size.y = 32
 	page_column.add_child(town_intro_label)
 	town_actions_grid = GridContainer.new()
 	town_actions_grid.name = "TownActions"
 	town_actions_grid.columns = 2
 	town_actions_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_actions_grid.add_theme_constant_override("h_separation", 8)
-	town_actions_grid.add_theme_constant_override("v_separation", 8)
+	town_actions_grid.add_theme_constant_override("v_separation", 6)
 	page_column.add_child(town_actions_grid)
+	town_quest_label = _make_body_label("TownQuestText")
+	town_quest_label.custom_minimum_size.y = 32
+	page_column.add_child(town_quest_label)
+	town_quest_button = _make_menu_button("TownQuest")
+	town_quest_button.custom_minimum_size.y = 40
+	town_quest_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_quest_button.pressed.connect(func():
+		var giver: Dictionary = TownSystemScript.quest_giver_for_town(current_town_id)
+		if not giver.is_empty():
+			town_quest_requested.emit(str(giver.id)))
+	page_column.add_child(town_quest_button)
 	town_market_button = _make_menu_button("TownMarket")
-	town_market_button.custom_minimum_size.y = 56
+	town_market_button.custom_minimum_size.y = 40
 	town_market_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_market_button.pressed.connect(func(): open_page_requested.emit("trade"))
 	town_actions_grid.add_child(town_market_button)
 	town_forge_button = _make_menu_button("TownForge")
-	town_forge_button.custom_minimum_size.y = 56
+	town_forge_button.custom_minimum_size.y = 40
 	town_forge_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_forge_button.pressed.connect(func(): open_page_requested.emit("equipment"))
 	town_actions_grid.add_child(town_forge_button)
 	town_tavern_button = _make_menu_button("TownTavern")
-	town_tavern_button.custom_minimum_size.y = 56
+	town_tavern_button.custom_minimum_size.y = 40
 	town_tavern_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_tavern_button.pressed.connect(_toggle_town_location)
 	town_actions_grid.add_child(town_tavern_button)
+	town_heal_button = _make_menu_button("TownHeal")
+	town_heal_button.custom_minimum_size.y = 40
+	town_heal_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_heal_button.pressed.connect(func(): town_service_requested.emit("heal_party"))
+	town_actions_grid.add_child(town_heal_button)
+	town_repair_button = _make_menu_button("TownRepair")
+	town_repair_button.custom_minimum_size.y = 40
+	town_repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_repair_button.pressed.connect(func(): town_service_requested.emit("repair_all"))
+	town_actions_grid.add_child(town_repair_button)
+	town_learn_button = _make_menu_button("TownLearn")
+	town_learn_button.custom_minimum_size.y = 40
+	town_learn_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_learn_button.pressed.connect(func(): town_service_requested.emit("learn_spell"))
+	town_actions_grid.add_child(town_learn_button)
+	town_storage_button = _make_menu_button("TownStorage")
+	town_storage_button.custom_minimum_size.y = 40
+	town_storage_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_storage_button.pressed.connect(func(): town_service_requested.emit("storage"))
+	town_actions_grid.add_child(town_storage_button)
+	for merc_id in ["merc_scout", "merc_guard", "merc_archer", "merc_mage", "merc_cleric", "merc_knight"]:
+		var merc_button := _make_menu_button("Hire_" + merc_id)
+		merc_button.custom_minimum_size.y = 36
+		merc_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		merc_button.pressed.connect(func(): hire_mercenary_requested.emit(merc_id))
+		town_actions_grid.add_child(merc_button)
+		town_mercenary_buttons[merc_id] = merc_button
+	for attr in ["body", "reaction", "mind", "spirit"]:
+		var train_button := _make_menu_button("TownTrain_" + attr)
+		train_button.custom_minimum_size.y = 36
+		train_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var service_id: String = "train_" + str(attr)
+		train_button.pressed.connect(func(): town_service_requested.emit(service_id))
+		town_actions_grid.add_child(train_button)
+		town_train_buttons[attr] = train_button
+	town_contract_button = _make_menu_button("TownContract")
+	town_contract_button.custom_minimum_size.y = 36
+	town_contract_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_contract_button.pressed.connect(func(): town_service_requested.emit("contract"))
+	town_actions_grid.add_child(town_contract_button)
+	town_inn_button = _make_menu_button("TownInn")
+	town_inn_button.custom_minimum_size.y = 36
+	town_inn_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	town_inn_button.pressed.connect(func(): town_service_requested.emit("inn_quest"))
+	town_actions_grid.add_child(town_inn_button)
 	town_return_button = _make_menu_button("TownReturn")
-	town_return_button.custom_minimum_size.y = 56
+	town_return_button.custom_minimum_size.y = 40
 	town_return_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_return_button.pressed.connect(func(): close_requested.emit())
 	town_actions_grid.add_child(town_return_button)
@@ -350,6 +429,10 @@ func _build_equipment_page() -> void:
 	equipment_owner_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	equipment_owner_picker.item_selected.connect(_on_equipment_owner_selected)
 	page_column.add_child(equipment_owner_picker)
+	equipment_figure = EquipmentFigureScript.new()
+	equipment_figure.name = "EquipmentFigure"
+	equipment_figure.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page_column.add_child(equipment_figure)
 	var armor_header := HBoxContainer.new()
 	armor_header.alignment = BoxContainer.ALIGNMENT_CENTER
 	page_column.add_child(armor_header)
@@ -397,6 +480,11 @@ func _build_settings_page() -> void:
 	settings_locale_button = _make_menu_button("SettingsLanguage")
 	settings_locale_button.pressed.connect(func(): language_requested.emit())
 	page_column.add_child(settings_locale_button)
+	for setting_id in ["difficulty", "autocast", "ui_scale", "high_contrast", "reduce_flashes", "save_slot", "sound", "hero_build"]:
+		var cycle_button := _make_menu_button("Settings_" + setting_id)
+		cycle_button.pressed.connect(func(): setting_cycle_requested.emit(setting_id))
+		page_column.add_child(cycle_button)
+		settings_cycle_buttons[setting_id] = cycle_button
 	settings_speed_label = _make_body_label("SettingsSpeedLabel")
 	page_column.add_child(settings_speed_label)
 	settings_speed_slider = HSlider.new()
@@ -620,7 +708,7 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		page.position = (viewport_size - page_size) * 0.5
 		var page_scroll := page.get_child(0) as ScrollContainer
 		if page_scroll != null:
-			page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if is_phone else ScrollContainer.SCROLL_MODE_DISABLED
+			page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		if page.visible:
 			call_deferred("_fit_open_page", page_name)
 	if trade_owner_picker != null:
@@ -662,11 +750,11 @@ func _update_town_responsive_layout() -> void:
 	if town_viewport_container == null:
 		return
 	var compact_phone_landscape := is_phone_layout and current_viewport_size.x > current_viewport_size.y
-	town_viewport_container.custom_minimum_size.y = 164.0 if compact_phone_landscape else 620.0 if is_phone_layout else 390.0
+	town_viewport_container.custom_minimum_size.y = 164.0 if compact_phone_landscape else 620.0 if is_phone_layout else 170.0
 	if town_intro_label != null:
-		town_intro_label.custom_minimum_size.y = 36.0 if compact_phone_landscape else 50.0 if is_phone_layout else 52.0
+		town_intro_label.custom_minimum_size.y = 36.0 if compact_phone_landscape else 50.0 if is_phone_layout else 32.0
 		town_intro_label.add_theme_font_size_override("font_size", 20 if is_phone_layout else 18)
-	var button_height := 82.0 if compact_phone_landscape else 68.0 if is_phone_layout else 56.0
+	var button_height := 82.0 if compact_phone_landscape else 68.0 if is_phone_layout else 40.0
 	var button_font := 22 if compact_phone_landscape else 20 if is_phone_layout else 18
 	for button in [town_market_button, town_forge_button, town_tavern_button, town_return_button]:
 		if button != null:
@@ -723,7 +811,7 @@ func _refresh_shop_category_labels() -> void:
 
 func _shop_category_for(definition: Variant) -> String:
 	var slot := str(definition.equip_slot)
-	return slot if slot in ["armor", "weapon", "charm"] else "other"
+	return slot if slot in ["armor", "weapon", "charm"] else "armor" if slot in ["shield", "helm", "boots"] else "other"
 
 func _shop_category_matches(definition: Variant) -> bool:
 	return selected_shop_category == "all" or _shop_category_for(definition) == selected_shop_category
@@ -768,6 +856,7 @@ func refresh_gameplay_windows(state: Variant, mission_view: Variant, gold: int, 
 	if settings_zoom_slider != null:
 		settings_zoom_slider.set_value_no_signal(current_zoom)
 	_update_settings_labels()
+	_refresh_town_labels()
 
 func _refresh_trade_lists() -> void:
 	if current_state == null or shop_stock_list == null:
@@ -802,7 +891,13 @@ func _refresh_trade_lists() -> void:
 		text_column.add_child(name_label)
 		var detail_label := _make_body_label("ShopItemDetails")
 		var equip_slot := str(definition.equip_slot)
-		if equip_slot == "armor" and int(definition.armor_bonus) > 0:
+		if equip_slot == "weapon" and int(definition.damage_bonus) > 0:
+			detail_label.text = tr("ui.shop.damage_bonus") % int(definition.damage_bonus)
+		elif int(definition.heal_amount) > 0:
+			detail_label.text = tr("ui.shop.heal_amount") % int(definition.heal_amount)
+		elif int(definition.mana_amount) > 0:
+			detail_label.text = tr("ui.shop.mana_amount") % int(definition.mana_amount)
+		elif int(definition.armor_bonus) > 0:
 			detail_label.text = tr("ui.shop.armor_bonus") % int(definition.armor_bonus)
 		elif equip_slot in ["armor", "weapon", "charm"]:
 			detail_label.text = tr("ui.shop.equipment_slot") % _slot_label(equip_slot)
@@ -830,7 +925,7 @@ func _refresh_trade_lists() -> void:
 		buy_button.disabled = current_gold < int(stock.buy_price)
 		buy_button.pressed.connect(func(): buy_requested.emit(selected_owner_id, item_id))
 		actions.add_child(buy_button)
-		if equip_slot in ["armor", "weapon", "charm"]:
+		if not equip_slot.is_empty():
 			var buy_and_equip_button := _make_menu_button("BuyAndEquip_" + item_id)
 			buy_and_equip_button.text = tr("ui.buy_and_equip")
 			buy_and_equip_button.custom_minimum_size = Vector2(126, 40) if is_phone_layout else Vector2(156, 44)
@@ -909,7 +1004,7 @@ func _refresh_equipment_lists() -> void:
 	for item_value in snapshot.get("items", []):
 		items_by_id[str(item_value.get("id", ""))] = item_value
 	var equipped: Dictionary = snapshot.get("equipped", {})
-	var slots := ["armor", "weapon", "charm"]
+	var slots := ["weapon", "shield", "armor", "helm", "boots", "charm"]
 	for slot in slots:
 		var instance_id := str(equipped.get(slot, ""))
 		var line := HBoxContainer.new()
@@ -924,9 +1019,18 @@ func _refresh_equipment_lists() -> void:
 		else:
 			var item_record: Dictionary = items_by_id[instance_id]
 			var definition = current_state.item_defs_by_id.get(str(item_record.get("item_def_id", "")))
-			var bonus := int(definition.armor_bonus) + int(item_record.get("upgrade_level", 0)) if definition != null else 0
+			var bonus := 0
+			if definition != null and int(item_record.get("durability", -1)) != 0:
+				bonus = int(definition.damage_bonus) if slot == "weapon" else int(definition.armor_bonus) + int(item_record.get("upgrade_level", 0))
 			var item_name := tr(str(definition.name_key)) if definition != null else instance_id
-			line_label.text = "%s: %s%s" % [_slot_label(slot), item_name, " (+%d)" % bonus if bonus > 0 else ""]
+			var broken := " [%s]" % tr("ui.item_broken") if int(item_record.get("durability", -1)) == 0 else ""
+			var effects: Array = []
+			if definition != null:
+				effects.append_array(definition.enchantments)
+			if typeof(item_record.get("enchantments", null)) == TYPE_ARRAY:
+				effects.append_array(item_record.enchantments)
+			var enchant_text := " ✦ " + EnchantScript.summary(effects) if not effects.is_empty() else ""
+			line_label.text = "%s: %s%s%s%s" % [_slot_label(slot), item_name, " (+%d)" % bonus if bonus > 0 else "", broken, enchant_text]
 		line.add_child(line_label)
 		if not instance_id.is_empty():
 			var remove_button := _make_menu_button("Unequip_" + slot)
@@ -935,6 +1039,12 @@ func _refresh_equipment_lists() -> void:
 			remove_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
 			remove_button.pressed.connect(func(): unequip_requested.emit(selected_owner_id, slot))
 			line.add_child(remove_button)
+			var enchant_button := _make_menu_button("Enchant_" + slot)
+			enchant_button.text = tr("ui.forge_enchant")
+			enchant_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(118, 42)
+			enchant_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+			enchant_button.pressed.connect(func(): enchant_requested.emit(selected_owner_id, instance_id))
+			line.add_child(enchant_button)
 			var slot_item_record: Dictionary = items_by_id.get(instance_id, {})
 			var slot_definition = current_state.item_defs_by_id.get(str(slot_item_record.get("item_def_id", "")))
 			if slot_definition != null and str(slot_definition.equip_slot) == "armor":
@@ -952,7 +1062,9 @@ func _refresh_equipment_lists() -> void:
 				upgrade_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
 				line.add_child(upgrade_button)
 		equipment_slot_list.add_child(line)
-	armor_value_label.text = tr("ui.armor") % current_state.armor_bonus_for(selected_owner_id)
+	if equipment_figure != null and equipment_figure.has_method("set_figure"):
+		equipment_figure.set_figure(selected_owner_id, current_state.equipment_figure(selected_owner_id))
+	armor_value_label.text = tr("ui.equipment_totals") % [current_state.armor_bonus_for(selected_owner_id), current_state.damage_bonus_for(selected_owner_id), String.num(current_state.carried_weight(selected_owner_id), 1)]
 
 	_clear_children(equipment_item_list)
 	var items: Array = snapshot.get("items", []).duplicate(true)
@@ -982,6 +1094,13 @@ func _refresh_equipment_lists() -> void:
 		item_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
 		item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(item_label)
+		if definition.is_consumable():
+			var use_button := _make_menu_button("Use_" + instance_id)
+			use_button.text = tr("ui.use_item")
+			use_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(108, 42)
+			use_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+			use_button.pressed.connect(func(): use_item_requested.emit(selected_owner_id, instance_id))
+			row.add_child(use_button)
 		if not str(definition.equip_slot).is_empty():
 			var equip_button := _make_menu_button("Equip_" + instance_id)
 			equip_button.text = tr("ui.equip")
@@ -1000,6 +1119,9 @@ func _slot_label(slot: String) -> String:
 		"armor": return tr("ui.armor_slot")
 		"weapon": return tr("ui.weapon_slot")
 		"charm": return tr("ui.charm_slot")
+		"shield": return tr("ui.shield_slot")
+		"helm": return tr("ui.helm_slot")
+		"boots": return tr("ui.boots_slot")
 	return slot.capitalize()
 
 func _clear_children(container: Node) -> void:
@@ -1023,6 +1145,10 @@ func set_simulation_speed(value: float) -> void:
 		settings_speed_slider.set_value_no_signal(current_simulation_speed)
 	_update_settings_labels()
 
+func set_setting_label(setting_id: String, text: String) -> void:
+	if settings_cycle_buttons.has(setting_id):
+		(settings_cycle_buttons[setting_id] as Button).text = text
+
 func _update_settings_labels() -> void:
 	if settings_locale_button != null:
 		var locale := TranslationServer.get_locale().substr(0, 2)
@@ -1045,6 +1171,56 @@ func _refresh_town_labels() -> void:
 	town_forge_button.text = tr("ui.town.blacksmith")
 	town_tavern_button.text = tr("ui.town.back_to_plaza" if at_tavern else "ui.town.visit_tavern")
 	town_return_button.text = tr("ui.town.return")
+	if town_heal_button != null:
+		town_heal_button.text = tr("ui.town.heal_party")
+	if town_repair_button != null:
+		town_repair_button.text = tr("ui.town.repair_all")
+	if town_learn_button != null:
+		town_learn_button.text = tr("ui.town.learn_spell")
+	var attr_keys := {"body": "ui.attr.body", "reaction": "ui.attr.reaction", "mind": "ui.attr.mind", "spirit": "ui.attr.spirit"}
+	for attr in town_train_buttons.keys():
+		(town_train_buttons[attr] as Button).text = tr("ui.town.train") % tr(str(attr_keys.get(attr, "ui.attr.body")))
+	if town_contract_button != null:
+		town_contract_button.text = tr("ui.town.contract")
+	if town_inn_button != null:
+		var active_inn := 0
+		if current_state != null:
+			active_inn = TownSystemScript.inn_active_count(current_state.campaign)
+		town_inn_button.text = tr("ui.town.inn_quest") % active_inn
+	if town_storage_button != null:
+		var stored := 0
+		if current_state != null:
+			stored = current_state.campaign.storage_items.size()
+		town_storage_button.text = tr("ui.town.storage") % stored
+	var wages := {"merc_scout": 30, "merc_guard": 45, "merc_archer": 50, "merc_mage": 70, "merc_cleric": 65, "merc_knight": 95}
+	for merc_id in town_mercenary_buttons.keys():
+		var merc_button: Button = town_mercenary_buttons[merc_id]
+		var hired: bool = current_state != null and current_state.campaign.hired_mercenaries.has(merc_id)
+		merc_button.disabled = hired
+		merc_button.text = tr("ui.town.hired") % tr("merc." + merc_id + ".name") if hired else tr("ui.town.hire") % [tr("merc." + merc_id + ".name"), int(wages[merc_id])]
+	if town_quest_label != null and town_quest_button != null:
+		var giver: Dictionary = TownSystemScript.quest_giver_for_town(current_town_id)
+		if giver.is_empty() or current_state == null:
+			town_quest_label.text = ""
+			town_quest_button.disabled = true
+			town_quest_button.text = tr("ui.town.quest_none")
+		else:
+			var giver_id := str(giver.id)
+			var quest_state := TownSystemScript.town_quest_state(current_state.campaign, giver_id)
+			town_quest_label.text = tr("town.quest." + giver_id + ".name") + ": " + tr("town.quest." + giver_id + "." + quest_state)
+			match quest_state:
+				"available":
+					town_quest_button.disabled = false
+					town_quest_button.text = tr("ui.town.quest_accept")
+				"ready":
+					town_quest_button.disabled = false
+					town_quest_button.text = tr("ui.town.quest_turn_in") % int(giver.reward_gold)
+				"claimed":
+					town_quest_button.disabled = true
+					town_quest_button.text = tr("ui.town.quest_claimed")
+				_:
+					town_quest_button.disabled = true
+					town_quest_button.text = tr("ui.town.quest_active")
 	if town_world != null:
 		town_world.call("refresh_localized")
 

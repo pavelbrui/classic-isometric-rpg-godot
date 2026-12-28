@@ -1,47 +1,109 @@
-# Classic 2D RPG — Godot prototype
+# Classic Isometric RPG — Godot
 
-A self-contained 2D tactical-RPG prototype using original synthetic game data and a direct top-down square-cell view. P0 and P1 functionality is present; **P2 remains in progress**, not complete. The prototype includes a 24×24 mission, a three-hero party, NPCs and enemies, fixed-tick simulation, abilities, bounded AI, dialogue/quests, inventory, campaign state, versioned saves, touch gestures, and a synthetic-only importer/validator.
+An isometric party RPG in Godot 4.7.2 (GDScript, Compatibility renderer),
+being brought to parity with the web project
+[pavelbrui/AllodisWorld](https://github.com/pavelbrui/AllodisWorld) and
+the open Allods sources — see [docs/PARITY_ROADMAP.md](docs/PARITY_ROADMAP.md)
+for the batch plan and [docs/THIRD_PARTY_SOURCES.md](docs/THIRD_PARTY_SOURCES.md)
+for the legal frame. Built-in content is original; exact original Allods
+files are only ever read locally from outside the repository.
 
-## Requirements and checks
-
-Godot **4.7.2 stable**, GDScript and the Compatibility renderer are required. Run `godot --path .` to open the project and `./tools/check.sh` for project import, regression checks, localization tests, GUT tests and headless scene smoke.
-
-The latest full check with private local references present passed **127 regression checks**, **57 localization checks**, and **22 GUT tests**, followed by a headless scene smoke. The localization catalog contains 193 required keys and 212 bilingual entries. The checks include a touch routed through the input layer to a selected hero's exact destination and arrival, plus a real enemy AI step using an extracted walking frame. Native viewport smoke tests also covered 390×844 and 844×390 layouts. Real iPhone/Safari and Android-device tests remain open. See [P2 status](docs/P2_STATUS.md).
-
-## Web prototype
-
-With the matching Godot 4.7.2 Web export templates installed:
+## Run and check
 
 ```sh
-mkdir -p export/iphone-web
-godot --headless --path . --export-debug Web export/iphone-web/index.html
-python3 -m http.server 8000 --directory export/iphone-web
+godot --path .            # play
+./tools/check.sh          # import + regression + localization + GUT + smoke
 ```
 
-Open the served URL in a compatible browser. PWA/service-worker features require a secure HTTPS origin or localhost; a local file URL is insufficient. The Web preset emits a manifest, service worker, offline page and icons, but a custom versioned cache/update policy is not implemented. Saves stay in that browser’s local storage; they may be removed when site data is cleared or evicted and do not sync across devices. This is a prototype, not a native iOS app. The game starts paused so the player can examine the map before pressing Start.
+Godot **4.7.2 stable** is required (`GODOT_BIN=/path/to/godot ./tools/check.sh`
+if it is not on PATH). For a screenshot under a virtual display:
+`xvfb-run godot --path . --script res://tools/capture_screenshot.gd -- /tmp/shot.png start`.
 
-## Web-main town and armor port
+Web export (with matching 4.7.2 templates): `godot --headless --path .
+--export-debug Web export/iphone-web/index.html`, then serve that folder
+over HTTP. Saves live in browser storage and do not sync.
 
-The pause menu now opens a Plagat town hub using the panorama from [AllodisWorld main at `aacc426`](https://github.com/pavelbrui/AllodisWorld/blob/aacc42693a8ef0991bea50a86a53641fff9ffdb2/src/assets/images/plagat_town_panorama_1798314818861.jpg). Its Market and Blacksmith actions reuse the existing trade and equipment screens. Equipped armor can be improved three times for 25, 50, and 75 gold; each rank adds one armor point and is saved on that item instance. This is a small 2D hub slice, not a port of the web React/Three.js runtime, and combat remains 2D.
+## Controls (RTS)
 
-## Controls
+- **Left click** select hero; **drag** box-select; **Shift+click** add;
+  **1–6** select hero, **Tab** whole party.
+- **Right click** smart order: ground = move in formation, enemy =
+  attack, NPC = walk up and talk. **X** then right-click = attack-move,
+  **Z** stop, **H** hold-position stance.
+- **Space** pause, **[ ]** game speed 0.5×–3×, **F** Spark, **E** talk,
+  **Esc** cancel targeting.
+- **Camera**: WASD/arrows, screen edge, or middle-drag; **wheel** zoom
+  to cursor; **C** center on selected hero, **Home** overview.
+- **Touch**: tap = smart order, drag = pan, pinch = zoom.
 
-Tap/click a hero to select it, then tap/click an open square to move; a gold square marks the exact destination. Tap/click a hostile unit to use Spark, or an NPC to speak when adjacent. Select a hero who knows Frost Nova and use its action button to cast it at the nearest enemy in range. Drag to pan and pinch or use the mouse wheel to zoom; F and E trigger the Spark and Talk actions. Menu opens the pause screen. On native local runs with the external references available, the HUD map button selects among seven real map crops; a confirmation warns that switching maps restarts the synthetic test mission. HUD and supported game-event text use stable EN/RU catalog keys; broader content localization remains tracked work.
+## What works today
 
-## Structure and provenance
+Isometric 64×32 maps with procedural neighbour-aware terrain
+(rivers/bridges/roads/forest/ruins), **21 campaign missions** with
+briefing/objectives/summary (party grows by chapter: Nyx ch.3, Sella
+ch.7, Mira ch.11; gates/levers, defence waves, caravan/escort routes,
+patrols, treasure chests), party combat with 31 spells in 6 schools (incl. Wall of Earth,
+Blizzard, Prismatic Spray, Animate Dead ultimates), two-axis combat
+(attack-vs-defence, absorption, damage ranges, weapon-class
+resistances, crits), support + offensive autocast, enemy casters,
+succubus charm, downed heroes with bleed-out/revive, aggro/
+leash/patrol AI with grades 1–5 and boss phases, party stances,
+3-state fog of war, minimap with event pings, order bar and objective
+tracker, typewriter dialogues with portraits, procedural items
+(material × quality × affix), 6 equipment slots, potions, durability,
+inventory/trade/forge, 3 towns with finite merchant shelves,
+mercenaries, temple/school/forge services, town quest givers, inn
+quest board, attribute training, kill contracts, MagCap enchanting,
+unique items and equipment sets, reputation pricing, chargen-lite,
+difficulty/speed/autopause,
+accessibility options, mid-mission saves (3 slots) plus versioned
+campaign saves, procedural SFX/music with local overrides, EN/RU
+localization.
 
-`simulation/` contains the independent game state and rules; `content/` contains mission data and its validated loader; `presentation/`, `input/`, `app/`, and `scenes/` implement the view and controls; `persistence/` contains versioned local saves; `localization/` contains the bilingual catalog; `editor/` contains synthetic importer/validators; and `tests/`, `tools/`, and `addons/gut/` contain development checks. GUT's exact version, origin and licenses are recorded in [its provenance](tests/gut/PROVENANCE.md).
+## Local import of the original (your files only)
 
-No original Allods/Rage of Mages game files are checked into, copied into, or packaged from this project. The mission's units, dialogue, quests, combat rules, and save state remain synthetic. On native local runs only, `private_local_original_world.gd` can read external 24×24 crops from `Road.alm`, `Nival.alm`, `town.alm`, `beach_t1.alm`, `cross_t1.alm`, `arena_t1.alm`, and `grave_t1.alm`, plus the original directional and walking frames. The existing UI loader reads menu, inventory, and spellbook references from `/workspace/private-allods2-reference/`. The original files remain outside the repository and exports; a missing source folder or a Web build uses the existing synthetic map, project-authored actors, and fallback UI. The owner authorized this private local use only. See [PROVENANCE.md](PROVENANCE.md), [P1 status](docs/P1_STATUS.md), [P2 status](docs/P2_STATUS.md), [phone architecture](docs/PHONE_ARCHITECTURE.md), and the [P3 phone workflow proposal](docs/P3_PHONE_WORKFLOW_PROPOSAL.md).
+Put your own original-game files under the Godot user directory and
+they are picked up at runtime — nothing is copied into this repo:
 
-## Third-party UI art attribution
+- `user://maps/*.alm` — original maps appear in the mission selector
+  and play with the full party: faithful M7R parser, type-7 script
+  trigger machine (group orders, casts, cell traps, diplomacy, items,
+  gold, win/lose…), type-12 music areas.
+- `user://import/` — `.res`/`.reg`/`.256`/`.16a`/`.16`/`.pal`/
+  `data.bin` and `missionNN.txt`/`eventNN.txt` texts: registry-bound
+  and slot-named sprites are extracted to `user://sprites` with
+  owner/grade palette recolor and silhouette shadows/contours,
+  `data.bin` gives exact unit stats, event texts feed script
+  messages.
+- `user://sprites/<slot>.png`, `user://audio/<slot>.wav` (including
+  `music_b00.wav`…`music_b16.wav` for imported music areas) override
+  the procedural defaults.
 
-The HUD window frame, textured buttons and interaction states, divider, health-bar fill, and selected action icons are adapted from **Pixel UI Fantasy Free by heyheythere** — https://heyheythere.itch.io/pixel-ui-fantasy-free — **CC BY 4.0**. The theme is integrated into this game's original HUD layout and the pack's Latin-1-only bitmap font is replaced at runtime with Godot's fallback font for Russian text. Source files and the complete license are retained in `addons/pixel_ui_fantasy/`; source revision: `5847f0960b6aa0141726f8990768392faba556c0`.
+Unsupported script opcodes are reported, never silently dropped.
+Format facts follow againrom/againrom-knowledge (CC BY 4.0) and
+rageofmages/madwareru (MIT); see
+[docs/THIRD_PARTY_SOURCES.md](docs/THIRD_PARTY_SOURCES.md). The import
+readers are verified on synthetic buffers; real archive files are the
+main unverified piece — see [docs/PARITY_ROADMAP.md](docs/PARITY_ROADMAP.md).
 
-## Private local original map, sprites, and UI
+## Structure
 
-`presentation/private_local_original_world.gd` reads externally rendered 24×24 crops from seven community-client maps and 144 directional plus 992 walking frames for the prototype's nine hero/NPC/enemy IDs. During an active move, the view cycles available source phases for heroes and AI enemies; while paused or idle, it returns to a static directional frame. NPC walk frames are supported if an NPC is moved, although the current synthetic scenario has no NPC movement behavior. The map crops and frames stay outside the Godot project. `presentation/private_local_original_ui.gd` reads the menu background and inventory/spellbook strips. On a wide native screen, the inventory strip opens the equipment window and pauses gameplay. These game files come from `igroglaz/a2`, which declares no repository license; these map crops are not single-player campaign scenarios, and the prototype's story and gameplay rules remain synthetic. MIT applies only to the external `rageofmages-tools` readers, not to the map or images. Paths, SHA-256 values, and the owner's private-local-only permission scope are recorded in [PROVENANCE.md](PROVENANCE.md). The original binaries stay outside this project, Git, and Web export; Web or missing-file runs use the synthetic/fallback presentation.
+`simulation/` game rules (grid, pathfinding, AI, abilities, economy),
+`content/` mission fixtures + validated loader, `presentation/` iso
+terrain/props/actors/HUD screens, `input/` RTS mouse/touch/keyboard
+router, `app/` main scene wiring, `persistence/` saves,
+`localization/` EN/RU catalog, `tests/` + `tools/` checks,
+`addons/gut/` test framework, `addons/pixel_ui_fantasy/` UI art.
 
-## Scope and remaining checks
+## Provenance and attribution
 
-P2 tasks 23–30 were approved but are not all finished. Real-device iPhone/Safari and Android checks, Windows and Android builds, Android lifecycle/profile testing, comparative performance profiling, compatibility/provenance review and the P2 go/no-go remain open. Native iOS export requires macOS with Xcode. P3 is a proposal only; no P3 implementation is claimed. This is an early technical prototype, not the complete game.
+Every tracked file's origin is registered in [PROVENANCE.md](PROVENANCE.md).
+No original Allods/Rage of Mages files are checked in or packaged.
+Native-only loaders (`presentation/private_local_original_*.gd`) can read
+the owner's private reference files from outside the project tree;
+missing files or Web builds fall back to the built-in presentation.
+
+HUD frame/buttons/icons are adapted from **Pixel UI Fantasy Free by
+heyheythere** — https://heyheythere.itch.io/pixel-ui-fantasy-free —
+**CC BY 4.0** (license in `addons/pixel_ui_fantasy/LICENSE.txt`, source
+revision `5847f0960b6aa0141726f8990768392faba556c0`).

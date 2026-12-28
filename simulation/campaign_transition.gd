@@ -10,14 +10,7 @@ static func build_payload(state: Variant) -> Dictionary:
 	for item_id_value in state.item_defs_by_id.keys():
 		var item_id := str(item_id_value)
 		var definition = state.item_defs_by_id[item_id_value]
-		definitions[item_id] = {
-			"id": item_id,
-			"name_key": str(definition.name_key),
-			"stackable": bool(definition.stackable),
-			"max_stack": int(definition.max_stack),
-			"equip_slot": str(definition.equip_slot),
-			"armor_bonus": int(definition.armor_bonus)
-		}
+		definitions[item_id] = definition.to_dictionary()
 	return {
 		"campaign": state.campaign_snapshot(),
 		"item_definitions": definitions
@@ -93,6 +86,11 @@ static func _filter_inventory(raw_inventory: Variant, definitions: Dictionary, t
 			var clean := {"id": item_id, "item_def_id": def_id, "quantity": quantity}
 			if upgrade_level > 0:
 				clean["upgrade_level"] = upgrade_level
+			var durability := int(item.get("durability", -1))
+			if durability >= 0 and durability <= int(definition.durability_max):
+				clean["durability"] = durability
+			if typeof(item.get("enchantments", null)) == TYPE_ARRAY:
+				clean["enchantments"] = item.enchantments.duplicate(true)
 			items.append(clean)
 			seen_instances[item_id] = true
 		var equipped: Dictionary = {}

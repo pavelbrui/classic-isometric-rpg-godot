@@ -12,53 +12,513 @@
       "moss": 3
     },
     "blocked": [
-      [12, 0], [13, 0], [14, 0],
-      [12, 1], [13, 1], [14, 1],
-      [12, 2], [13, 2], [14, 2],
-      [12, 3], [13, 3], [14, 3],
-      [12, 4], [13, 4], [14, 4],
-      [12, 8], [13, 8], [14, 8],
-      [12, 9], [13, 9], [14, 9],
-      [12, 10], [13, 10], [14, 10],
-      [12, 11], [13, 11], [14, 11],
-      [12, 12], [13, 12], [14, 12],
-      [12, 13], [13, 13], [14, 13],
-      [12, 14], [13, 14], [14, 14],
-      [12, 15], [13, 15], [14, 15],
-      [12, 19], [13, 19], [14, 19],
-      [12, 20], [13, 20], [14, 20],
-      [12, 21], [13, 21], [14, 21],
-      [12, 22], [13, 22], [14, 22],
-      [12, 23], [13, 23], [14, 23]
+      [12, 0],
+      [13, 0],
+      [14, 0],
+      [12, 1],
+      [13, 1],
+      [14, 1],
+      [12, 2],
+      [13, 2],
+      [14, 2],
+      [12, 3],
+      [13, 3],
+      [14, 3],
+      [12, 4],
+      [13, 4],
+      [14, 4],
+      [12, 8],
+      [13, 8],
+      [14, 8],
+      [12, 9],
+      [13, 9],
+      [14, 9],
+      [12, 10],
+      [13, 10],
+      [14, 10],
+      [12, 11],
+      [13, 11],
+      [14, 11],
+      [12, 12],
+      [13, 12],
+      [14, 12],
+      [12, 13],
+      [13, 13],
+      [14, 13],
+      [12, 14],
+      [13, 14],
+      [14, 14],
+      [12, 15],
+      [13, 15],
+      [14, 15],
+      [12, 19],
+      [13, 19],
+      [14, 19],
+      [12, 20],
+      [13, 20],
+      [14, 20],
+      [12, 21],
+      [13, 21],
+      [14, 21],
+      [12, 22],
+      [13, 22],
+      [14, 22],
+      [12, 23],
+      [13, 23],
+      [14, 23]
     ],
     "decor": [],
     "terrain": [
-      {"cell": [12, 0], "kind": "water"}, {"cell": [13, 0], "kind": "water"}, {"cell": [14, 0], "kind": "water"},
-      {"cell": [12, 1], "kind": "water"}, {"cell": [13, 1], "kind": "water"}, {"cell": [14, 1], "kind": "water"},
-      {"cell": [12, 2], "kind": "water"}, {"cell": [13, 2], "kind": "water"}, {"cell": [14, 2], "kind": "water"},
-      {"cell": [12, 3], "kind": "water"}, {"cell": [13, 3], "kind": "water"}, {"cell": [14, 3], "kind": "water"},
-      {"cell": [12, 4], "kind": "water"}, {"cell": [13, 4], "kind": "water"}, {"cell": [14, 4], "kind": "water"},
-      {"cell": [12, 5], "kind": "path"}, {"cell": [13, 5], "kind": "path"}, {"cell": [14, 5], "kind": "path"},
-      {"cell": [12, 6], "kind": "path"}, {"cell": [13, 6], "kind": "path"}, {"cell": [14, 6], "kind": "path"},
-      {"cell": [12, 7], "kind": "path"}, {"cell": [13, 7], "kind": "path"}, {"cell": [14, 7], "kind": "path"},
-      {"cell": [12, 8], "kind": "water"}, {"cell": [13, 8], "kind": "water"}, {"cell": [14, 8], "kind": "water"},
-      {"cell": [12, 9], "kind": "water"}, {"cell": [13, 9], "kind": "water"}, {"cell": [14, 9], "kind": "water"},
-      {"cell": [12, 10], "kind": "water"}, {"cell": [13, 10], "kind": "water"}, {"cell": [14, 10], "kind": "water"},
-      {"cell": [12, 11], "kind": "water"}, {"cell": [13, 11], "kind": "water"}, {"cell": [14, 11], "kind": "water"},
-      {"cell": [12, 12], "kind": "water"}, {"cell": [13, 12], "kind": "water"}, {"cell": [14, 12], "kind": "water"},
-      {"cell": [12, 13], "kind": "water"}, {"cell": [13, 13], "kind": "water"}, {"cell": [14, 13], "kind": "water"},
-      {"cell": [12, 14], "kind": "water"}, {"cell": [13, 14], "kind": "water"}, {"cell": [14, 14], "kind": "water"},
-      {"cell": [12, 15], "kind": "water"}, {"cell": [13, 15], "kind": "water"}, {"cell": [14, 15], "kind": "water"},
-      {"cell": [12, 16], "kind": "path"}, {"cell": [13, 16], "kind": "path"}, {"cell": [14, 16], "kind": "path"},
-      {"cell": [12, 17], "kind": "path"}, {"cell": [13, 17], "kind": "path"}, {"cell": [14, 17], "kind": "path"},
-      {"cell": [12, 18], "kind": "path"}, {"cell": [13, 18], "kind": "path"}, {"cell": [14, 18], "kind": "path"},
-      {"cell": [12, 19], "kind": "water"}, {"cell": [13, 19], "kind": "water"}, {"cell": [14, 19], "kind": "water"},
-      {"cell": [12, 20], "kind": "water"}, {"cell": [13, 20], "kind": "water"}, {"cell": [14, 20], "kind": "water"},
-      {"cell": [12, 21], "kind": "water"}, {"cell": [13, 21], "kind": "water"}, {"cell": [14, 21], "kind": "water"},
-      {"cell": [12, 22], "kind": "water"}, {"cell": [13, 22], "kind": "water"}, {"cell": [14, 22], "kind": "water"},
-      {"cell": [12, 23], "kind": "water"}, {"cell": [13, 23], "kind": "water"}, {"cell": [14, 23], "kind": "water"},
-      {"cell": [8, 10], "kind": "moss"}, {"cell": [9, 10], "kind": "moss"},
-      {"cell": [20, 13], "kind": "moss"}, {"cell": [21, 13], "kind": "moss"}
+      {
+        "cell": [12, 0],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 0],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 0],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 1],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 1],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 1],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 2],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 2],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 2],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 3],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 3],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 3],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 4],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 4],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 4],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 5],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 6],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 6],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 6],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 7],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 8],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 8],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 8],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 9],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 9],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 9],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 10],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 10],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 10],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 11],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 12],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 13],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 14],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 15],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 15],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 15],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 16],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 17],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 18],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 18],
+        "kind": "path"
+      },
+      {
+        "cell": [14, 18],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 19],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 19],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 19],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 20],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 20],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 20],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 21],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 21],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 21],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 22],
+        "kind": "water"
+      },
+      {
+        "cell": [12, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [13, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [14, 23],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 10],
+        "kind": "moss"
+      },
+      {
+        "cell": [9, 10],
+        "kind": "moss"
+      },
+      {
+        "cell": [20, 13],
+        "kind": "moss"
+      },
+      {
+        "cell": [21, 13],
+        "kind": "moss"
+      }
+    ],
+    "props": [
+      {
+        "cell": [1, 7],
+        "kind": "oak"
+      },
+      {
+        "cell": [2, 8],
+        "kind": "pine"
+      },
+      {
+        "cell": [4, 7],
+        "kind": "pine"
+      },
+      {
+        "cell": [5, 0],
+        "kind": "bush"
+      },
+      {
+        "cell": [5, 6],
+        "kind": "autumn"
+      },
+      {
+        "cell": [5, 7],
+        "kind": "pine"
+      },
+      {
+        "cell": [5, 9],
+        "kind": "pine"
+      },
+      {
+        "cell": [6, 5],
+        "kind": "oak"
+      },
+      {
+        "cell": [6, 8],
+        "kind": "willow"
+      },
+      {
+        "cell": [6, 21],
+        "kind": "willow"
+      },
+      {
+        "cell": [6, 22],
+        "kind": "willow"
+      },
+      {
+        "cell": [7, 6],
+        "kind": "oak"
+      },
+      {
+        "cell": [8, 21],
+        "kind": "pine"
+      },
+      {
+        "cell": [10, 13],
+        "kind": "rock"
+      },
+      {
+        "cell": [15, 17],
+        "kind": "bush"
+      },
+      {
+        "cell": [15, 23],
+        "kind": "autumn"
+      },
+      {
+        "cell": [16, 15],
+        "kind": "oak"
+      },
+      {
+        "cell": [17, 3],
+        "kind": "willow"
+      },
+      {
+        "cell": [17, 19],
+        "kind": "pine"
+      },
+      {
+        "cell": [18, 18],
+        "kind": "pine"
+      },
+      {
+        "cell": [19, 1],
+        "kind": "bush"
+      },
+      {
+        "cell": [20, 13],
+        "kind": "rock"
+      },
+      {
+        "cell": [21, 3],
+        "kind": "bush"
+      },
+      {
+        "cell": [21, 10],
+        "kind": "oak"
+      },
+      {
+        "cell": [22, 12],
+        "kind": "pine"
+      },
+      {
+        "cell": [22, 13],
+        "kind": "autumn"
+      },
+      {
+        "cell": [22, 15],
+        "kind": "autumn"
+      },
+      {
+        "cell": [23, 13],
+        "kind": "oak"
+      },
+      {
+        "cell": [23, 16],
+        "kind": "autumn"
+      },
+      {
+        "cell": [24, 13],
+        "kind": "pine"
+      },
+      {
+        "cell": [24, 15],
+        "kind": "bush"
+      },
+      {
+        "cell": [25, 15],
+        "kind": "pine"
+      },
+      {
+        "cell": [25, 16],
+        "kind": "willow"
+      },
+      {
+        "cell": [26, 0],
+        "kind": "willow"
+      },
+      {
+        "cell": [26, 16],
+        "kind": "rock"
+      },
+      {
+        "cell": [27, 14],
+        "kind": "oak"
+      }
     ]
   },
   "units": [
@@ -74,7 +534,7 @@
       "range": 4,
       "resource": 100,
       "max_resource": 100,
-      "abilities": ["spark", "frost_nova", "lightning", "fireball"],
+      "abilities": ["spark", "frost_nova", "lightning", "fireball", "mend", "blessing"],
       "name_key": "unit.hero_lyra.name"
     },
     {
@@ -104,7 +564,7 @@
       "range": 3,
       "resource": 80,
       "max_resource": 80,
-      "abilities": ["spark", "frost_nova", "lightning"],
+      "abilities": ["spark", "frost_nova", "lightning", "mend"],
       "name_key": "unit.hero_nyx.name"
     },
     {

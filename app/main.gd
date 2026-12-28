@@ -11,18 +11,27 @@ const TradeSystemScript = preload("res://simulation/trade_system.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
 const ForgeSystemScript = preload("res://simulation/forge_system.gd")
 const CampaignTransitionScript = preload("res://simulation/campaign_transition.gd")
+const TownSystemScript = preload("res://simulation/town_system.gd")
+const SettingsServiceScript = preload("res://persistence/settings_service.gd")
+const RosterScript = preload("res://simulation/roster.gd")
+const AudioDirectorScript = preload("res://presentation/audio_director.gd")
 const PrivateLocalOriginalUIScript = preload("res://presentation/private_local_original_ui.gd")
 const PrivateLocalOriginalWorldScript = preload("res://presentation/private_local_original_world.gd")
 const MissionBriefingScreenScript = preload("res://presentation/mission_briefing_screen.gd")
 const MissionSummaryScreenScript = preload("res://presentation/mission_summary_screen.gd")
+const MinimapScript = preload("res://presentation/minimap.gd")
+const AlmImporterScript = preload("res://content/alm_importer.gd")
+const RomFormatsScript = preload("res://content/rom_formats.gd")
+const PackageAScript = preload("res://simulation/package_a.gd")
+const SpellCatalogScript = preload("res://simulation/spell_catalog.gd")
 
-const BASE_CAMERA_ZOOM := Vector2(0.82, 0.82)
-const CAMERA_ZOOM_MIN := 0.42
-const CAMERA_ZOOM_MAX := 1.15
+const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
+const CAMERA_ZOOM_MIN := 0.35
+const CAMERA_ZOOM_MAX := 2.0
 const RESPONSIVE_LAYOUT_POLL_SECONDS := 0.25
 const LOW_HEALTH_AUTO_PAUSE_FRACTION := 0.35
 const SIMULATION_SPEED_MIN := 0.5
-const SIMULATION_SPEED_MAX := 2.0
+const SIMULATION_SPEED_MAX := 3.0
 const MISSION_CATALOG := [
 	{"id": "green_march_01", "path": "res://content/fixtures/mission_01.json", "title_key": "quest.green_march.title"},
 	{"id": "last_lantern_02", "path": "res://content/fixtures/mission_02.json", "title_key": "quest.last_lantern.title"},
@@ -31,7 +40,20 @@ const MISSION_CATALOG := [
 	{"id": "three_spans_05", "path": "res://content/fixtures/mission_05.json", "title_key": "quest.three_spans.title"},
 	{"id": "reedbed_06", "path": "res://content/fixtures/mission_06.json", "title_key": "quest.reedbed.title"},
 	{"id": "hollow_watch_07", "path": "res://content/fixtures/mission_07.json", "title_key": "quest.hollow_watch.title"},
-	{"id": "cinderward_08", "path": "res://content/fixtures/mission_08.json", "title_key": "quest.cinderward.title"}
+	{"id": "cinderward_08", "path": "res://content/fixtures/mission_08.json", "title_key": "quest.cinderward.title"},
+	{"id": "bandit_treasure_09", "path": "res://content/fixtures/mission_09.json", "title_key": "quest.bandit_treasure.title"},
+	{"id": "adamantine_mines_10", "path": "res://content/fixtures/mission_10.json", "title_key": "quest.adamantine_mines.title"},
+	{"id": "lost_caravan_11", "path": "res://content/fixtures/mission_11.json", "title_key": "quest.lost_caravan.title"},
+	{"id": "squirrel_attack_12", "path": "res://content/fixtures/mission_12.json", "title_key": "quest.squirrel_attack.title"},
+	{"id": "stone_web_13", "path": "res://content/fixtures/mission_13.json", "title_key": "quest.stone_web.title"},
+	{"id": "dragon_slayer_14", "path": "res://content/fixtures/mission_14.json", "title_key": "quest.dragon_slayer.title"},
+	{"id": "druid_grove_15", "path": "res://content/fixtures/mission_15.json", "title_key": "quest.druid_grove.title"},
+	{"id": "medicine_hamlet_16", "path": "res://content/fixtures/mission_16.json", "title_key": "quest.medicine_hamlet.title"},
+	{"id": "mire_guide_17", "path": "res://content/fixtures/mission_17.json", "title_key": "quest.mire_guide.title"},
+	{"id": "astrologer_18", "path": "res://content/fixtures/mission_18.json", "title_key": "quest.astrologer.title"},
+	{"id": "amulet_riddle_19", "path": "res://content/fixtures/mission_19.json", "title_key": "quest.amulet_riddle.title"},
+	{"id": "oracle_20", "path": "res://content/fixtures/mission_20.json", "title_key": "quest.oracle.title"},
+	{"id": "sword_chase_21", "path": "res://content/fixtures/mission_21.json", "title_key": "quest.sword_chase.title"}
 ]
 
 var mission_state: Variant
@@ -72,6 +94,11 @@ var mission_select_label: Label
 var mission_selector: OptionButton
 var mission_switch_dialog: ConfirmationDialog
 var selected_mission_id: String = "green_march_01"
+var imported_catalog_entries: Array[Dictionary] = []
+var local_import_summary: Dictionary = {}
+var _music_zone_key: String = ""
+var _music_zone_theme: int = -1
+var imported_mission_summary: Dictionary = {}
 var pending_mission_id: String = ""
 var save_row: HBoxContainer
 var quest_title_label: Label
@@ -93,6 +120,24 @@ var ability_row: HBoxContainer
 var main_action_row: HBoxContainer
 var portrait_hud_button: Button
 var portrait_hud_expanded: bool = false
+var minimap: Variant
+var order_bar: PanelContainer
+var order_buttons: Dictionary = {}
+var objective_panel: Panel
+var objective_label: Label
+var dialogue_panel: Panel
+var dialogue_speaker_label: Label
+var dialogue_portrait: Panel
+var dialogue_portrait_label: Label
+var dialogue_text_label: Label
+var dialogue_next_button: Button
+var dialogue_queue: Array[Dictionary] = []
+var dialogue_index: int = 0
+var dialogue_was_running: bool = false
+var joining_scene_checked: bool = false
+var _dialogue_typewriter_chars: float = 0.0
+var _dialogue_full_text: String = ""
+var _minimap_elapsed: float = 0.0
 var mission_briefing_screen: Variant
 var mission_summary_screen: Variant
 var _responsive_layout_elapsed: float = 0.0
@@ -101,6 +146,7 @@ var _last_responsive_window_size := Vector2.ZERO
 var _portrait_battlefield_offset_y: float = 0.0
 var _portrait_battlefield_offset_x: float = 0.0
 var town_hub_active: bool = false
+var current_town_id: String = "plagat"
 var town_hub_saved_visibility: Array[Dictionary] = []
 var private_classic_ui: Variant
 var private_original_world: Variant
@@ -111,12 +157,27 @@ var load_button: Button
 var has_started: bool = false
 var settings_camera_zoom: float = BASE_CAMERA_ZOOM.x
 var settings_simulation_speed: float = 1.0
+var settings_difficulty: String = "normal"
+var settings_autocast_mode: String = "avg"
+var settings_ui_scale: float = 1.0
+var settings_high_contrast: bool = false
+var settings_reduce_flashes: bool = false
+var settings_save_slot: int = 1
+var settings_sound: bool = true
+var settings_hero_build: String = "balanced"
+var _ack_counter: int = 0
+var audio_director: Variant
 const USER_SETTINGS_PATH := "user://classic_isometric_rpg_settings.cfg"
 const ACTIVE_MISSION_PATH := "user://classic_isometric_rpg_active_mission.cfg"
 
 func _ready() -> void:
 	_load_user_settings()
+	audio_director = AudioDirectorScript.new()
+	audio_director.name = "AudioDirector"
+	add_child(audio_director)
+	audio_director.set_enabled(settings_sound)
 	startup_message = "ui.mission_ready"
+	_scan_imported_catalog()
 	var root_window := get_tree().root
 	var private_map_index := int(root_window.get_meta("private_local_map_index", 0))
 	var map_switch_reset := bool(root_window.get_meta("private_local_map_switch_reset", false))
@@ -145,7 +206,7 @@ func _ready() -> void:
 		selected_mission_id = "green_march_01"
 	root_window.set_meta("selected_mission_id", selected_mission_id)
 	var selected_mission: Dictionary = _mission_catalog_entry(selected_mission_id)
-	var loaded := MissionLoaderScript.load_fixture(str(selected_mission.get("path", "")))
+	var loaded := _load_mission_entry(selected_mission)
 	if not bool(loaded.get("ok", false)):
 		push_error("Mission load failed: %s" % str(loaded.get("errors", [])))
 		return
@@ -162,6 +223,8 @@ func _ready() -> void:
 			push_warning("Private original map did not validate; using the synthetic map: %s" % str(private_map_validation.get("errors", [])))
 
 	mission_fixture_data = loaded.data.duplicate(true)
+	imported_mission_summary = loaded.data.get("import_summary", {})
+	loaded.data["difficulty"] = settings_difficulty
 	mission_state = MissionStateScript.new()
 	var state_errors: Array[String] = mission_state.configure(loaded.data)
 	if not state_errors.is_empty():
@@ -171,6 +234,16 @@ func _ready() -> void:
 		var transition_errors: Array[String] = CampaignTransitionScript.apply_payload(mission_state, campaign_transition)
 		if not transition_errors.is_empty():
 			push_warning("Some unsupported transition inventory was skipped: %s" % str(transition_errors))
+	var town_index := 0
+	for catalog_index in range(MISSION_CATALOG.size()):
+		if str(MISSION_CATALOG[catalog_index].id) == selected_mission_id:
+			town_index = catalog_index
+	var town_id := "plagat" if town_index < 2 else "riverwatch" if town_index < 5 else "cinderward"
+	current_town_id = town_id
+	if not _is_imported_mission(selected_mission_id):
+		TownSystemScript.apply_shelf(mission_state, town_id, 1337 + town_index * 101)
+		TownSystemScript.spawn_mercenaries(mission_state)
+	_apply_hero_build()
 	save_service = SaveServiceScript.new()
 	for item_id in mission_state.item_defs_by_id.keys():
 		known_item_def_ids.append(str(item_id))
@@ -192,10 +265,17 @@ func _ready() -> void:
 	forge_system.configure(mission_state.inventory, mission_state.campaign)
 
 	simulation = TacticalSimulationScript.new(mission_state)
+	simulation.autocast_mode = settings_autocast_mode
+	simulation.tick_count = mission_state.saved_tick
+	simulation.party_stance = mission_state.saved_stance
 	mission_view = MissionViewScript.new()
 	mission_view.name = "MissionView"
 	add_child(mission_view)
 	mission_view.setup(mission_state, simulation, private_original_world)
+	mission_view.high_contrast = settings_high_contrast
+	mission_view.reduce_flashes = settings_reduce_flashes
+	if mission_view.fog != null and not mission_state.explored_indices.is_empty():
+		mission_view.fog.restore_explored(mission_state.explored_indices)
 	mission_view.selection_changed.connect(_on_selection_changed)
 	mission_view.spell_selection_changed.connect(_refresh_spellbook)
 	mission_view.feedback_changed.connect(_on_feedback_changed)
@@ -208,8 +288,9 @@ func _ready() -> void:
 	# Keep the party visible beside the HUD while showing nearby terrain.
 	var map_center := GridMathScript.map_center(mission_state.width, mission_state.height)
 	var hero_position := GridMathScript.cell_to_local(initial_hero.cell) if initial_hero != null else map_center
-	camera.position = hero_position.lerp(map_center, 0.30)
+	camera.position = hero_position.lerp(map_center, 0.18)
 	camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
+	_clamp_camera()
 	camera.enabled = true
 	add_child(camera)
 	camera.make_current()
@@ -218,7 +299,19 @@ func _ready() -> void:
 	input_router.name = "InputRouter"
 	add_child(input_router)
 	input_router.world_tapped.connect(mission_view.handle_world_tap)
+	input_router.world_selected.connect(mission_view.handle_select_click)
+	input_router.world_ordered.connect(mission_view.handle_order_click)
+	input_router.box_select_changed.connect(mission_view.set_box_select)
+	input_router.box_selected.connect(mission_view.handle_box_select)
 	input_router.world_hovered.connect(mission_view.handle_world_hover)
+	input_router.pause_requested.connect(_toggle_simulation)
+	input_router.speed_requested.connect(_step_simulation_speed)
+	input_router.hero_select_requested.connect(_select_hero_by_index)
+	input_router.select_all_requested.connect(mission_view.toggle_all_party_selection)
+	input_router.attack_move_requested.connect(mission_view.arm_attack_move)
+	input_router.stop_requested.connect(mission_view.stop_selected)
+	input_router.hold_requested.connect(_toggle_hold_stance)
+	input_router.cancel_requested.connect(_cancel_current_mode)
 	input_router.camera_pan_requested.connect(_on_camera_pan_requested)
 	input_router.camera_zoom_requested.connect(_on_camera_zoom_requested)
 	input_router.camera_center_requested.connect(_center_camera_on_selected)
@@ -238,7 +331,53 @@ func _ready() -> void:
 	if mission_state.terminal_state != "ongoing":
 		_show_mission_summary(mission_state.terminal_state)
 
+func _maybe_play_joining_scene() -> void:
+	if joining_scene_checked or mission_state == null or not has_started:
+		return
+	joining_scene_checked = true
+	var chapter := 1
+	for index in range(MISSION_CATALOG.size()):
+		if str(MISSION_CATALOG[index].id) == selected_mission_id:
+			chapter = index + 1
+	for hero_id in RosterScript.joining_heroes(chapter):
+		if mission_state.campaign.seen_joining_scenes.has(hero_id):
+			continue
+		mission_state.campaign.seen_joining_scenes.append(hero_id)
+		if audio_director != null:
+			audio_director.play_voice(hero_id, "join", tr("ui.voice.join"))
+		var short_name := hero_id.trim_prefix("hero_")
+		_start_dialogue_lines([
+			{"speaker_id": hero_id, "text_key": "dialogue.joining." + short_name + ".1", "text": ""},
+			{"speaker_id": "hero_lyra", "text_key": "dialogue.joining." + short_name + ".2", "text": ""},
+			{"speaker_id": hero_id, "text_key": "dialogue.joining." + short_name + ".3", "text": ""},
+		])
+		return
+
 func _process(delta: float) -> void:
+	_maybe_play_joining_scene()
+	if audio_director != null and mission_state != null:
+		var boss_alive := false
+		for unit in mission_state.all_units_sorted():
+			if unit.kind == "enemy" and unit.is_boss and unit.is_alive() and unit.alerted:
+				boss_alive = true
+		# Imported maps carry type-12 music areas: nearest area around
+		# the lead hero picks the theme; boss/town zones still win.
+		var music_theme := -1
+		if not town_hub_active and not boss_alive and (not mission_state.music_zones.is_empty() or not mission_state.music_head.is_empty()):
+			var lead = mission_state.units_by_id.get(str(mission_state.party_ids[0])) if not mission_state.party_ids.is_empty() else null
+			if lead != null:
+				var zone := AudioDirectorScript.select_music_zone(mission_state.music_head, mission_state.music_zones, Vector2(lead.cell))
+				if not zone.is_empty():
+					var zone_key := "%d,%d,%d" % [int(zone.get("x", 0)), int(zone.get("y", 0)), int(zone.get("radius", 0))]
+					if zone_key != _music_zone_key:
+						_music_zone_key = zone_key
+						_music_zone_theme = AudioDirectorScript.pick_music_theme(zone)
+					music_theme = _music_zone_theme
+		if music_theme >= 0:
+			audio_director.set_music_theme(music_theme)
+		else:
+			_music_zone_key = ""
+			audio_director.set_music_zone(AudioDirectorScript.zone_for(town_hub_active, boss_alive))
 	_responsive_layout_elapsed += maxf(delta, 0.0)
 	if _responsive_layout_elapsed >= RESPONSIVE_LAYOUT_POLL_SECONDS:
 		_responsive_layout_elapsed = fmod(_responsive_layout_elapsed, RESPONSIVE_LAYOUT_POLL_SECONDS)
@@ -250,6 +389,14 @@ func _process(delta: float) -> void:
 			simulation.resolve_paused_commands()
 	if mission_view != null:
 		mission_view.sync_view(delta, is_simulation_running)
+	if dialogue_panel != null and dialogue_panel.visible and _dialogue_typewriter_chars < float(_dialogue_full_text.length()):
+		_dialogue_typewriter_chars += delta * 55.0
+		dialogue_text_label.text = _dialogue_full_text.substr(0, int(_dialogue_typewriter_chars))
+	_minimap_elapsed += delta
+	if _minimap_elapsed >= 0.2:
+		_minimap_elapsed = 0.0
+		_refresh_minimap()
+		_refresh_order_bar()
 	_refresh_party_status()
 
 func _poll_responsive_layout() -> void:
@@ -513,11 +660,18 @@ func _build_mission_ui() -> void:
 	private_classic_ui.equip_requested.connect(_equip_inventory_item)
 	private_classic_ui.unequip_requested.connect(_unequip_inventory_item)
 	private_classic_ui.armor_upgrade_requested.connect(_upgrade_armor)
+	private_classic_ui.enchant_requested.connect(_enchant_item)
+	private_classic_ui.use_item_requested.connect(_use_inventory_item)
+	private_classic_ui.town_service_requested.connect(_town_service)
+	private_classic_ui.town_quest_requested.connect(_town_quest)
+	private_classic_ui.hire_mercenary_requested.connect(_hire_mercenary)
+	private_classic_ui.setting_cycle_requested.connect(_cycle_setting)
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
 	private_classic_ui.simulation_speed_changed.connect(_set_simulation_speed)
 	canvas.add_child(private_classic_ui)
 	_build_spellbook(canvas, ui_theme)
+	_build_hud_extras(canvas, ui_theme)
 	mission_briefing_screen = MissionBriefingScreenScript.new()
 	mission_briefing_screen.name = "MissionBriefingScreen"
 	mission_briefing_screen.setup(mission_state, mission_fixture_data, ui_theme, not has_started)
@@ -531,6 +685,282 @@ func _build_mission_ui() -> void:
 	mission_summary_screen.dismiss_requested.connect(_close_mission_summary)
 	canvas.add_child(mission_summary_screen)
 	_refresh_localized_ui()
+
+
+func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
+	minimap = MinimapScript.new()
+	minimap.name = "Minimap"
+	minimap.setup(mission_state, mission_view.fog)
+	minimap.camera_move_requested.connect(_on_minimap_camera_move)
+	canvas.add_child(minimap)
+	order_bar = PanelContainer.new()
+	order_bar.name = "OrderBar"
+	order_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	order_bar.theme = ui_theme
+	order_bar.theme_type_variation = &"WindowPanel"
+	order_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canvas.add_child(order_bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	order_bar.add_child(row)
+	var definitions := [
+		["attack_move", mission_view.arm_attack_move],
+		["stop", mission_view.stop_selected],
+		["hold", _toggle_hold_stance],
+		["pause", _toggle_simulation],
+		["speed", _cycle_simulation_speed],
+		["autocast", _cycle_autocast_mode],
+		["offensive", _cycle_offensive_autocast],
+	]
+	for definition in definitions:
+		var button := Button.new()
+		button.name = "Order_" + str(definition[0])
+		button.custom_minimum_size = Vector2(86, 44)
+		button.add_theme_font_size_override("font_size", 14)
+		_style_classic_button(button)
+		button.pressed.connect(definition[1])
+		row.add_child(button)
+		order_buttons[str(definition[0])] = button
+	objective_panel = Panel.new()
+	objective_panel.name = "ObjectiveTracker"
+	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var objective_style := StyleBoxFlat.new()
+	objective_style.bg_color = Color8(242, 222, 178, 235)
+	objective_style.border_color = Color8(83, 57, 35)
+	objective_style.set_border_width_all(2)
+	objective_style.set_corner_radius_all(4)
+	objective_panel.add_theme_stylebox_override("panel", objective_style)
+	canvas.add_child(objective_panel)
+	objective_label = Label.new()
+	objective_label.theme_type_variation = &"Ink"
+	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective_label.add_theme_font_size_override("font_size", 15)
+	objective_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	objective_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	objective_label.offset_left = 10.0
+	objective_label.offset_right = -10.0
+	objective_panel.add_child(objective_label)
+	dialogue_panel = Panel.new()
+	dialogue_panel.name = "DialoguePanel"
+	dialogue_panel.visible = false
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dialogue_style := StyleBoxFlat.new()
+	dialogue_style.bg_color = Color8(38, 30, 22, 242)
+	dialogue_style.border_color = Color8(196, 164, 92)
+	dialogue_style.set_border_width_all(2)
+	dialogue_style.set_corner_radius_all(6)
+	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
+	canvas.add_child(dialogue_panel)
+	dialogue_speaker_label = Label.new()
+	dialogue_speaker_label.add_theme_color_override("font_color", Color8(255, 225, 150))
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 17)
+	dialogue_portrait = Panel.new()
+	dialogue_portrait.name = "DialoguePortrait"
+	dialogue_portrait.position = Vector2(14, 14)
+	dialogue_portrait.size = Vector2(72, 72)
+	dialogue_panel.add_child(dialogue_portrait)
+	dialogue_portrait_label = Label.new()
+	dialogue_portrait_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dialogue_portrait_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_portrait_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dialogue_portrait_label.add_theme_font_size_override("font_size", 34)
+	dialogue_portrait_label.add_theme_color_override("font_color", Color8(255, 240, 210))
+	dialogue_portrait.add_child(dialogue_portrait_label)
+	dialogue_speaker_label.position = Vector2(100, 10)
+	dialogue_panel.add_child(dialogue_speaker_label)
+	dialogue_text_label = Label.new()
+	dialogue_text_label.add_theme_color_override("font_color", Color8(245, 238, 220))
+	dialogue_text_label.add_theme_font_size_override("font_size", 17)
+	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_text_label.position = Vector2(100, 38)
+	dialogue_panel.add_child(dialogue_text_label)
+	dialogue_next_button = Button.new()
+	dialogue_next_button.name = "DialogueNext"
+	dialogue_next_button.custom_minimum_size = Vector2(120, 40)
+	dialogue_next_button.add_theme_font_size_override("font_size", 15)
+	_style_classic_button(dialogue_next_button)
+	dialogue_next_button.pressed.connect(_advance_dialogue)
+	dialogue_panel.add_child(dialogue_next_button)
+	_refresh_order_bar()
+	_refresh_objective()
+
+func _layout_hud_extras(effective_size: Vector2) -> void:
+	if minimap == null or order_bar == null or objective_panel == null:
+		return
+	var show_hud := has_started and not town_hub_active
+	minimap.visible = show_hud
+	order_bar.visible = show_hud
+	objective_panel.visible = show_hud
+	if not show_hud:
+		return
+	var map_aspect := float(mission_state.height) / maxf(float(mission_state.width), 1.0)
+	var minimap_width := clampf(effective_size.x * 0.17, 132.0, 212.0)
+	minimap.custom_minimum_size = Vector2(minimap_width, minimap_width * map_aspect)
+	minimap.size = minimap.custom_minimum_size
+	minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, effective_size.y - minimap.size.y - 12.0)
+	order_bar.reset_size()
+	order_bar.size = order_bar.get_combined_minimum_size()
+	var order_x := maxf(12.0, (effective_size.x - minimap.size.x - 24.0 - order_bar.size.x) * 0.5)
+	order_bar.position = Vector2(order_x, effective_size.y - order_bar.size.y - 12.0)
+	var objective_width := clampf(effective_size.x * 0.36, 240.0, 460.0)
+	objective_panel.size = Vector2(objective_width, 44.0)
+	objective_panel.position = Vector2((effective_size.x - objective_width) * 0.5, 66.0)
+	if dialogue_panel != null:
+		var dialogue_width := clampf(effective_size.x * 0.72, 320.0, 860.0)
+		dialogue_panel.size = Vector2(dialogue_width, 132.0)
+		dialogue_panel.position = Vector2((effective_size.x - dialogue_width) * 0.5, effective_size.y - 148.0)
+		dialogue_text_label.size = Vector2(dialogue_width - 242.0, 82.0)
+		dialogue_next_button.position = Vector2(dialogue_width - 138.0, 82.0)
+	_refresh_minimap()
+
+func _refresh_minimap() -> void:
+	if minimap == null or camera == null or mission_state == null:
+		return
+	var viewport_size := get_viewport_rect().size
+	var half_view := viewport_size * 0.5 / camera.zoom
+	var corners := [
+		GridMathScript.local_to_grid(camera.position + Vector2(-half_view.x, -half_view.y)),
+		GridMathScript.local_to_grid(camera.position + Vector2(half_view.x, -half_view.y)),
+		GridMathScript.local_to_grid(camera.position + Vector2(-half_view.x, half_view.y)),
+		GridMathScript.local_to_grid(camera.position + Vector2(half_view.x, half_view.y)),
+	]
+	var view_rect := Rect2(corners[0], Vector2.ZERO)
+	for corner in corners:
+		view_rect = view_rect.expand(corner)
+	minimap.view_cell_rect = view_rect
+	minimap.queue_redraw()
+
+func _on_minimap_camera_move(world_position: Vector2) -> void:
+	if camera == null:
+		return
+	camera.position = world_position
+	_clamp_camera()
+	_refresh_minimap()
+
+func _cycle_simulation_speed() -> void:
+	if settings_simulation_speed >= SIMULATION_SPEED_MAX - 0.01:
+		_set_simulation_speed(SIMULATION_SPEED_MIN)
+	else:
+		_step_simulation_speed(1)
+	_refresh_order_bar()
+
+func _refresh_order_bar() -> void:
+	if order_buttons.is_empty():
+		return
+	(order_buttons["attack_move"] as Button).text = tr("ui.order.attack_move")
+	(order_buttons["stop"] as Button).text = tr("ui.order.stop")
+	var hold_button := order_buttons["hold"] as Button
+	hold_button.text = tr("ui.order.hold")
+	hold_button.modulate = Color8(255, 225, 150) if simulation != null and simulation.party_stance == "hold" else Color.WHITE
+	(order_buttons["pause"] as Button).text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
+	var speed_template := tr("ui.order.speed")
+	if order_buttons.has("autocast"):
+		(order_buttons["autocast"] as Button).text = tr("ui.order.autocast") % str(simulation.autocast_mode if simulation != null else "avg")
+	if order_buttons.has("offensive"):
+		var offensive_label := "off"
+		if simulation != null and not str(simulation.offensive_autocast_spell).is_empty():
+			offensive_label = "%s≥%d" % [mission_view.localized_ability_name(str(simulation.offensive_autocast_spell)), int(simulation.offensive_autocast_min_targets)]
+		(order_buttons["offensive"] as Button).text = tr("ui.order.offensive") % offensive_label
+	(order_buttons["speed"] as Button).text = (speed_template % [_format_speed(settings_simulation_speed)]) if "%s" in speed_template else speed_template + " " + _format_speed(settings_simulation_speed) + "×"
+
+func _format_speed(value: float) -> String:
+	return str(int(value)) if is_equal_approx(value, roundf(value)) else str(value)
+
+func _refresh_objective() -> void:
+	if objective_label == null or mission_state == null:
+		return
+	objective_label.text = _current_objective_text()
+
+func _current_objective_text() -> String:
+	if mission_state.victory_rule == "script":
+		return tr("ui.briefing.objectives") + ": " + tr("ui.briefing.objective.script")
+	for quest_id_value in mission_state.quest_states_by_id.keys():
+		var quest_id := str(quest_id_value)
+		var quest_state = mission_state.quest_states_by_id[quest_id]
+		if quest_state.complete:
+			continue
+		for trigger in mission_fixture_data.get("triggers", []):
+			if str(trigger.get("quest_id", "")) != quest_id or str(trigger.get("from_stage", "")) != str(quest_state.stage_id):
+				continue
+			var event_type := str(trigger.get("event", ""))
+			var target_id := str(trigger.get("source_id", "")) if event_type == "interaction" else str(trigger.get("target_id", ""))
+			var target_name := _localized_unit_name(target_id)
+			if event_type == "interaction":
+				if str(trigger.get("action", "")) == "open_gate":
+					return tr("ui.briefing.objectives") + ": " + tr("ui.briefing.objective.pull_lever")
+				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.meet") % [target_name])
+			if event_type == "enemy_defeated":
+				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.defeat") % [target_name])
+			if event_type == "caravan_arrived":
+				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.caravan") % [target_name])
+			if event_type == "escort_arrived":
+				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.escort") % [target_name])
+	return tr("ui.objective.complete")
+
+
+func _start_dialogue(dialogue_id: String) -> void:
+	var dialogue = mission_state.dialogues_by_id.get(dialogue_id)
+	if dialogue == null or dialogue_panel == null:
+		return
+	_start_dialogue_lines(dialogue.lines)
+
+func _start_dialogue_lines(lines: Array) -> void:
+	if dialogue_panel == null or lines.is_empty():
+		return
+	dialogue_queue.clear()
+	for line in lines:
+		dialogue_queue.append(line.duplicate(true))
+	dialogue_index = 0
+	dialogue_was_running = is_simulation_running
+	is_simulation_running = false
+	dialogue_panel.visible = true
+	_layout_hud_extras(get_viewport_rect().size)
+	_show_dialogue_line()
+
+func _show_dialogue_line() -> void:
+	if dialogue_index < 0 or dialogue_index >= dialogue_queue.size():
+		_close_dialogue()
+		return
+	var line: Dictionary = dialogue_queue[dialogue_index]
+	var speaker_id := str(line.get("speaker_id", ""))
+	dialogue_speaker_label.text = _localized_unit_name(speaker_id)
+	if dialogue_portrait != null:
+		var portrait_colors := {"hero_lyra": Color8(86, 128, 84), "hero_bram": Color8(128, 92, 58), "hero_nyx": Color8(72, 66, 128), "hero_sella": Color8(74, 116, 62), "hero_mira": Color8(150, 124, 72)}
+		var portrait_style := StyleBoxFlat.new()
+		portrait_style.bg_color = portrait_colors.get(speaker_id, Color8(96, 84, 64))
+		portrait_style.border_color = Color8(196, 164, 92)
+		portrait_style.set_border_width_all(2)
+		portrait_style.set_corner_radius_all(6)
+		dialogue_portrait.add_theme_stylebox_override("panel", portrait_style)
+		var speaker_name := dialogue_speaker_label.text
+		dialogue_portrait_label.text = speaker_name.substr(0, 1).to_upper() if not speaker_name.is_empty() else "?"
+	var text_key := str(line.get("text_key", ""))
+	var localized := tr(text_key) if not text_key.is_empty() else ""
+	_dialogue_full_text = localized if not localized.is_empty() and localized != text_key else str(line.get("text", ""))
+	_dialogue_typewriter_chars = 0.0
+	dialogue_text_label.text = ""
+	dialogue_next_button.text = tr("ui.dialogue.next") if dialogue_index + 1 < dialogue_queue.size() else tr("ui.dialogue.close")
+
+func _advance_dialogue() -> void:
+	if _dialogue_typewriter_chars < float(_dialogue_full_text.length()):
+		_dialogue_typewriter_chars = float(_dialogue_full_text.length())
+		dialogue_text_label.text = _dialogue_full_text
+		return
+	dialogue_index += 1
+	if dialogue_index >= dialogue_queue.size():
+		_close_dialogue()
+	else:
+		_show_dialogue_line()
+
+func _close_dialogue() -> void:
+	if dialogue_panel != null:
+		dialogue_panel.visible = false
+	dialogue_queue.clear()
+	dialogue_index = 0
+	if dialogue_was_running and mission_state != null and mission_state.terminal_state == "ongoing":
+		is_simulation_running = true
+	dialogue_was_running = false
 
 func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	spellbook_panel = PanelContainer.new()
@@ -653,6 +1083,8 @@ func _build_party_panel(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	party_heading = Label.new()
 	party_heading.name = "PartyHeading"
 	party_heading.text = tr("ui.party")
+	_refresh_order_bar()
+	_refresh_objective()
 	party_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	party_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	party_heading.theme_type_variation = &"Ink"
@@ -705,8 +1137,8 @@ func _build_party_status() -> void:
 		var portrait := OriginalActorScript.new()
 		portrait.name = "PortraitArt"
 		portrait.configure(unit)
-		portrait.position = Vector2(27, 31)
-		portrait.scale = Vector2(2.0, 2.0)
+		portrait.position = Vector2(27, 53)
+		portrait.scale = Vector2(1.05, 1.05)
 		hero_button.add_child(portrait)
 		hero_button.pressed.connect(_on_party_hero_pressed.bind(hero_id))
 		card.add_child(hero_button)
@@ -942,6 +1374,7 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	private_classic_ui.layout(effective_size, is_phone)
 	_layout_spellbook(effective_size)
 	_layout_menu_button(effective_size)
+	_layout_hud_extras(effective_size)
 	if portrait_phone:
 		_center_battlefield_in_portrait(effective_size)
 	else:
@@ -994,15 +1427,11 @@ func _layout_menu_button(effective_size: Vector2) -> void:
 func _battlefield_world_bounds() -> Rect2:
 	if mission_state == null:
 		return Rect2()
-	var bounds_size := Vector2(
-		float(mission_state.width) * float(GridMathScript.TILE_SIZE.x),
-		float(mission_state.height) * float(GridMathScript.TILE_SIZE.y)
-	)
 	if private_original_world != null and private_original_world.is_available():
 		var map_texture: Texture2D = private_original_world.get_world_texture()
 		if map_texture != null:
-			bounds_size = map_texture.get_size()
-	return Rect2(Vector2.ZERO, bounds_size)
+			return Rect2(Vector2.ZERO, map_texture.get_size())
+	return GridMathScript.map_bounds(mission_state.width, mission_state.height)
 
 func _center_battlefield_in_portrait(effective_size: Vector2) -> void:
 	if camera == null or mission_state == null or spellbook_panel == null or mission_view == null:
@@ -1057,27 +1486,36 @@ func _refresh_portrait_hud_button() -> void:
 	portrait_hud_button.tooltip_text = tr("ui.hud_collapse") if portrait_hud_expanded else tr("ui.hud_expand")
 
 func _load_user_settings() -> void:
-	var config := ConfigFile.new()
-	if config.load(USER_SETTINGS_PATH) != OK:
-		return
-	var locale := str(config.get_value("display", "locale", "en"))
-	if locale in ["en", "ru"]:
-		TranslationServer.set_locale(locale)
-	var saved_zoom := float(config.get_value("display", "camera_zoom", BASE_CAMERA_ZOOM.x))
-	if is_finite(saved_zoom):
-		settings_camera_zoom = clampf(saved_zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
-	var saved_speed := float(config.get_value("display", "simulation_speed", 1.0))
-	if is_finite(saved_speed):
-		settings_simulation_speed = clampf(saved_speed, SIMULATION_SPEED_MIN, SIMULATION_SPEED_MAX)
+	var settings: Dictionary = SettingsServiceScript.load_settings(USER_SETTINGS_PATH)
+	TranslationServer.set_locale(str(settings.locale))
+	settings_camera_zoom = clampf(float(settings.camera_zoom), CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+	settings_simulation_speed = clampf(float(settings.simulation_speed), SIMULATION_SPEED_MIN, SIMULATION_SPEED_MAX)
+	settings_difficulty = str(settings.difficulty)
+	settings_autocast_mode = str(settings.autocast_mode)
+	settings_ui_scale = float(settings.ui_scale)
+	settings_high_contrast = bool(settings.high_contrast)
+	settings_reduce_flashes = bool(settings.reduce_flashes)
+	settings_save_slot = int(settings.save_slot)
+	settings_sound = bool(settings.get("sound", true))
+	settings_hero_build = str(settings.get("hero_build", "balanced"))
+	get_tree().root.content_scale_factor = settings_ui_scale
 
 func _save_user_settings() -> void:
-	var config := ConfigFile.new()
-	config.set_value("display", "locale", TranslationServer.get_locale().substr(0, 2))
-	config.set_value("display", "camera_zoom", settings_camera_zoom)
-	config.set_value("display", "simulation_speed", settings_simulation_speed)
-	var error := config.save(USER_SETTINGS_PATH)
-	if error != OK:
-		push_warning("Local display settings could not be saved: %s" % error_string(error))
+	var settings := {
+		"locale": TranslationServer.get_locale().substr(0, 2),
+		"camera_zoom": settings_camera_zoom,
+		"simulation_speed": settings_simulation_speed,
+		"difficulty": settings_difficulty,
+		"autocast_mode": settings_autocast_mode,
+		"ui_scale": settings_ui_scale,
+		"high_contrast": settings_high_contrast,
+		"reduce_flashes": settings_reduce_flashes,
+		"save_slot": settings_save_slot,
+		"sound": settings_sound,
+		"hero_build": settings_hero_build,
+	}
+	if not SettingsServiceScript.save_settings(USER_SETTINGS_PATH, settings):
+		push_warning("Local settings could not be saved.")
 
 func _open_gameplay_page(page_name: String) -> void:
 	if private_classic_ui == null or page_name not in ["trade", "equipment", "settings", "town"]:
@@ -1085,7 +1523,9 @@ func _open_gameplay_page(page_name: String) -> void:
 	if not private_classic_ui.is_menu_open():
 		_toggle_menu()
 	_set_town_hub_active(page_name == "town")
+	private_classic_ui.current_town_id = current_town_id
 	private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
+	_refresh_setting_labels()
 	private_classic_ui.show_page(page_name)
 	private_classic_ui.layout(get_viewport_rect().size, private_classic_ui.is_phone_layout)
 
@@ -1095,7 +1535,7 @@ func _set_town_hub_active(active: bool) -> void:
 	town_hub_active = active
 	if active:
 		town_hub_saved_visibility.clear()
-		for item in [mission_view, mission_panel, party_panel, spellbook_panel, menu_button]:
+		for item in [mission_view, mission_panel, party_panel, spellbook_panel, menu_button, minimap, order_bar, objective_panel, dialogue_panel]:
 			if item is CanvasItem:
 				town_hub_saved_visibility.append({"item": item, "visible": item.visible})
 				item.visible = false
@@ -1107,6 +1547,8 @@ func _set_town_hub_active(active: bool) -> void:
 	town_hub_saved_visibility.clear()
 
 func _refresh_gameplay_windows() -> void:
+	if private_classic_ui != null:
+		private_classic_ui.current_town_id = current_town_id
 	if private_classic_ui != null and mission_state != null:
 		private_classic_ui.refresh_gameplay_windows(mission_state, mission_view, int(mission_state.campaign.gold), settings_camera_zoom)
 
@@ -1144,16 +1586,234 @@ func _sell_inventory_item(owner_id: String, instance_id: String) -> void:
 	var item_name := tr(str(definition.name_key)) if definition != null else str(instance_record.get("item_def_id", ""))
 	_on_feedback_changed("ui.sale_complete", [item_name, int(result.price)])
 
+func _enchant_item(owner_id: String, instance_id: String) -> void:
+	forge_system.configure(mission_state.inventory, mission_state.campaign)
+	var result: Dictionary = forge_system.enchant_item(owner_id, instance_id, int(Time.get_ticks_msec() % 100000))
+	if not bool(result.get("ok", false)):
+		_on_feedback_changed("ui.not_enough_gold" if str(result.get("reason", "")) == "not_enough_gold" else "ui.forge_enchant_failed", [])
+		return
+	mission_state.apply_teach_spells(owner_id)
+	_refresh_gameplay_windows()
+	_on_feedback_changed("ui.forge_enchanted", [str(result.effect.get("kind", "")), int(result.cost)])
+
 func _equip_inventory_item(owner_id: String, instance_id: String) -> void:
 	var instance_record := _inventory_item_record(owner_id, instance_id)
 	if not mission_state.inventory.equip(owner_id, instance_id):
 		_on_feedback_changed("ui.shop_unavailable", [])
 		return
+	mission_state.apply_teach_spells(owner_id)
 	_refresh_gameplay_windows()
 	var definition = mission_state.item_defs_by_id.get(str(instance_record.get("item_def_id", "")))
 	var item_name := tr(str(definition.name_key)) if definition != null else str(instance_record.get("item_def_id", ""))
 	_on_feedback_changed("ui.equip_complete", [item_name])
 	_on_selection_changed(owner_id)
+
+func _use_inventory_item(owner_id: String, instance_id: String) -> void:
+	var instance_record := _inventory_item_record(owner_id, instance_id)
+	var result: Dictionary = mission_state.use_consumable(owner_id, instance_id)
+	if not bool(result.get("ok", false)):
+		if str(result.get("reason", "")) == "scroll_needs_target" and mission_view != null:
+			mission_view.select_unit(owner_id)
+			mission_view.arm_scroll(owner_id, instance_id, str(result.scroll_spell), float(result.scroll_power))
+			_on_feedback_changed("ui.scroll_target_hint", [mission_view.localized_ability_name(str(result.scroll_spell))])
+			return
+		_on_feedback_changed("ui.item_use_failed", [])
+		return
+	var definition = mission_state.item_defs_by_id.get(str(instance_record.get("item_def_id", "")))
+	var item_name := tr(str(definition.name_key)) if definition != null else instance_id
+	_refresh_gameplay_windows()
+	_on_feedback_changed("ui.item_used", [item_name, int(result.get("healed", 0)) + int(result.get("mana_restored", 0))])
+	_on_selection_changed(owner_id)
+
+func _refresh_setting_labels() -> void:
+	if private_classic_ui == null:
+		return
+	private_classic_ui.set_setting_label("difficulty", tr("ui.settings.difficulty") % tr("ui." + "difficulty." + settings_difficulty))
+	private_classic_ui.set_setting_label("autocast", tr("ui.settings.autocast") % settings_autocast_mode)
+	private_classic_ui.set_setting_label("ui_scale", tr("ui.settings.ui_scale") % String.num(settings_ui_scale, 2))
+	private_classic_ui.set_setting_label("high_contrast", tr("ui.settings.high_contrast") % tr("ui.on" if settings_high_contrast else "ui.off"))
+	private_classic_ui.set_setting_label("reduce_flashes", tr("ui.settings.reduce_flashes") % tr("ui.on" if settings_reduce_flashes else "ui.off"))
+	private_classic_ui.set_setting_label("save_slot", tr("ui.settings.save_slot") % settings_save_slot)
+	private_classic_ui.set_setting_label("sound", tr("ui.settings.sound") % tr("ui.on" if settings_sound else "ui.off"))
+	private_classic_ui.set_setting_label("hero_build", tr("ui.settings.hero_build") % tr("ui." + "build." + settings_hero_build))
+	var slot_state := tr("ui.settings.slot_saved") if SaveServiceScript.slot_exists(selected_mission_id, settings_save_slot) else tr("ui.settings.slot_empty")
+	private_classic_ui.set_setting_label("save_slot", tr("ui.settings.save_slot") % settings_save_slot + " (" + slot_state + ")")
+
+func _cycle_setting(setting_id: String) -> void:
+	match setting_id:
+		"difficulty":
+			settings_difficulty = SettingsServiceScript.cycle(settings_difficulty, ["easy", "normal", "hard"])
+		"autocast":
+			settings_autocast_mode = SettingsServiceScript.cycle(settings_autocast_mode, ["off", "min", "avg", "max"])
+			if simulation != null:
+				simulation.autocast_mode = settings_autocast_mode
+		"ui_scale":
+			settings_ui_scale = 1.25 if settings_ui_scale < 1.1 else 1.5 if settings_ui_scale < 1.35 else 0.9 if settings_ui_scale > 1.4 else 1.0
+			get_tree().root.content_scale_factor = settings_ui_scale
+		"high_contrast":
+			settings_high_contrast = not settings_high_contrast
+			if mission_view != null:
+				mission_view.high_contrast = settings_high_contrast
+		"reduce_flashes":
+			settings_reduce_flashes = not settings_reduce_flashes
+			if mission_view != null:
+				mission_view.reduce_flashes = settings_reduce_flashes
+		"save_slot":
+			settings_save_slot = settings_save_slot % 3 + 1
+		"hero_build":
+			settings_hero_build = SettingsServiceScript.cycle(settings_hero_build, ["balanced", "warrior", "mage", "scout"])
+		"sound":
+			settings_sound = not settings_sound
+			if audio_director != null:
+				audio_director.set_enabled(settings_sound)
+	_save_user_settings()
+	_refresh_setting_labels()
+	_refresh_order_bar()
+
+## Chargen-lite: lead hero build chosen in settings, applied fresh on
+## every mission load from fixture base stats (no stacking).
+func _apply_hero_build() -> void:
+	var hero = mission_state.units_by_id.get("hero_lyra")
+	if hero == null:
+		return
+	match settings_hero_build:
+		"warrior":
+			hero.max_hp += 30
+			hero.hp += 30
+			hero.damage += 3
+		"mage":
+			hero.max_hp = maxi(20, hero.max_hp - 10)
+			hero.hp = mini(hero.hp, hero.max_hp)
+			hero.max_resource_points += 40
+			hero.resource_points += 40
+			for spell_id in ["fireball", "frost_nova"]:
+				if not hero.ability_ids.has(spell_id):
+					hero.ability_ids.append(spell_id)
+		"scout":
+			hero.range_cells += 1
+			hero.damage += 2
+
+func _town_service(service_id: String) -> void:
+	var result: Dictionary
+	match service_id:
+		"heal_party":
+			result = TownSystemScript.heal_party(mission_state)
+		"learn_spell":
+			result = _learn_next_spell()
+		"storage":
+			result = _storage_toggle()
+		"train_body", "train_reaction", "train_mind", "train_spirit":
+			result = TownSystemScript.train_attribute(mission_state, _first_party_hero_id(), service_id.trim_prefix("train_"), _current_chapter())
+		"contract":
+			result = _contract_toggle()
+		"inn_quest":
+			result = _inn_quest_toggle()
+		_:
+			result = TownSystemScript.repair_all(mission_state)
+	if not bool(result.get("ok", false)):
+		_on_feedback_changed("ui.not_enough_gold" if str(result.get("reason", "")) == "not_enough_gold" else "ui.town.service_failed", [])
+		return
+	_refresh_gameplay_windows()
+	_on_feedback_changed("ui.town.service_done", [int(result.get("cost", 0))])
+
+func _first_party_hero_id() -> String:
+	for hero_id_value in mission_state.party_ids:
+		return str(hero_id_value)
+	return ""
+
+func _current_chapter() -> int:
+	for index in range(MISSION_CATALOG.size()):
+		if str(MISSION_CATALOG[index].id) == selected_mission_id:
+			return index + 1
+	return 1
+
+## Contract board: claim a ready contract, else accept the first
+## available one for this chapter (baseline freezes at acceptance).
+func _contract_toggle() -> Dictionary:
+	for row in PackageAScript.CONTRACTS:
+		if TownSystemScript.contract_state(mission_state.campaign, str(row.id)) == "ready":
+			return TownSystemScript.claim_contract(mission_state.campaign, str(row.id))
+	for row in PackageAScript.CONTRACTS:
+		if int(row.chapter) <= _current_chapter() and TownSystemScript.contract_state(mission_state.campaign, str(row.id)) == "available":
+			var accepted := TownSystemScript.accept_contract(mission_state.campaign, str(row.id))
+			accepted["cost"] = 0
+			return accepted
+	return {"ok": false, "reason": "no_contract"}
+
+## Inn board (package E): turn in a ready quest for gold, else
+## accept the first offer on today's deterministic board.
+func _inn_quest_toggle() -> Dictionary:
+	for record_value in mission_state.campaign.inn_quests:
+		if TownSystemScript.inn_quest_ready(mission_state.campaign, record_value):
+			var turned := TownSystemScript.turn_in_inn_quest(mission_state, str(record_value.get("id", "")), "gold", _first_party_hero_id())
+			turned["cost"] = 0
+			return turned
+	for offer in TownSystemScript.inn_board(mission_state.campaign, current_town_id, _current_chapter()):
+		var accepted := TownSystemScript.accept_inn_quest(mission_state.campaign, current_town_id, _current_chapter(), str(offer.id))
+		if bool(accepted.get("ok", false)):
+			accepted["cost"] = 0
+			return accepted
+	return {"ok": false, "reason": "no_inn_quest"}
+
+## Magic school button: teach the first hero the first catalog spell
+## they do not know yet (deterministic order).
+func _learn_next_spell() -> Dictionary:
+	var catalog_order := ["ember_dart", "frost_shard", "spark", "rock_throw", "mend", "shadow_bolt", "fireball", "frost_nova", "lightning", "blessing", "drain_life", "flame_wave", "ice_lance", "chain_spark", "quake", "renewal", "wither", "immolate", "blizzard", "thunderclap", "stoneskin", "sanctuary", "void_nova", "stone_curse", "mage_fire_arrow", "ice_missile", "stone_missile", "curse", "wall_of_earth", "animate_dead", "prismatic_spray"]
+	for hero_id_value in mission_state.party_ids:
+		var hero = mission_state.units_by_id.get(str(hero_id_value))
+		if hero == null or hero.kind != "hero":
+			continue
+		for spell_id in catalog_order:
+			if not hero.ability_ids.has(spell_id):
+				return TownSystemScript.learn_spell(mission_state, hero.id, spell_id)
+	return {"ok": false, "reason": "all_known"}
+
+## Storage button: withdraw the first stored item to the first hero,
+## or deposit their first unequipped item when storage is empty.
+func _storage_toggle() -> Dictionary:
+	var hero_id := ""
+	for hero_id_value in mission_state.party_ids:
+		hero_id = str(hero_id_value)
+		break
+	if hero_id.is_empty():
+		return {"ok": false, "reason": "no_hero"}
+	if not mission_state.campaign.storage_items.is_empty():
+		var record: Dictionary = mission_state.campaign.storage_items[0]
+		return TownSystemScript.storage_withdraw(mission_state, hero_id, str(record.get("id", "")))
+	var snapshot: Dictionary = mission_state.inventory.snapshot(hero_id)
+	var equipped_ids: Array = snapshot.get("equipped", {}).values()
+	for item_value in snapshot.get("items", []):
+		if not equipped_ids.has(str(item_value.get("id", ""))):
+			return TownSystemScript.storage_deposit(mission_state, hero_id, str(item_value.get("id", "")))
+	return {"ok": false, "reason": "nothing_to_store"}
+
+func _hire_mercenary(merc_id: String) -> void:
+	var result: Dictionary = TownSystemScript.hire_mercenary(mission_state.campaign, merc_id)
+	if bool(result.get("ok", false)):
+		TownSystemScript.spawn_mercenaries(mission_state)
+	if not bool(result.get("ok", false)):
+		_on_feedback_changed("ui.not_enough_gold" if str(result.get("reason", "")) == "not_enough_gold" else "ui.town.service_failed", [])
+		return
+	_refresh_gameplay_windows()
+	_on_feedback_changed("ui.town.service_done", [int(result.get("wage", 0))])
+
+## Town quest giver button: accept when available, turn in when ready.
+func _town_quest(giver_id: String) -> void:
+	var state_name := TownSystemScript.town_quest_state(mission_state.campaign, giver_id)
+	var result: Dictionary
+	if state_name == "available":
+		result = TownSystemScript.accept_town_quest(mission_state.campaign, giver_id)
+		if bool(result.get("ok", false)):
+			_refresh_gameplay_windows()
+			_on_feedback_changed("ui.town.quest_accepted", [])
+			return
+	elif state_name == "ready":
+		result = TownSystemScript.turn_in_town_quest(mission_state.campaign, giver_id)
+		if bool(result.get("ok", false)):
+			_refresh_gameplay_windows()
+			_on_feedback_changed("ui.town.quest_reward", [int(result.get("reward_gold", 0))])
+			return
+	_on_feedback_changed("ui.town.quest_not_ready", [])
 
 func _unequip_inventory_item(owner_id: String, slot: String) -> void:
 	var instance_id := str(mission_state.inventory.snapshot(owner_id).get("equipped", {}).get(slot, ""))
@@ -1208,9 +1868,75 @@ func _cycle_private_map() -> void:
 	map_switch_dialog.cancel_button_text = tr("ui.cancel")
 	map_switch_dialog.popup_centered()
 
+
+func _is_imported_mission(mission_id: String) -> bool:
+	for entry in imported_catalog_entries:
+		if str(entry.get("id", "")) == mission_id:
+			return true
+	return false
+
+func _scan_imported_catalog() -> void:
+	imported_catalog_entries.clear()
+	# Extract registry/slot sprites + data.bin stats from the player's
+	# own user://import files (never from the repository tree).
+	if DirAccess.open("user://import") != null:
+		local_import_summary = RomFormatsScript.extract_local_imports("user://import", "user://sprites")
+		for diagnostic in local_import_summary.get("diagnostics", []):
+			push_warning("Local import: %s" % str(diagnostic))
+	var used_ids: Dictionary = {}
+	for map_info in AlmImporterScript.scan_local_maps("user://maps"):
+		if not bool(map_info.get("ok", false)):
+			push_warning("Local map %s skipped: %s" % [str(map_info.file_name), str(map_info.error)])
+			continue
+		var stem := str(map_info.file_name).get_basename().to_lower()
+		var sanitized := ""
+		for i in range(stem.length()):
+			var ch := stem[i]
+			sanitized += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else "_"
+		var mission_id := "imported_" + sanitized
+		var suffix := 2
+		while used_ids.has(mission_id):
+			mission_id = "imported_%s_%d" % [sanitized, suffix]
+			suffix += 1
+		used_ids[mission_id] = true
+		imported_catalog_entries.append({
+			"id": mission_id,
+			"imported_path": str(map_info.path),
+			"file_name": str(map_info.file_name),
+			"title": str(map_info.file_name),
+		})
+
+func _load_mission_entry(entry: Dictionary) -> Dictionary:
+	if entry.is_empty():
+		return {"ok": false, "errors": ["Unknown mission."]}
+	var imported_path := str(entry.get("imported_path", ""))
+	if imported_path.is_empty():
+		return MissionLoaderScript.load_fixture(str(entry.get("path", "")))
+	var parsed := AlmImporterScript.parse_bytes(FileAccess.get_file_as_bytes(imported_path))
+	if not bool(parsed.get("ok", false)):
+		return {"ok": false, "errors": ["Imported map failed to parse: %s %s" % [str(parsed.get("error", "")), str(parsed.get("detail", ""))]]}
+	var template_loaded := MissionLoaderScript.load_fixture("res://content/fixtures/mission_15.json")
+	if not bool(template_loaded.get("ok", false)):
+		return template_loaded
+	var party_template: Array = []
+	var party_ids: Array = template_loaded.data.get("party", [])
+	for unit_value in template_loaded.data.get("units", []):
+		if party_ids.has(str(unit_value.get("id", ""))):
+			party_template.append(unit_value.duplicate(true))
+	var mission_data := AlmImporterScript.to_mission_data(parsed, party_template, {
+		"mission_id": str(entry.get("id", "imported_alm")),
+		"data_bin_units": local_import_summary.get("data_bin_units", {}),
+	})
+	if mission_data.is_empty():
+		return {"ok": false, "errors": ["Imported map conversion failed."]}
+	return MissionLoaderScript.validate(mission_data)
+
 func _mission_catalog_entry(mission_id: String) -> Dictionary:
 	for entry_value in MISSION_CATALOG:
 		var entry: Dictionary = entry_value
+		if str(entry.get("id", "")) == mission_id:
+			return entry
+	for entry in imported_catalog_entries:
 		if str(entry.get("id", "")) == mission_id:
 			return entry
 	return {}
@@ -1218,7 +1944,10 @@ func _mission_catalog_entry(mission_id: String) -> Dictionary:
 func _mission_title_for_id(mission_id: String) -> String:
 	var entry := _mission_catalog_entry(mission_id)
 	var title_key := str(entry.get("title_key", ""))
-	return tr(title_key) if not title_key.is_empty() else mission_id
+	if not title_key.is_empty():
+		return tr(title_key)
+	var title := str(entry.get("title", ""))
+	return tr("ui.imported_mission_title") % title if not title.is_empty() else mission_id
 
 func _mission_index_for_id(mission_id: String) -> int:
 	for index in range(MISSION_CATALOG.size()):
@@ -1293,7 +2022,7 @@ func _active_mission_path() -> String:
 
 func _save_transition_state(target_mission_id: String, transition_payload: Dictionary) -> bool:
 	var entry := _mission_catalog_entry(target_mission_id)
-	var loaded := MissionLoaderScript.load_fixture(str(entry.get("path", "")))
+	var loaded := _load_mission_entry(entry)
 	if not bool(loaded.get("ok", false)):
 		_on_feedback_changed("ui.save_failed", ["; ".join(loaded.get("errors", []))])
 		return false
@@ -1322,21 +2051,32 @@ func _mission_save_path(mission_id: String) -> String:
 	var prefix := str(get_tree().root.get_meta("mission_save_path_prefix_override", ""))
 	if not prefix.is_empty():
 		return prefix + mission_id + ".json"
-	if mission_id == "green_march_01":
-		return SaveServiceScript.DEFAULT_SAVE_PATH
-	return "user://classic_isometric_rpg_save_%s.json" % mission_id
+	return SaveServiceScript.slot_path(mission_id, settings_save_slot)
 
 func _refresh_mission_selector() -> void:
 	if mission_selector == null:
 		return
 	mission_selector.clear()
 	var selected_index := 0
+	var catalog_ids: Array = []
+	for entry in MISSION_CATALOG:
+		catalog_ids.append(str(entry.get("id", "")))
+	var completed_ids: Array = mission_state.campaign.completed_mission_ids if mission_state != null else []
 	for index in range(MISSION_CATALOG.size()):
 		var entry: Dictionary = MISSION_CATALOG[index]
-		mission_selector.add_item(_mission_title_for_id(str(entry.get("id", ""))))
+		var unlocked: bool = RosterScript.mission_unlocked(index, catalog_ids, completed_ids, selected_mission_id)
+		var title := _mission_title_for_id(str(entry.get("id", "")))
+		mission_selector.add_item(title if unlocked else tr("ui.mission_locked") % title)
 		mission_selector.set_item_metadata(index, str(entry.get("id", "")))
+		mission_selector.set_item_disabled(index, not unlocked)
 		if str(entry.get("id", "")) == selected_mission_id:
 			selected_index = index
+	for entry in imported_catalog_entries:
+		mission_selector.add_item(_mission_title_for_id(str(entry.get("id", ""))))
+		var item_index := mission_selector.item_count - 1
+		mission_selector.set_item_metadata(item_index, str(entry.get("id", "")))
+		if str(entry.get("id", "")) == selected_mission_id:
+			selected_index = item_index
 	mission_selector.select(selected_index)
 	mission_select_label.text = tr("ui.mission_picker")
 
@@ -1390,7 +2130,10 @@ func _refresh_localized_ui() -> void:
 	menu_button.text = "≡"
 	menu_button.tooltip_text = tr("ui.menu")
 	var mission_index := _mission_index_for_id(selected_mission_id)
-	subtitle_label.text = tr("ui.mission_subtitle") % [mission_index + 1, MISSION_CATALOG.size()]
+	if _is_imported_mission(selected_mission_id):
+		subtitle_label.text = tr("ui.imported_mission_subtitle") % [str(_mission_catalog_entry(selected_mission_id).get("file_name", ""))]
+	else:
+		subtitle_label.text = tr("ui.mission_subtitle") % [mission_index + 1, MISSION_CATALOG.size()]
 	_refresh_mission_selector()
 	if mission_briefing_screen != null:
 		mission_briefing_screen.refresh_localized_ui(_mission_title_for_id(selected_mission_id), subtitle_label.text)
@@ -1416,6 +2159,8 @@ func _refresh_localized_ui() -> void:
 	load_button.text = tr("ui.load")
 	_refresh_portrait_hud_button()
 	party_heading.text = tr("ui.party")
+	_refresh_order_bar()
+	_refresh_objective()
 	_refresh_party_status()
 	if mission_view != null:
 		mission_view.refresh_localized_view()
@@ -1514,6 +2259,10 @@ func _start_briefing_mission() -> void:
 
 func _on_selection_changed(unit_id: String) -> void:
 	_refresh_spellbook()
+	if audio_director != null and mission_state != null:
+		var selected_unit = mission_state.units_by_id.get(unit_id)
+		if selected_unit != null and selected_unit.kind == "hero" and selected_unit.is_alive():
+			audio_director.play_voice(unit_id, "select", tr("ui.voice.select"))
 	var unit = mission_state.units_by_id.get(unit_id)
 	if unit == null:
 		selected_label.text = tr("ui.no_active_heroes")
@@ -1574,10 +2323,64 @@ func _on_simulation_event(event: Dictionary) -> void:
 			_record_message(event_record)
 		_on_selection_changed(str(mission_view.selected_unit_id))
 	var event_type := str(event.get("type", ""))
+	if audio_director != null:
+		if event_type == "ai_action" and str(event.get("action", "")) == "attack":
+			audio_director.play_sfx("attack")
+		elif event_type == "ai_action" and str(event.get("action", "")) == "cast":
+			audio_director.play_sfx("cast")
+		elif event_type == "ability_hit":
+			audio_director.play_sfx("cast")
+		elif event_type == "ability_heal":
+			audio_director.play_sfx("heal")
+		elif event_type in ["enemy_defeated", "hero_defeated"]:
+			audio_director.play_sfx("death")
+		elif event_type == "move_started":
+			audio_director.play_sfx("order")
+	if event_type == "move_started":
+		_ack_counter += 1
+		if audio_director != null:
+			audio_director.play_voice(str(event.get("unit_id", "")), "move", tr("ui.voice.move"))
+		if _ack_counter % 4 == 1:
+			var ack_keys := ["ui.ack.move_1", "ui.ack.move_2", "ui.ack.move_3"]
+			_on_feedback_changed(ack_keys[(_ack_counter / 4) % ack_keys.size()], [_localized_unit_name(str(event.get("unit_id", "")))])
+	if audio_director != null and mission_state != null:
+		var voice_actor := str(event.get("actor_id", ""))
+		var voice_target := str(event.get("target_id", ""))
+		var actor_unit = mission_state.units_by_id.get(voice_actor)
+		var target_unit = mission_state.units_by_id.get(voice_target)
+		if event_type == "ai_action" and str(event.get("action", "")) == "attack" and actor_unit != null and actor_unit.kind == "hero":
+			audio_director.play_voice(voice_actor, "attack", tr("ui.voice.attack"))
+		elif event_type == "ai_action" and str(event.get("action", "")) == "cast" and actor_unit != null and actor_unit.kind == "hero":
+			audio_director.play_voice(voice_actor, "cast", tr("ui.voice.cast"))
+		if event_type in ["ai_action", "ability_hit"] and target_unit != null and target_unit.kind == "hero" and int(event.get("damage", 0)) > 0:
+			if target_unit.is_alive() and target_unit.health_fraction() <= 0.25:
+				audio_director.play_voice(voice_target, "low_health", tr("ui.voice.low_health"))
+			elif target_unit.is_alive():
+				audio_director.play_voice(voice_target, "hurt", tr("ui.voice.hurt"))
+		if event_type == "hero_defeated":
+			audio_director.play_voice(voice_target, "death", tr("ui.voice.death"))
+		if event_type == "mission_victory":
+			audio_director.play_sfx("victory")
+			audio_director.play_voice(str(mission_state.party_ids[0]) if not mission_state.party_ids.is_empty() else "", "victory", tr("ui.voice.victory"))
+		if event_type == "mission_defeat":
+			audio_director.play_sfx("defeat")
 	if event_type == "ai_action" and str(event.get("action", "")) == "lethal_warning":
 		_trigger_lethal_strike_pause(str(event.get("target_id", "")))
 	elif event_type == "ai_action" and str(event.get("action", "")) == "attack":
 		_maybe_pause_for_critical_health(str(event.get("target_id", "")))
+	if minimap != null and event_type == "ai_action" and str(event.get("action", "")) in ["attack", "lethal_warning"]:
+		var ping_unit = mission_state.units_by_id.get(str(event.get("target_id", "")))
+		if ping_unit != null:
+			minimap.add_ping(ping_unit.cell)
+	elif minimap != null and event_type == "enemy_defeated":
+		var defeated_unit = mission_state.units_by_id.get(str(event.get("target_id", "")))
+		if defeated_unit != null:
+			minimap.add_ping(defeated_unit.cell, Color8(245, 200, 90))
+	if event_type == "quest_stage_changed":
+		_refresh_objective()
+		save_service.save_state(mission_state.to_save_dictionary(), _mission_save_path(selected_mission_id))
+	if event_type == "interaction" and not str(event.get("dialogue_id", "")).is_empty():
+		_start_dialogue(str(event.get("dialogue_id", "")))
 	if event_type == "mission_victory" or event_type == "mission_defeat":
 		is_simulation_running = false
 		_refresh_localized_ui()
@@ -1649,6 +2452,16 @@ func _simulation_event_args(key: String, event: Dictionary) -> Array:
 			return [str(event.get("command_type", ""))]
 		"event.move_no_path":
 			return [str(event.get("target_cell", ""))]
+		"event.attack_ordered":
+			return [actor_name, target_name]
+		"event.attack_move_ordered":
+			return [actor_name]
+		"event.stance_changed":
+			var stance_key := "ui.stance_aggressive"
+			match str(event.get("stance", "aggressive")):
+				"defensive": stance_key = "ui.stance_defensive"
+				"hold": stance_key = "ui.stance_hold"
+			return [tr(stance_key)]
 		"event.move_already_there", "event.move_stopped", "event.move_arrived":
 			return [actor_name]
 		"event.move_started", "event.unit_moved":
@@ -1661,6 +2474,10 @@ func _simulation_event_args(key: String, event: Dictionary) -> Array:
 			return [target_name, tr("status." + str(event.get("status_id", "unknown")))]
 		"event.enemy_defeated":
 			return [actor_name, target_name]
+		"event.hero_downed", "event.charm_expired", "event.charm_broken":
+			return [target_name]
+		"event.chest_opened":
+			return [int(event.get("gold", 0))]
 		"event.interaction_move_adjacent", "event.interaction_no_dialogue":
 			return [self._localized_unit_name(str(event.get("target_unit_id", "")))]
 		"event.interaction_dialogue":
@@ -1673,6 +2490,54 @@ func _simulation_event_args(key: String, event: Dictionary) -> Array:
 			return [actor_name, target_name, int(event.get("damage", 0))]
 		"event.ai_target_defeated":
 			return [target_name, actor_name]
+		"event.ability_heal":
+			return [target_name, int(event.get("healed", 0))]
+		"event.ai_cast":
+			return [actor_name]
+		"event.autocast_changed":
+			return [str(event.get("mode", "avg"))]
+		"event.burning_tick":
+			return [target_name, int(event.get("damage", 0))]
+		"event.boss_phase":
+			return [actor_name, int(event.get("phase", 1))]
+		"event.hero_defeated":
+			return [target_name]
+		"event.script_message":
+			var script_text := str(event.get("text", ""))
+			# Original event text from the player's own missionNN.txt /
+			# eventNN.txt (user://import) wins over the node label.
+			var mission_num := -1
+			var digits := ""
+			for ch in selected_mission_id:
+				if ch >= "0" and ch <= "9":
+					digits += ch
+			if not digits.is_empty():
+				mission_num = int(digits)
+			var event_text := RomFormatsScript.lookup_event_text(
+				local_import_summary.get("mission_texts", []), mission_num, int(event.get("message_num", 0)))
+			if not event_text.is_empty():
+				script_text = event_text
+			return [script_text]
+		"event.script_gold":
+			return [int(event.get("amount", 0)), int(event.get("gold", 0))]
+		"event.script_diplomacy":
+			return [int(event.get("owner", 0)), tr("ui.imported_hostile" if bool(event.get("hostile", false)) else "ui.imported_neutral")]
+		"event.script_unsupported":
+			return [int(event.get("opcode", 0)), str(event.get("label", ""))]
+		"event.script_sack_dropped":
+			return [actor_name]
+		"event.script_unit_moved":
+			return [actor_name, str(event.get("cell", ""))]
+		"event.script_group_order":
+			return [int(event.get("selector", 0)), int(event.get("members", 0))]
+		"event.script_cast":
+			return [int(event.get("spell", 0)), int(event.get("damage", 0))]
+		"event.script_trap":
+			return [_localized_unit_name(str(event.get("unit_id", ""))), int(event.get("spell", 0))]
+		"event.script_trap_set":
+			return [int(event.get("spell", 0))]
+		"event.script_objective":
+			return [int(event.get("row", 0))]
 	return []
 
 func _localized_unit_name(unit_id: String) -> String:
@@ -1698,7 +2563,15 @@ func _reset_camera_to_overview() -> void:
 	camera.zoom = Vector2(settings_camera_zoom, settings_camera_zoom)
 	_save_user_settings()
 
+func _sync_save_state() -> void:
+	if mission_view != null and mission_view.fog != null:
+		mission_state.explored_indices = mission_view.fog.explored_indices()
+	if simulation != null:
+		mission_state.saved_tick = simulation.tick_count
+		mission_state.saved_stance = simulation.party_stance
+
 func _save_game() -> void:
+	_sync_save_state()
 	var result: Dictionary = save_service.save_state(mission_state.to_save_dictionary(), _mission_save_path(selected_mission_id))
 	if bool(result.get("ok", false)):
 		_on_feedback_changed("ui.saved", [])
@@ -1719,6 +2592,17 @@ func _load_game() -> void:
 func _on_camera_pan_requested(screen_delta: Vector2) -> void:
 	if camera != null:
 		camera.position -= screen_delta / camera.zoom
+		_clamp_camera()
+
+func _clamp_camera() -> void:
+	if camera == null or mission_state == null:
+		return
+	var bounds := _battlefield_world_bounds()
+	if bounds.size.x <= 0.0:
+		return
+	var margin := 220.0
+	camera.position.x = clampf(camera.position.x, bounds.position.x - margin, bounds.position.x + bounds.size.x + margin)
+	camera.position.y = clampf(camera.position.y, bounds.position.y - margin * 0.5, bounds.position.y + bounds.size.y + margin * 0.5)
 
 func _on_camera_zoom_requested(scale: float, screen_anchor: Vector2) -> void:
 	if camera == null or not is_finite(scale) or scale <= 0.0:
@@ -1731,3 +2615,84 @@ func _on_camera_zoom_requested(scale: float, screen_anchor: Vector2) -> void:
 	_save_user_settings()
 	var world_after := camera.position + (screen_anchor - viewport_center) / camera.zoom
 	camera.position += world_before - world_after
+	_clamp_camera()
+
+func _step_simulation_speed(direction: int) -> void:
+	var steps := [0.5, 1.0, 2.0, 3.0]
+	var index := 1
+	for i in range(steps.size()):
+		if settings_simulation_speed <= steps[i] + 0.01:
+			index = i
+			break
+	index = clampi(index + direction, 0, steps.size() - 1)
+	_set_simulation_speed(steps[index])
+	_on_feedback_changed("ui.simulation_speed", [settings_simulation_speed])
+
+func _select_hero_by_index(index: int, additive: bool) -> void:
+	if mission_state == null or index < 0 or index >= mission_state.party_ids.size():
+		return
+	var hero_id := str(mission_state.party_ids[index])
+	var hero = mission_state.units_by_id.get(hero_id)
+	if hero == null or not hero.is_alive():
+		return
+	if additive:
+		mission_view.toggle_unit_selection(hero_id)
+	else:
+		mission_view.select_unit(hero_id)
+
+func _cycle_autocast_mode() -> void:
+	if simulation == null:
+		return
+	var modes := ["off", "min", "avg", "max"]
+	var index := modes.find(str(simulation.autocast_mode))
+	simulation.queue_command({"type": "autocast", "mode": modes[(index + 1) % modes.size()]})
+	simulation.resolve_paused_commands()
+	_refresh_order_bar()
+
+## Offensive autocast cycle (package C): off -> strongest known
+## offensive spell at >=1 -> >=3 caught -> off.
+func _cycle_offensive_autocast() -> void:
+	if simulation == null or mission_state == null:
+		return
+	if str(simulation.offensive_autocast_spell).is_empty():
+		var best := ""
+		var best_damage := -1
+		for hero_id_value in mission_state.party_ids:
+			var hero = mission_state.units_by_id.get(str(hero_id_value))
+			if hero == null:
+				continue
+			for spell_id in hero.ability_ids:
+				if spell_id not in SpellCatalogScript.OFFENSIVE_AUTOCAST:
+					continue
+				var ability = mission_state.abilities_by_id.get(spell_id)
+				var effect = mission_state.effects_by_id.get(str(ability.effect_id)) if ability != null else null
+				if effect != null and int(effect.damage) > best_damage:
+					best_damage = int(effect.damage)
+					best = spell_id
+		if best.is_empty():
+			_on_feedback_changed("ui.order.offensive_none", [])
+			return
+		simulation.offensive_autocast_spell = best
+		simulation.offensive_autocast_min_targets = 1
+	elif int(simulation.offensive_autocast_min_targets) < 3:
+		simulation.offensive_autocast_min_targets = 3
+	else:
+		simulation.offensive_autocast_spell = ""
+		simulation.offensive_autocast_min_targets = 1
+	_refresh_order_bar()
+
+func _toggle_hold_stance() -> void:
+	if simulation == null:
+		return
+	var next_stance := "aggressive" if simulation.party_stance == "hold" else "hold"
+	simulation.queue_command({"type": "stance", "stance": next_stance})
+	# Apply immediately even while paused so the HUD answer is instant.
+	simulation.resolve_paused_commands()
+
+func _cancel_current_mode() -> void:
+	if mission_view == null:
+		return
+	if not str(mission_view.selected_ability_id).is_empty():
+		mission_view.cancel_spell_targeting()
+	elif mission_view.attack_move_armed:
+		mission_view.attack_move_armed = false

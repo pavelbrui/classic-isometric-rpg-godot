@@ -21,13 +21,16 @@ func configure(inventory_value: Variant, campaign_value: Variant, stock: Array) 
 			continue
 		stock_by_definition[definition_id] = {
 				"buy_price": maxi(0, int(record.get("buy_price", 0))),
-				"sell_price": maxi(0, int(record.get("sell_price", 0)))
+				"sell_price": maxi(0, int(record.get("sell_price", 0))),
+				"quantity": int(record.get("quantity", -1))
 			}
 
 func buy(owner_id: String, item_def_id: String) -> Dictionary:
 	if inventory == null or campaign == null:
 		return _failure("trade_unavailable")
 	if not stock_by_definition.has(item_def_id) or not inventory.item_defs.has(item_def_id):
+		return _failure("item_unavailable")
+	if int(stock_by_definition[item_def_id].get("quantity", -1)) == 0:
 		return _failure("item_unavailable")
 	var price := int(stock_by_definition[item_def_id].buy_price)
 	if price <= 0:
@@ -39,6 +42,8 @@ func buy(owner_id: String, item_def_id: String) -> Dictionary:
 	if not bool(added.get("ok", false)):
 		return _failure("inventory_full")
 	campaign.gold = int(campaign.gold) - price
+	if int(stock_by_definition[item_def_id].get("quantity", -1)) > 0:
+		stock_by_definition[item_def_id]["quantity"] = int(stock_by_definition[item_def_id]["quantity"]) - 1
 	return {"ok": true, "item_def_id": item_def_id, "instance_id": instance_id, "price": price, "gold": int(campaign.gold)}
 
 func buy_and_equip(owner_id: String, item_def_id: String) -> Dictionary:
@@ -69,6 +74,9 @@ func sell(owner_id: String, instance_id: String) -> Dictionary:
 	if instance.is_empty():
 		return _failure("item_missing")
 	var item_def_id := str(instance.get("item_def_id", ""))
+	var definition = inventory.item_defs.get(item_def_id)
+	if definition != null and (not str(definition.unique_id).is_empty() or not str(definition.set_id).is_empty()):
+		return _failure("item_unavailable")  # uniques/sets are never sold (package E)
 	if not stock_by_definition.has(item_def_id):
 		return _failure("item_unavailable")
 	var price := int(stock_by_definition[item_def_id].sell_price)

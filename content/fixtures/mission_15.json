@@ -1,0 +1,2922 @@
+{
+  "id": "druid_grove_15",
+  "title": "The Druid Grove",
+  "description": "Elder Wren must reach the grove heart to renew the ward, and the dead know it. Walk with her, keep her standing, and the forest will remember you.",
+  "boss_unit_id": "enemy_grove_necromancer_15",
+  "map": {
+    "width": 36,
+    "height": 26,
+    "tile_count": 4,
+    "tile_palette": {
+      "grass": 0,
+      "path": 1,
+      "water": 2,
+      "moss": 3
+    },
+    "blocked": [
+      [
+        17,
+        5
+      ],
+      [
+        17,
+        6
+      ],
+      [
+        17,
+        7
+      ],
+      [
+        17,
+        8
+      ],
+      [
+        17,
+        9
+      ],
+      [
+        17,
+        17
+      ],
+      [
+        17,
+        18
+      ],
+      [
+        17,
+        19
+      ],
+      [
+        17,
+        20
+      ],
+      [
+        17,
+        21
+      ],
+      [
+        18,
+        5
+      ],
+      [
+        18,
+        6
+      ],
+      [
+        18,
+        7
+      ],
+      [
+        18,
+        8
+      ],
+      [
+        18,
+        9
+      ],
+      [
+        18,
+        17
+      ],
+      [
+        18,
+        18
+      ],
+      [
+        18,
+        19
+      ],
+      [
+        18,
+        20
+      ],
+      [
+        18,
+        21
+      ]
+    ],
+    "decor": [],
+    "terrain": [
+      {
+        "cell": [
+          3,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          4,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          5,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          6,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          7,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          8,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          9,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          10,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          10,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          10,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          11,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          11,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          12,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          12,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          13,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          13,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          14,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          14,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          14,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          14,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          14,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          14,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          14,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          15,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          15,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          15,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          15,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          15,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          15,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          15,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          16,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          16,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          16,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          16,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          16,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          16,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          16,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          17,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          17,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          17,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          17,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          17,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          17,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          17,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          18,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          18,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          18,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          18,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          18,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          18,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          18,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          19,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          19,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          19,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          19,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          19,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          19,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          19,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          3
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          20,
+          4
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          20,
+          5
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          20,
+          6
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          20,
+          7
+        ],
+        "kind": "swamp"
+      },
+      {
+        "cell": [
+          20,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          20,
+          16
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          17
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          18
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          19
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          20
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          21
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          22
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          23
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          20,
+          24
+        ],
+        "kind": "moss"
+      },
+      {
+        "cell": [
+          21,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          22,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          23,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          24,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          24,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          25,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          25,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          26,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          26,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          27,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          27,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          28,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          28,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          29,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          29,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          30,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          30,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          31,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          31,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          32,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          32,
+          10
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          32,
+          11
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          32,
+          12
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          32,
+          13
+        ],
+        "kind": "path"
+      },
+      {
+        "cell": [
+          33,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          33,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          34,
+          9
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          0
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          1
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          2
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          3
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          4
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          5
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          6
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          7
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          8
+        ],
+        "kind": "dark_grass"
+      },
+      {
+        "cell": [
+          35,
+          9
+        ],
+        "kind": "dark_grass"
+      }
+    ],
+    "props": [
+      {
+        "cell": [
+          0,
+          2
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          0,
+          14
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          0,
+          20
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          1,
+          19
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          2,
+          8
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          2,
+          15
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          3,
+          0
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          4,
+          9
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          4,
+          15
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          5,
+          7
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          5,
+          21
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          6,
+          6
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          6,
+          15
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          9,
+          15
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          10,
+          4
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          11,
+          12
+        ],
+        "kind": "signpost"
+      },
+      {
+        "cell": [
+          12,
+          24
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          14,
+          18
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          14,
+          19
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          14,
+          23
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          15,
+          2
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          15,
+          10
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          16,
+          11
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          16,
+          14
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          16,
+          15
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          16,
+          19
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          19,
+          24
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          20,
+          2
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          20,
+          12
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          20,
+          25
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          21,
+          22
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          21,
+          24
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          22,
+          12
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          22,
+          22
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          23,
+          0
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          24,
+          9
+        ],
+        "kind": "bush"
+      },
+      {
+        "cell": [
+          24,
+          12
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          25,
+          8
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          26,
+          15
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          26,
+          21
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          27,
+          22
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          28,
+          4
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          28,
+          25
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          29,
+          7
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          30,
+          1
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          30,
+          11
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          31,
+          14
+        ],
+        "kind": "campfire"
+      },
+      {
+        "cell": [
+          31,
+          22
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          32,
+          4
+        ],
+        "kind": "oak"
+      },
+      {
+        "cell": [
+          32,
+          8
+        ],
+        "kind": "autumn"
+      },
+      {
+        "cell": [
+          32,
+          9
+        ],
+        "kind": "obelisk"
+      },
+      {
+        "cell": [
+          34,
+          12
+        ],
+        "kind": "willow"
+      },
+      {
+        "cell": [
+          35,
+          10
+        ],
+        "kind": "willow"
+      }
+    ]
+  },
+  "units": [
+    {
+      "id": "hero_lyra",
+      "name": "Lyra",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        3,
+        12
+      ],
+      "hp": 100,
+      "max_hp": 100,
+      "damage": 18,
+      "range": 4,
+      "resource": 100,
+      "max_resource": 100,
+      "abilities": [
+        "spark",
+        "frost_nova",
+        "lightning",
+        "fireball",
+        "mend",
+        "blessing"
+      ],
+      "name_key": "unit.hero_lyra.name"
+    },
+    {
+      "id": "hero_bram",
+      "name": "Bram",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        3,
+        13
+      ],
+      "hp": 120,
+      "max_hp": 120,
+      "damage": 24,
+      "range": 1,
+      "resource": 60,
+      "max_resource": 60,
+      "abilities": [
+        "spark"
+      ],
+      "name_key": "unit.hero_bram.name"
+    },
+    {
+      "id": "hero_nyx",
+      "name": "Nyx",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        4,
+        12
+      ],
+      "hp": 85,
+      "max_hp": 85,
+      "damage": 20,
+      "range": 3,
+      "resource": 80,
+      "max_resource": 80,
+      "abilities": [
+        "spark",
+        "frost_nova",
+        "lightning",
+        "mend"
+      ],
+      "name_key": "unit.hero_nyx.name"
+    },
+    {
+      "id": "hero_sella",
+      "name": "Sella",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        4,
+        13
+      ],
+      "hp": 95,
+      "max_hp": 95,
+      "damage": 23,
+      "range": 4,
+      "resource": 70,
+      "max_resource": 70,
+      "abilities": [
+        "frost_shard",
+        "chain_spark"
+      ],
+      "name_key": "unit.hero_sella.name"
+    },
+    {
+      "id": "hero_mira",
+      "name": "Mira",
+      "kind": "hero",
+      "faction": "party",
+      "cell": [
+        3,
+        14
+      ],
+      "hp": 90,
+      "max_hp": 90,
+      "damage": 14,
+      "range": 4,
+      "resource": 110,
+      "max_resource": 110,
+      "abilities": [
+        "mend",
+        "blessing",
+        "renewal",
+        "spark"
+      ],
+      "name_key": "unit.hero_mira.name"
+    },
+    {
+      "id": "npc_tamsin",
+      "name": "Tamsin the Guide",
+      "kind": "npc",
+      "faction": "neutral",
+      "cell": [
+        6,
+        12
+      ],
+      "hp": 90,
+      "max_hp": 90,
+      "damage": 0,
+      "range": 1,
+      "abilities": [],
+      "name_key": "unit.npc_tamsin.name"
+    },
+    {
+      "id": "npc_elder_wren",
+      "name": "Elder Wren",
+      "kind": "npc",
+      "faction": "neutral",
+      "cell": [
+        5,
+        13
+      ],
+      "hp": 140,
+      "max_hp": 140,
+      "damage": 0,
+      "range": 1,
+      "abilities": [],
+      "name_key": "unit.npc_elder_wren.name",
+      "role": "escort",
+      "form": "druid"
+    },
+    {
+      "id": "enemy_grove_skeleton_15",
+      "name": "Grove Skeleton",
+      "name_key": "unit.enemy_grove_skeleton_15.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        16,
+        10
+      ],
+      "hp": 52,
+      "max_hp": 52,
+      "damage": 14,
+      "range": 1,
+      "abilities": [],
+      "form": "skeleton"
+    },
+    {
+      "id": "enemy_grove_zombie_15",
+      "name": "Grove Zombie",
+      "name_key": "unit.enemy_grove_zombie_15.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        23,
+        16
+      ],
+      "hp": 66,
+      "max_hp": 66,
+      "damage": 16,
+      "range": 1,
+      "abilities": [],
+      "form": "zombie"
+    },
+    {
+      "id": "enemy_grove_ghost_15",
+      "name": "Grove Ghost",
+      "name_key": "unit.enemy_grove_ghost_15.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        27,
+        9
+      ],
+      "hp": 54,
+      "max_hp": 54,
+      "damage": 15,
+      "range": 1,
+      "abilities": [],
+      "form": "ghost",
+      "dormant": true,
+      "leash_range": 40.0,
+      "aggro_range": 9.0
+    },
+    {
+      "id": "enemy_grove_necromancer_15",
+      "name": "Grove Necromancer",
+      "name_key": "unit.enemy_grove_necromancer_15.name",
+      "kind": "enemy",
+      "faction": "wild",
+      "cell": [
+        29,
+        17
+      ],
+      "hp": 72,
+      "max_hp": 72,
+      "damage": 14,
+      "range": 4,
+      "abilities": [
+        "shadow_bolt",
+        "drain_life"
+      ],
+      "form": "necromancer",
+      "resource": 90,
+      "max_resource": 90,
+      "dormant": true,
+      "leash_range": 40.0,
+      "aggro_range": 9.0
+    }
+  ],
+  "party": [
+    "hero_lyra",
+    "hero_bram",
+    "hero_nyx",
+    "hero_sella",
+    "hero_mira"
+  ],
+  "abilities": [
+    {
+      "id": "spark",
+      "name_key": "ability.spark.name",
+      "name": "Spark",
+      "effect_id": "effect_spark",
+      "range": 4,
+      "resource_cost": 5,
+      "cooldown_ticks": 20,
+      "aoe_radius": 0,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "frost_nova",
+      "name_key": "ability.frost_nova.name",
+      "name": "Frost Nova",
+      "effect_id": "effect_frost_nova",
+      "range": 3,
+      "resource_cost": 12,
+      "cooldown_ticks": 60,
+      "aoe_radius": 1,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "stone_curse",
+      "name_key": "ability.stone_curse.name",
+      "name": "Stone Curse",
+      "effect_id": "effect_stone_curse",
+      "range": 7,
+      "resource_cost": 24,
+      "cooldown_ticks": 220,
+      "aoe_radius": 0,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "lightning",
+      "name_key": "ability.lightning.name",
+      "name": "Lightning",
+      "effect_id": "effect_lightning",
+      "range": 7,
+      "resource_cost": 18,
+      "cooldown_ticks": 68,
+      "aoe_radius": 0,
+      "chain_radius_cells": 3.6,
+      "chain_damage_percent": 65,
+      "requires_line_of_sight": true,
+      "target_mode": "enemy_unit"
+    },
+    {
+      "id": "fireball",
+      "name_key": "ability.fireball.name",
+      "name": "Fireball",
+      "effect_id": "effect_fireball",
+      "range": 7,
+      "resource_cost": 22,
+      "cooldown_ticks": 80,
+      "aoe_radius": 2,
+      "requires_line_of_sight": true,
+      "target_mode": "ground_cell"
+    }
+  ],
+  "effects": [
+    {
+      "id": "effect_spark",
+      "damage": 18,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_frost_nova",
+      "damage": 8,
+      "status_id": "chilled",
+      "status_duration_ticks": 40,
+      "status_magnitude": 1
+    },
+    {
+      "id": "effect_stone_curse",
+      "damage": 0,
+      "status_id": "petrified",
+      "status_duration_ticks": 100,
+      "boss_status_duration_ticks": 52,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_lightning",
+      "damage": 48,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_fireball",
+      "damage": 52,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    }
+  ],
+  "dialogues": [
+    {
+      "id": "dialogue_tamsin_druid_grove",
+      "speaker_id": "npc_tamsin",
+      "text_key": "dialogue.tamsin.druid_grove",
+      "text": "Elder Wren must reach the grove heart to renew the ward, and the dead know it. Walk with her, keep her standing, and the forest will remember you."
+    }
+  ],
+  "quests": [
+    {
+      "id": "quest_druid_grove",
+      "title_key": "quest.druid_grove.title",
+      "title": "The Druid Grove",
+      "stages": [
+        "briefing",
+        "escort_wren"
+      ],
+      "initial_stage": "briefing"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "trigger_druid_grove_briefing",
+      "event": "interaction",
+      "quest_id": "quest_druid_grove",
+      "from_stage": "briefing",
+      "to_stage": "escort_wren",
+      "source_id": "npc_tamsin"
+    },
+    {
+      "id": "trigger_druid_grove_arrived",
+      "event": "escort_arrived",
+      "quest_id": "quest_druid_grove",
+      "from_stage": "escort_wren",
+      "to_stage": "complete",
+      "source_id": "npc_elder_wren"
+    }
+  ],
+  "items": [],
+  "shop_stock": [],
+  "starting_inventory": [],
+  "localization_keys": [
+    "ability.fireball.name",
+    "ability.frost_nova.name",
+    "ability.lightning.name",
+    "ability.spark.name",
+    "ability.stone_curse.name",
+    "dialogue.tamsin.druid_grove",
+    "quest.druid_grove.title",
+    "status.chilled",
+    "unit.enemy_grove_ghost_15.name",
+    "unit.enemy_grove_necromancer_15.name",
+    "unit.enemy_grove_skeleton_15.name",
+    "unit.enemy_grove_zombie_15.name",
+    "unit.hero_bram.name",
+    "unit.hero_lyra.name",
+    "unit.hero_mira.name",
+    "unit.hero_nyx.name",
+    "unit.hero_sella.name",
+    "unit.npc_elder_wren.name",
+    "unit.npc_tamsin.name"
+  ],
+  "mission_rules": {
+    "victory": "escort_arrives",
+    "defeat": "protected_dies",
+    "reward_id": "reward_druid_grove_15"
+  },
+  "mechanics": {
+    "escort": {
+      "unit_id": "npc_elder_wren",
+      "waypoints": [
+        [
+          12,
+          13
+        ],
+        [
+          21,
+          13
+        ],
+        [
+          28,
+          13
+        ],
+        [
+          32,
+          11
+        ]
+      ],
+      "start_radius": 5.0,
+      "move_every_actions": 2
+    },
+    "waves": [
+      {
+        "id": "wave_grove_dead",
+        "at_tick": 1500,
+        "unit_ids": [
+          "enemy_grove_ghost_15",
+          "enemy_grove_necromancer_15"
+        ]
+      }
+    ]
+  }
+}

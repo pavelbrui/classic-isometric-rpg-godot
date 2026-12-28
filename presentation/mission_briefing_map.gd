@@ -90,35 +90,45 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color8(35, 48, 37), true)
 	var padding := 8.0
 	var available := Vector2(maxf(1.0, size.x - padding * 2.0), maxf(1.0, size.y - padding * 2.0))
-	var tile_size := minf(available.x / float(mission_state.width), available.y / float(mission_state.height))
-	if tile_size <= 0.0:
+	var span := float(mission_state.width + mission_state.height)
+	var tile_w := minf(available.x / float(maxi(mission_state.width, mission_state.height)), available.y * 4.0 / span)
+	if tile_w <= 0.0:
 		return
-	var map_size := Vector2(float(mission_state.width), float(mission_state.height)) * tile_size
-	var map_origin := (size - map_size) * 0.5
+	var tile_h := tile_w * 0.5
+	# Isometric diamond layout matching the mission view projection.
+	var origin := Vector2(size.x * 0.5, padding + tile_h * 0.5 + (available.y - span * tile_h * 0.5) * 0.5)
 	for y in range(mission_state.height):
 		for x in range(mission_state.width):
 			var cell := Vector2i(x, y)
-			var tile_rect := Rect2(map_origin + Vector2(x, y) * tile_size, Vector2(tile_size, tile_size))
+			var center := _iso_center(cell, origin, tile_w, tile_h)
 			var terrain: String = str(mission_state.terrain_kind_at(cell))
 			var tile_color := _terrain_color(terrain)
 			if mission_state.grid.blocked_cells.has(cell) and terrain != "water":
 				tile_color = Color8(96, 90, 69)
-			draw_rect(tile_rect, tile_color, true)
-			if tile_size >= 6.0:
-				draw_rect(tile_rect, Color(0.08, 0.12, 0.09, 0.2), false, 0.7)
-	draw_rect(Rect2(map_origin, map_size), Color8(192, 162, 103), false, 1.5)
+			var diamond := PackedVector2Array([
+				center + Vector2(0.0, -tile_h * 0.5),
+				center + Vector2(tile_w * 0.5, 0.0),
+				center + Vector2(0.0, tile_h * 0.5),
+				center + Vector2(-tile_w * 0.5, 0.0),
+			])
+			draw_colored_polygon(diamond, tile_color)
+			if tile_w >= 10.0:
+				draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color(0.08, 0.12, 0.09, 0.2), 0.7)
 	for chest_cell in chest_cells:
-		_draw_chest(_cell_center(chest_cell, map_origin, tile_size), tile_size)
+		_draw_chest(_iso_center(chest_cell, origin, tile_w, tile_h), tile_w * 0.5)
 	for npc in npc_units:
-		_draw_diamond(_cell_center(npc.cell, map_origin, tile_size), _marker_radius(tile_size), Color8(231, 193, 99))
+		_draw_diamond(_iso_center(npc.cell, origin, tile_w, tile_h), _marker_radius(tile_w * 0.5), Color8(231, 193, 99))
 	for enemy in enemy_units:
-		var marker_position := _cell_center(enemy.cell, map_origin, tile_size)
+		var marker_position := _iso_center(enemy.cell, origin, tile_w, tile_h)
 		if str(enemy.id) == boss_unit_id:
-			_draw_star(marker_position, _marker_radius(tile_size) + 1.6, Color8(255, 220, 104))
+			_draw_star(marker_position, _marker_radius(tile_w * 0.5) + 1.6, Color8(255, 220, 104))
 		else:
-			draw_circle(marker_position, _marker_radius(tile_size), Color8(207, 99, 83))
+			draw_circle(marker_position, _marker_radius(tile_w * 0.5), Color8(207, 99, 83))
 	for hero in start_units:
-		_draw_start_marker(_cell_center(hero.cell, map_origin, tile_size), _marker_radius(tile_size) + 0.8)
+		_draw_start_marker(_iso_center(hero.cell, origin, tile_w, tile_h), _marker_radius(tile_w * 0.5) + 0.8)
+
+func _iso_center(cell: Vector2i, origin: Vector2, tile_w: float, tile_h: float) -> Vector2:
+	return origin + Vector2(float(cell.x - cell.y) * tile_w * 0.5, float(cell.x + cell.y) * tile_h * 0.5)
 
 func _terrain_color(kind: String) -> Color:
 	match kind:

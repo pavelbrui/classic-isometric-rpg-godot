@@ -14,37 +14,164 @@
       "decor": 5
     },
     "blocked": [
-      [6, 4], [7, 4], [8, 4],
-      [6, 5], [7, 5], [8, 5],
-      [7, 6], [8, 6]
+      [6, 4],
+      [7, 4],
+      [8, 4],
+      [6, 5],
+      [7, 5],
+      [8, 5],
+      [7, 6],
+      [8, 6]
     ],
-    "decor": [[1, 2], [13, 2], [5, 10], [14, 9]],
+    "decor": [
+      [1, 2],
+      [13, 2],
+      [5, 10],
+      [14, 9]
+    ],
     "terrain": [
-      {"cell": [6, 4], "kind": "water"},
-      {"cell": [7, 4], "kind": "water"},
-      {"cell": [8, 4], "kind": "water"},
-      {"cell": [6, 5], "kind": "water"},
-      {"cell": [7, 5], "kind": "water"},
-      {"cell": [8, 5], "kind": "water"},
-      {"cell": [7, 6], "kind": "water"},
-      {"cell": [8, 6], "kind": "water"},
-      {"cell": [2, 8], "kind": "path"},
-      {"cell": [3, 8], "kind": "path"},
-      {"cell": [4, 8], "kind": "path"},
-      {"cell": [5, 8], "kind": "path"},
-      {"cell": [6, 8], "kind": "path"},
-      {"cell": [7, 8], "kind": "path"},
-      {"cell": [8, 8], "kind": "path"},
-      {"cell": [9, 8], "kind": "path"},
-      {"cell": [10, 8], "kind": "path"},
-      {"cell": [11, 8], "kind": "path"},
-      {"cell": [12, 8], "kind": "path"},
-      {"cell": [13, 8], "kind": "path"},
-      {"cell": [4, 7], "kind": "moss"},
-      {"cell": [5, 7], "kind": "moss"},
-      {"cell": [10, 7], "kind": "moss"},
-      {"cell": [11, 7], "kind": "moss"},
-      {"cell": [12, 9], "kind": "moss"}
+      {
+        "cell": [6, 4],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 4],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 4],
+        "kind": "water"
+      },
+      {
+        "cell": [6, 5],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 5],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 5],
+        "kind": "water"
+      },
+      {
+        "cell": [7, 6],
+        "kind": "water"
+      },
+      {
+        "cell": [8, 6],
+        "kind": "water"
+      },
+      {
+        "cell": [2, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [3, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [4, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [5, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [6, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [7, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [8, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [9, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [10, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [11, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [12, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [13, 8],
+        "kind": "path"
+      },
+      {
+        "cell": [4, 7],
+        "kind": "moss"
+      },
+      {
+        "cell": [5, 7],
+        "kind": "moss"
+      },
+      {
+        "cell": [10, 7],
+        "kind": "moss"
+      },
+      {
+        "cell": [11, 7],
+        "kind": "moss"
+      },
+      {
+        "cell": [12, 9],
+        "kind": "moss"
+      }
+    ],
+    "props": [
+      {
+        "cell": [0, 3],
+        "kind": "willow"
+      },
+      {
+        "cell": [0, 10],
+        "kind": "autumn"
+      },
+      {
+        "cell": [4, 3],
+        "kind": "bush"
+      },
+      {
+        "cell": [5, 1],
+        "kind": "autumn"
+      },
+      {
+        "cell": [6, 2],
+        "kind": "autumn"
+      },
+      {
+        "cell": [6, 3],
+        "kind": "pine"
+      },
+      {
+        "cell": [7, 2],
+        "kind": "autumn"
+      },
+      {
+        "cell": [7, 3],
+        "kind": "oak"
+      },
+      {
+        "cell": [9, 1],
+        "kind": "pine"
+      },
+      {
+        "cell": [14, 2],
+        "kind": "pine"
+      }
     ]
   },
   "units": [
@@ -60,7 +187,7 @@
       "range": 4,
       "resource": 80,
       "max_resource": 80,
-      "abilities": ["spark", "frost_nova", "lightning", "fireball"],
+      "abilities": ["spark", "frost_nova", "lightning", "fireball", "mend", "blessing"],
       "name_key": "unit.hero_lyra.name"
     },
     {
@@ -172,8 +299,20 @@
     }
   ],
   "effects": [
-    {"id": "effect_spark", "damage": 18, "status_id": "", "status_duration_ticks": 0, "status_magnitude": 0},
-    {"id": "effect_frost_nova", "damage": 8, "status_id": "chilled", "status_duration_ticks": 40, "status_magnitude": 1},
+    {
+      "id": "effect_spark",
+      "damage": 18,
+      "status_id": "",
+      "status_duration_ticks": 0,
+      "status_magnitude": 0
+    },
+    {
+      "id": "effect_frost_nova",
+      "damage": 8,
+      "status_id": "chilled",
+      "status_duration_ticks": 40,
+      "status_magnitude": 1
+    },
     {
       "id": "effect_lightning",
       "damage": 48,
@@ -266,10 +405,10 @@
     "ui.mission_switch_action",
     "ui.mission_switch_confirm",
     "ui.mission_switch_reset",
-		"ui.auto_pause_low_health",
-		"ui.auto_pause_lethal",
-		"event.ai_lethal_warning",
-		"ui.party",
+    "ui.auto_pause_low_health",
+    "ui.auto_pause_lethal",
+    "event.ai_lethal_warning",
+    "ui.party",
     "ui.party_health",
     "ui.party_resource",
     "ui.briefing.back",
@@ -286,20 +425,20 @@
     "ui.briefing.objectives",
     "ui.briefing.objectives.empty",
     "ui.briefing.open",
-	    "ui.briefing.preview",
-	    "ui.briefing.start",
-	    "ui.briefing.title",
-	    "ui.summary.title",
-	    "ui.summary.victory",
-	    "ui.summary.defeat",
-	    "ui.summary.enemies",
-	    "ui.summary.quests",
-	    "ui.summary.campaign_complete",
-	    "ui.summary.next",
-	    "ui.summary.finish",
-	    "ui.summary.retry",
-	    "ui.summary.close",
-	    "unit.enemy_fen_hound.name",
+    "ui.briefing.preview",
+    "ui.briefing.start",
+    "ui.briefing.title",
+    "ui.summary.title",
+    "ui.summary.victory",
+    "ui.summary.defeat",
+    "ui.summary.enemies",
+    "ui.summary.quests",
+    "ui.summary.campaign_complete",
+    "ui.summary.next",
+    "ui.summary.finish",
+    "ui.summary.retry",
+    "ui.summary.close",
+    "unit.enemy_fen_hound.name",
     "unit.enemy_reed_wisp.name",
     "unit.hero_bram.name",
     "unit.hero_lyra.name",

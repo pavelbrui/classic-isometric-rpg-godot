@@ -160,3 +160,13 @@ func _normalize_for_checksum(value: Variant) -> Variant:
 		if is_equal_approx(number, roundf(number)):
 			return int(roundf(number))
 	return value
+
+## Three save slots per mission (slot 1 keeps the legacy path).
+static func slot_path(mission_id: String, slot: int) -> String:
+	var clean_slot := clampi(slot, 1, 3)
+	if clean_slot == 1:
+		return DEFAULT_SAVE_PATH if mission_id == "green_march_01" else "user://classic_isometric_rpg_save_%s.json" % mission_id
+	return "user://classic_isometric_rpg_save_%s_slot%d.json" % [mission_id, clean_slot]
+
+static func slot_exists(mission_id: String, slot: int) -> bool:
+	return FileAccess.file_exists(slot_path(mission_id, slot))
