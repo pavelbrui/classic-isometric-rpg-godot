@@ -288,3 +288,28 @@ darkened toward an older stone look. Playable web build: GitHub
 Pages workflow is ready in `docs/ci/pages.yml` (one manual copy into
 `.github/workflows/`, the Muse App lacks workflows permission);
 until then a local Web export zip is the playable hand-off.
+
+## Classes / techniques / potion belt / voices (web PR #26 parity)
+
+Adapted to the Godot roster (names/ids unchanged): Lyra/Nyx mages,
+Bram warrior, Sella ranger, Mira cleric-caster (`simulation/hero_classes.gd`).
+Non-casters know no magic and hold no mana (old saves/fixtures are
+silently sanitized on load/restore/transition, scrolls still work
+for everyone); Bram gets Power Strike, Sella Volley + Fire Arrows —
+martial techniques, 0 mana, cooldown only, own HUD section outside
+the spellbook, same targeting/walk-and-cast machinery. Mana potions
+are refused for non-casters; autocast is casters-only in UI and
+engine; enemy/merc casters are inferred and unchanged. Potion belt
+HUD (`simulation/potion_belt.gd`): pooled party stock, health always
+visible, mana slots only with a caster in the party, downed-first
+healing. Per-hero voices (`presentation/voice_pick.gd`): gender by
+voice-name markers (female first, short names whole-word), quality
+scoring, language-prefix filter, gender match dominates, pitch
+compensation on mismatch; `voice_gender` auto/male/female setting
+with diagnostic + per-hero preview in Settings. Local
+`user://audio/voice_<hero>_<event>.wav` recordings still win, then
+real TTS, then the procedural blip. Web export honesty: TTS there
+is the browser's speechSynthesis voice list, which varies per
+browser/OS and may offer no gendered/enhanced voices — verify on
+Pavel's iPhone (male voice may need the Yuri Enhanced download the
+settings hint describes).

@@ -24,6 +24,8 @@ const AlmImporterScript = preload("res://content/alm_importer.gd")
 const RomFormatsScript = preload("res://content/rom_formats.gd")
 const PackageAScript = preload("res://simulation/package_a.gd")
 const SpellCatalogScript = preload("res://simulation/spell_catalog.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
+const PotionBeltScript = preload("res://simulation/potion_belt.gd")
 
 const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
 const CAMERA_ZOOM_MIN := 0.35
@@ -116,6 +118,12 @@ var spellbook_title: Label
 var spellbook_hint: Label
 var spellbook_grid: GridContainer
 var spellbook_cancel_button: Button
+var technique_title: Label
+var technique_grid: GridContainer
+var belt_panel: PanelContainer
+var belt_row: HBoxContainer
+var belt_buttons: Dictionary = {}
+var _belt_signature: String = ""
 var ability_row: HBoxContainer
 var main_action_row: HBoxContainer
 var portrait_hud_button: Button
@@ -165,6 +173,7 @@ var settings_reduce_flashes: bool = false
 var settings_save_slot: int = 1
 var settings_sound: bool = true
 var settings_hero_build: String = "balanced"
+var settings_voice_gender: String = "auto"
 var _ack_counter: int = 0
 var audio_director: Variant
 const USER_SETTINGS_PATH := "user://classic_isometric_rpg_settings.cfg"
@@ -176,6 +185,7 @@ func _ready() -> void:
 	audio_director.name = "AudioDirector"
 	add_child(audio_director)
 	audio_director.set_enabled(settings_sound)
+	audio_director.voice_gender_setting = settings_voice_gender
 	startup_message = "ui.mission_ready"
 	_scan_imported_catalog()
 	var root_window := get_tree().root
@@ -397,6 +407,7 @@ func _process(delta: float) -> void:
 		_minimap_elapsed = 0.0
 		_refresh_minimap()
 		_refresh_order_bar()
+		_refresh_potion_belt()
 	_refresh_party_status()
 
 func _poll_responsive_layout() -> void:
@@ -666,6 +677,7 @@ func _build_mission_ui() -> void:
 	private_classic_ui.town_quest_requested.connect(_town_quest)
 	private_classic_ui.hire_mercenary_requested.connect(_hire_mercenary)
 	private_classic_ui.setting_cycle_requested.connect(_cycle_setting)
+	private_classic_ui.voice_preview_requested.connect(_preview_hero_voice)
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
 	private_classic_ui.simulation_speed_changed.connect(_set_simulation_speed)
@@ -721,6 +733,25 @@ func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
 		button.pressed.connect(definition[1])
 		row.add_child(button)
 		order_buttons[str(definition[0])] = button
+	# Potion belt: stone/brass row above the order bar.
+	belt_panel = PanelContainer.new()
+	belt_panel.name = "PotionBelt"
+	belt_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var belt_style := StyleBoxFlat.new()
+	belt_style.bg_color = Color8(43, 38, 34, 242)
+	belt_style.border_color = Color8(196, 164, 92)
+	belt_style.set_border_width_all(2)
+	belt_style.set_corner_radius_all(6)
+	belt_style.content_margin_left = 5.0
+	belt_style.content_margin_right = 5.0
+	belt_style.content_margin_top = 4.0
+	belt_style.content_margin_bottom = 4.0
+	belt_panel.add_theme_stylebox_override("panel", belt_style)
+	canvas.add_child(belt_panel)
+	belt_row = HBoxContainer.new()
+	belt_row.name = "PotionBeltRow"
+	belt_row.add_theme_constant_override("separation", 3)
+	belt_panel.add_child(belt_row)
 	objective_panel = Panel.new()
 	objective_panel.name = "ObjectiveTracker"
 	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -792,17 +823,35 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 	minimap.visible = show_hud
 	order_bar.visible = show_hud
 	objective_panel.visible = show_hud
+	if belt_panel != null:
+		belt_panel.visible = show_hud and (dialogue_panel == null or not dialogue_panel.visible)
 	if not show_hud:
 		return
 	var map_aspect := float(mission_state.height) / maxf(float(mission_state.width), 1.0)
 	var minimap_width := clampf(effective_size.x * 0.17, 132.0, 212.0)
 	minimap.custom_minimum_size = Vector2(minimap_width, minimap_width * map_aspect)
 	minimap.size = minimap.custom_minimum_size
-	minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, effective_size.y - minimap.size.y - 12.0)
+	# Narrow screens (390x844): shrink order buttons so the bar fits,
+	# stack belt above it, and lift the minimap above the belt so
+	# nothing covers the order bar or the minimap.
+	var narrow := effective_size.x < 700.0
+	for order_button_value in order_buttons.values():
+		var order_button := order_button_value as Button
+		order_button.custom_minimum_size = Vector2(48, 44) if narrow else Vector2(86, 44)
+		order_button.add_theme_font_size_override("font_size", 11 if narrow else 14)
 	order_bar.reset_size()
 	order_bar.size = order_bar.get_combined_minimum_size()
-	var order_x := maxf(12.0, (effective_size.x - minimap.size.x - 24.0 - order_bar.size.x) * 0.5)
+	var order_x := 12.0 if narrow else maxf(12.0, (effective_size.x - minimap.size.x - 24.0 - order_bar.size.x) * 0.5)
 	order_bar.position = Vector2(order_x, effective_size.y - order_bar.size.y - 12.0)
+	if belt_panel != null:
+		_refresh_potion_belt()
+		belt_panel.reset_size()
+		belt_panel.size = belt_panel.get_combined_minimum_size()
+		belt_panel.position = Vector2(12.0, order_bar.position.y - belt_panel.size.y - 8.0)
+	if narrow and belt_panel != null and belt_panel.visible:
+		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, belt_panel.position.y - minimap.size.y - 8.0)
+	else:
+		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, effective_size.y - minimap.size.y - 12.0)
 	var objective_width := clampf(effective_size.x * 0.36, 240.0, 460.0)
 	objective_panel.size = Vector2(objective_width, 44.0)
 	objective_panel.position = Vector2((effective_size.x - objective_width) * 0.5, 66.0)
@@ -857,12 +906,104 @@ func _refresh_order_bar() -> void:
 	var speed_template := tr("ui.order.speed")
 	if order_buttons.has("autocast"):
 		(order_buttons["autocast"] as Button).text = tr("ui.order.autocast") % str(simulation.autocast_mode if simulation != null else "avg")
+	var has_caster := _party_has_caster()
+	if order_buttons.has("autocast"):
+		(order_buttons["autocast"] as Button).disabled = not has_caster
 	if order_buttons.has("offensive"):
+		(order_buttons["offensive"] as Button).disabled = not has_caster
 		var offensive_label := "off"
 		if simulation != null and not str(simulation.offensive_autocast_spell).is_empty():
 			offensive_label = "%s≥%d" % [mission_view.localized_ability_name(str(simulation.offensive_autocast_spell)), int(simulation.offensive_autocast_min_targets)]
 		(order_buttons["offensive"] as Button).text = tr("ui.order.offensive") % offensive_label
 	(order_buttons["speed"] as Button).text = (speed_template % [_format_speed(settings_simulation_speed)]) if "%s" in speed_template else speed_template + " " + _format_speed(settings_simulation_speed) + "×"
+
+## Potion belt HUD: rebuild only when visible slots/counts/locale
+## change. Health always shows (disabled at 0); mana slots only
+## while a caster is in the party.
+func _refresh_potion_belt() -> void:
+	if belt_panel == null or belt_row == null or mission_state == null:
+		return
+	var counts: Dictionary = mission_state.belt_counts()
+	var has_caster := PotionBeltScript.party_has_caster(mission_state.party_units())
+	var slots: Array[Dictionary] = PotionBeltScript.visible_slots(counts, has_caster)
+	var signature_parts: Array[String] = [TranslationServer.get_locale()]
+	for slot in slots:
+		signature_parts.append("%s:%d" % [str(slot.slot_id), int(slot.count)])
+	var signature := "|".join(signature_parts)
+	if signature == _belt_signature and belt_row.get_child_count() == slots.size():
+		return
+	_belt_signature = signature
+	for child in belt_row.get_children():
+		belt_row.remove_child(child)
+		child.free()
+	belt_buttons.clear()
+	var icons := {"health": "potion_red", "regen": "heart", "antidote": "cross",
+		"fighter": "sword", "mana": "potion_blue", "mage": "gem", "mana_flow": "mana"}
+	for slot in slots:
+		var slot_id := str(slot.slot_id)
+		var button := Button.new()
+		button.name = "Belt_" + slot_id
+		button.set_meta("slot_id", slot_id)
+		button.custom_minimum_size = Vector2(50, 48)
+		button.add_theme_font_size_override("font_size", 11)
+		button.icon = load("res://addons/pixel_ui_fantasy/icons/%s.png" % str(icons.get(slot_id, "potion_red"))) as Texture2D
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.expand_icon = false
+		button.text = "%s\n×%d" % [tr(str(slot.label_key)), int(slot.count)]
+		button.tooltip_text = tr("ui.belt.tooltip") % [tr(str(slot.label_key)), int(slot.count)]
+		button.disabled = int(slot.count) <= 0
+		_style_belt_button(button, bool(slot.mana))
+		button.pressed.connect(_on_belt_slot_pressed.bind(slot_id))
+		belt_row.add_child(button)
+		belt_buttons[slot_id] = button
+
+func _style_belt_button(button: Button, mana_slot: bool) -> void:
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color8(58, 50, 44, 255)
+	normal.border_color = Color8(120, 170, 220) if mana_slot else Color8(196, 164, 92)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(5)
+	button.add_theme_stylebox_override("normal", normal)
+	var hover: StyleBoxFlat = normal.duplicate()
+	hover.bg_color = Color8(78, 68, 56, 255)
+	button.add_theme_stylebox_override("hover", hover)
+	var pressed: StyleBoxFlat = normal.duplicate()
+	pressed.bg_color = Color8(96, 78, 48, 255)
+	button.add_theme_stylebox_override("pressed", pressed)
+	var disabled: StyleBoxFlat = normal.duplicate()
+	disabled.bg_color = Color8(40, 36, 33, 220)
+	disabled.border_color = Color8(110, 96, 70)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_color_override("font_color", Color8(245, 232, 200))
+	button.add_theme_color_override("font_hover_color", Color8(255, 244, 214))
+	button.add_theme_color_override("font_pressed_color", Color8(255, 244, 214))
+	button.add_theme_color_override("font_disabled_color", Color8(150, 138, 116))
+
+func _on_belt_slot_pressed(slot_id: String) -> void:
+	if mission_state == null or mission_view == null:
+		return
+	var result: Dictionary = mission_state.use_belt_potion(slot_id, mission_view.selected_unit_ids)
+	if not bool(result.get("ok", false)):
+		var reason := str(result.get("reason", ""))
+		if reason == "mana_potion_non_caster":
+			_on_feedback_changed("ui.belt.mana_non_caster", [])
+		elif reason == "no_target":
+			_on_feedback_changed("ui.belt.no_target", [])
+		else:
+			_on_feedback_changed("ui.belt.nothing", [])
+		_refresh_potion_belt()
+		return
+	var definition = mission_state.item_defs_by_id.get(str(result.get("item_def_id", "")))
+	var item_name := tr(str(definition.name_key)) if definition != null else slot_id
+	_on_feedback_changed("ui.belt.used", [item_name, _localized_unit_name(str(result.get("target_id", "")))])
+	if audio_director != null:
+		audio_director.play_sfx("heal")
+	_belt_signature = ""
+	_refresh_potion_belt()
+	_refresh_party_status()
+	_apply_responsive_layout()
 
 func _format_speed(value: float) -> String:
 	return str(int(value)) if is_equal_approx(value, roundf(value)) else str(value)
@@ -961,6 +1102,7 @@ func _close_dialogue() -> void:
 	if dialogue_was_running and mission_state != null and mission_state.terminal_state == "ongoing":
 		is_simulation_running = true
 	dialogue_was_running = false
+	_layout_hud_extras(get_viewport_rect().size)
 
 func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	spellbook_panel = PanelContainer.new()
@@ -1001,6 +1143,19 @@ func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	spellbook_grid.add_theme_constant_override("h_separation", 4)
 	spellbook_grid.add_theme_constant_override("v_separation", 4)
 	column.add_child(spellbook_grid)
+	# Martial techniques get their own section under the spellbook:
+	# same targeting machinery, never listed as spells.
+	technique_title = Label.new()
+	technique_title.name = "TechniqueTitle"
+	technique_title.theme_type_variation = &"Ink"
+	technique_title.add_theme_font_size_override("font_size", 15)
+	column.add_child(technique_title)
+	technique_grid = GridContainer.new()
+	technique_grid.name = "TechniqueChoices"
+	technique_grid.columns = 2
+	technique_grid.add_theme_constant_override("h_separation", 4)
+	technique_grid.add_theme_constant_override("v_separation", 4)
+	column.add_child(technique_grid)
 	spellbook_cancel_button = Button.new()
 	spellbook_cancel_button.name = "CancelSpellTargeting"
 	spellbook_cancel_button.custom_minimum_size = Vector2(0, 46)
@@ -1040,19 +1195,50 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			var ability_id := str(spell_button.get_meta("ability_id", ""))
 			spell_button.text = mission_view.localized_ability_name(ability_id)
 			spell_button.button_pressed = ability_id == mission_view.selected_ability_id
-		var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
-		spellbook_cancel_button.visible = targeting
-		if targeting:
-			var selected_name: String = mission_view.localized_ability_name(mission_view.selected_ability_id)
-			spellbook_hint.text = tr("ui.spell_target_hint") % [selected_name]
-		elif spell_ids.is_empty():
-			spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
-		else:
-			spellbook_hint.text = tr("ui.spellbook.select_prompt")
-		spellbook_panel.visible = true
-		var viewport_size := get_viewport_rect().size
-		if viewport_size.x > 0.0 and viewport_size.y > 0.0:
-			_layout_spellbook(viewport_size)
+	var technique_ids: Array[String] = mission_view.available_technique_ids()
+	technique_title.text = tr("ui.techniques.title")
+	technique_title.visible = not technique_ids.is_empty()
+	technique_grid.visible = not technique_ids.is_empty()
+	var existing_techniques: Array[String] = []
+	for child in technique_grid.get_children():
+		existing_techniques.append(str(child.get_meta("ability_id", "")))
+	if existing_techniques != technique_ids:
+		for child in technique_grid.get_children():
+			technique_grid.remove_child(child)
+			child.free()
+		for ability_id in technique_ids:
+			var button := Button.new()
+			button.name = "Technique_%s" % ability_id
+			button.set_meta("ability_id", ability_id)
+			button.text = mission_view.localized_ability_name(ability_id)
+			button.tooltip_text = tr("ui.techniques.hint")
+			button.toggle_mode = true
+			button.custom_minimum_size = Vector2(102, 48)
+			button.add_theme_font_size_override("font_size", 15)
+			_style_classic_button(button)
+			button.pressed.connect(mission_view.select_spell.bind(ability_id))
+			technique_grid.add_child(button)
+	for child in technique_grid.get_children():
+		var technique_button := child as Button
+		if technique_button != null:
+			var ability_id := str(technique_button.get_meta("ability_id", ""))
+			technique_button.text = mission_view.localized_ability_name(ability_id)
+			technique_button.button_pressed = ability_id == mission_view.selected_ability_id
+	var targeting: bool = not str(mission_view.selected_ability_id).is_empty()
+	spellbook_cancel_button.visible = targeting
+	if targeting:
+		var selected_name: String = mission_view.localized_ability_name(mission_view.selected_ability_id)
+		spellbook_hint.text = tr("ui.spell_target_hint") % [selected_name]
+	elif spell_ids.is_empty() and technique_ids.is_empty():
+		spellbook_hint.text = tr("ui.spellbook.no_selected_spells")
+	elif spell_ids.is_empty():
+		spellbook_hint.text = tr("ui.techniques.hint")
+	else:
+		spellbook_hint.text = tr("ui.spellbook.select_prompt")
+	spellbook_panel.visible = true
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
+		_layout_spellbook(viewport_size)
 
 func _style_classic_button(button: Button, featured: bool = false) -> void:
 	# The shared theme supplies textured normal/hover/pressed states and keeps icons crisp.
@@ -1262,15 +1448,20 @@ func _refresh_party_status() -> void:
 		var maximum_hp := maxi(int(unit.max_hp), 1)
 		if unit.health_fraction() > LOW_HEALTH_AUTO_PAUSE_FRACTION:
 			critical_health_pause_seen.erase(hero_id)
-		var current_resource := int(unit.resource_points)
-		var maximum_resource := int(unit.max_resource_points)
+		var is_caster := HeroClassesScript.is_caster(unit)
+		var current_resource := HeroClassesScript.effective_resource(unit)
+		var maximum_resource := HeroClassesScript.effective_max_resource(unit)
 		var hero_name: String = mission_view.localized_unit_name(unit)
 		var hero_button: Button = party_buttons[hero_id]
 		var is_active: bool = mission_view.selected_unit_ids.has(hero_id) and unit.is_alive()
 		var is_focus: bool = hero_id == str(mission_view.selected_unit_id)
 		hero_button.disabled = not unit.is_alive()
 		_apply_party_portrait_style(hero_button, is_active, is_focus)
-		hero_button.tooltip_text = "%s · %s\n%s %d/%d · %s %d/%d" % [hero_name, tr("ui.party_active" if is_active else "ui.party_inactive"), tr("ui.party_health"), current_hp, maximum_hp, tr("ui.party_resource"), current_resource, maximum_resource]
+		var role_id := HeroClassesScript.role_for(hero_id)
+		var role_text := tr("ui." + "role." + role_id) if not role_id.is_empty() else ""
+		hero_button.tooltip_text = "%s · %s%s\n%s %d/%d" % [hero_name, tr("ui.party_active" if is_active else "ui.party_inactive"), (" · " + role_text) if not role_text.is_empty() else "", tr("ui.party_health"), current_hp, maximum_hp]
+		if is_caster:
+			hero_button.tooltip_text += " · %s %d/%d" % [tr("ui.party_resource"), current_resource, maximum_resource]
 		var name_label: Label = party_name_labels[hero_id]
 		name_label.text = hero_name
 		name_label.add_theme_color_override("font_color", Color8(255, 230, 160) if is_focus else Color8(239, 225, 199) if is_active else Color8(162, 151, 137))
@@ -1280,6 +1471,7 @@ func _refresh_party_status() -> void:
 		health.max_value = maximum_hp
 		health.value = current_hp
 		var resource: ProgressBar = party_resource_bars[hero_id]
+		resource.visible = is_caster
 		resource.max_value = maxi(maximum_resource, 1)
 		resource.value = current_resource
 	_refresh_party_toolbar()
@@ -1467,6 +1659,9 @@ func _toggle_locale() -> void:
 	TranslationServer.set_locale(next_locale)
 	_save_user_settings()
 	_refresh_localized_ui()
+	_refresh_setting_labels()
+	_belt_signature = ""
+	_refresh_potion_belt()
 
 func _set_simulation_speed(value: float) -> void:
 	settings_simulation_speed = clampf(value, SIMULATION_SPEED_MIN, SIMULATION_SPEED_MAX)
@@ -1498,6 +1693,7 @@ func _load_user_settings() -> void:
 	settings_save_slot = int(settings.save_slot)
 	settings_sound = bool(settings.get("sound", true))
 	settings_hero_build = str(settings.get("hero_build", "balanced"))
+	settings_voice_gender = str(settings.get("voice_gender", "auto"))
 	get_tree().root.content_scale_factor = settings_ui_scale
 
 func _save_user_settings() -> void:
@@ -1513,6 +1709,7 @@ func _save_user_settings() -> void:
 		"save_slot": settings_save_slot,
 		"sound": settings_sound,
 		"hero_build": settings_hero_build,
+		"voice_gender": settings_voice_gender,
 	}
 	if not SettingsServiceScript.save_settings(USER_SETTINGS_PATH, settings):
 		push_warning("Local settings could not be saved.")
@@ -1535,7 +1732,7 @@ func _set_town_hub_active(active: bool) -> void:
 	town_hub_active = active
 	if active:
 		town_hub_saved_visibility.clear()
-		for item in [mission_view, mission_panel, party_panel, spellbook_panel, menu_button, minimap, order_bar, objective_panel, dialogue_panel]:
+		for item in [mission_view, mission_panel, party_panel, spellbook_panel, menu_button, minimap, order_bar, objective_panel, dialogue_panel, belt_panel]:
 			if item is CanvasItem:
 				town_hub_saved_visibility.append({"item": item, "visible": item.visible})
 				item.visible = false
@@ -1617,7 +1814,10 @@ func _use_inventory_item(owner_id: String, instance_id: String) -> void:
 			mission_view.arm_scroll(owner_id, instance_id, str(result.scroll_spell), float(result.scroll_power))
 			_on_feedback_changed("ui.scroll_target_hint", [mission_view.localized_ability_name(str(result.scroll_spell))])
 			return
-		_on_feedback_changed("ui.item_use_failed", [])
+		if str(result.get("reason", "")) == "mana_potion_non_caster":
+			_on_feedback_changed("ui.belt.mana_non_caster", [])
+		else:
+			_on_feedback_changed("ui.item_use_failed", [])
 		return
 	var definition = mission_state.item_defs_by_id.get(str(instance_record.get("item_def_id", "")))
 	var item_name := tr(str(definition.name_key)) if definition != null else instance_id
@@ -1636,8 +1836,39 @@ func _refresh_setting_labels() -> void:
 	private_classic_ui.set_setting_label("save_slot", tr("ui.settings.save_slot") % settings_save_slot)
 	private_classic_ui.set_setting_label("sound", tr("ui.settings.sound") % tr("ui.on" if settings_sound else "ui.off"))
 	private_classic_ui.set_setting_label("hero_build", tr("ui.settings.hero_build") % tr("ui." + "build." + settings_hero_build))
+	private_classic_ui.set_setting_label("voice_gender", tr("ui.settings.voice_gender") % tr("ui." + "voice_gender." + settings_voice_gender))
+	_refresh_voice_diagnostic()
 	var slot_state := tr("ui.settings.slot_saved") if SaveServiceScript.slot_exists(selected_mission_id, settings_save_slot) else tr("ui.settings.slot_empty")
 	private_classic_ui.set_setting_label("save_slot", tr("ui.settings.save_slot") % settings_save_slot + " (" + slot_state + ")")
+
+## Settings voice diagnostic: chosen male/female voice names for
+## the UI language, a download hint when no male voice exists,
+## and preview buttons for the heroes present in the party.
+func _refresh_voice_diagnostic() -> void:
+	if private_classic_ui == null or audio_director == null:
+		return
+	var diag: Dictionary = audio_director.voice_diagnostic()
+	var male_name := str(diag.get("male", {}).get("name", ""))
+	var female_name := str(diag.get("female", {}).get("name", ""))
+	var diag_text := tr("ui.settings.voice_diag") % [male_name if not male_name.is_empty() else "—", female_name if not female_name.is_empty() else "—"]
+	var hint := ""
+	if not bool(diag.get("has_any", false)):
+		hint = tr("ui.settings.voice_none_hint")
+	elif not bool(diag.get("has_male", false)):
+		hint = tr("ui.settings.voice_no_male_hint")
+	var preview_labels := {}
+	if mission_state != null:
+		for hero_id_value in mission_state.party_ids:
+			var hero_id := str(hero_id_value)
+			if hero_id in ["hero_lyra", "hero_bram", "hero_nyx", "hero_sella", "hero_mira"]:
+				preview_labels[hero_id] = "▶ " + _localized_unit_name(hero_id)
+	private_classic_ui.set_voice_diagnostic(diag_text, hint, tr("ui.settings.voice_preview"), preview_labels)
+
+func _preview_hero_voice(hero_id: String) -> void:
+	if audio_director == null:
+		return
+	var short_name := hero_id.trim_prefix("hero_")
+	audio_director.preview_voice(hero_id, tr("ui." + "voice.preview." + short_name))
 
 func _cycle_setting(setting_id: String) -> void:
 	match setting_id:
@@ -1666,6 +1897,10 @@ func _cycle_setting(setting_id: String) -> void:
 			settings_sound = not settings_sound
 			if audio_director != null:
 				audio_director.set_enabled(settings_sound)
+		"voice_gender":
+			settings_voice_gender = SettingsServiceScript.cycle(settings_voice_gender, ["auto", "male", "female"])
+			if audio_director != null:
+				audio_director.voice_gender_setting = settings_voice_gender
 	_save_user_settings()
 	_refresh_setting_labels()
 	_refresh_order_bar()
@@ -1761,7 +1996,7 @@ func _learn_next_spell() -> Dictionary:
 	var catalog_order := ["ember_dart", "frost_shard", "spark", "rock_throw", "mend", "shadow_bolt", "fireball", "frost_nova", "lightning", "blessing", "drain_life", "flame_wave", "ice_lance", "chain_spark", "quake", "renewal", "wither", "immolate", "blizzard", "thunderclap", "stoneskin", "sanctuary", "void_nova", "stone_curse", "mage_fire_arrow", "ice_missile", "stone_missile", "curse", "wall_of_earth", "animate_dead", "prismatic_spray"]
 	for hero_id_value in mission_state.party_ids:
 		var hero = mission_state.units_by_id.get(str(hero_id_value))
-		if hero == null or hero.kind != "hero":
+		if hero == null or hero.kind != "hero" or not HeroClassesScript.is_caster(hero):
 			continue
 		for spell_id in catalog_order:
 			if not hero.ability_ids.has(spell_id):
@@ -2276,6 +2511,10 @@ func _on_selection_changed(unit_id: String) -> void:
 	health_bar.max_value = maxf(float(unit.max_hp), 1.0)
 	health_bar.value = float(unit.hp)
 	_refresh_party_status()
+	if spark_button != null:
+		var quick_id := HeroClassesScript.preferred_quick_ability(unit)
+		spark_button.text = mission_view.localized_ability_name(quick_id) if not quick_id.is_empty() else tr("ability.spark.name")
+		spark_button.disabled = quick_id.is_empty()
 	if frost_button != null:
 		frost_button.disabled = not unit.ability_ids.has("frost_nova")
 
@@ -2640,8 +2879,14 @@ func _select_hero_by_index(index: int, additive: bool) -> void:
 	else:
 		mission_view.select_unit(hero_id)
 
+func _party_has_caster() -> bool:
+	return mission_state != null and PotionBeltScript.party_has_caster(mission_state.party_units())
+
 func _cycle_autocast_mode() -> void:
 	if simulation == null:
+		return
+	if not _party_has_caster():
+		_on_feedback_changed("ui.autocast.no_caster", [])
 		return
 	var modes := ["off", "min", "avg", "max"]
 	var index := modes.find(str(simulation.autocast_mode))
@@ -2659,7 +2904,7 @@ func _cycle_offensive_autocast() -> void:
 		var best_damage := -1
 		for hero_id_value in mission_state.party_ids:
 			var hero = mission_state.units_by_id.get(str(hero_id_value))
-			if hero == null:
+			if hero == null or not HeroClassesScript.is_caster(hero):
 				continue
 			for spell_id in hero.ability_ids:
 				if spell_id not in SpellCatalogScript.OFFENSIVE_AUTOCAST:

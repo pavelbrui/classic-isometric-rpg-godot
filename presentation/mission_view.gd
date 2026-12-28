@@ -11,6 +11,7 @@ const GridMathScript = preload("res://simulation/grid_math.gd")
 const TacticalSimulationScript = preload("res://simulation/tactical_simulation.gd")
 const CommandPreviewScript = preload("res://presentation/command_preview.gd")
 const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const IsoTerrainScript = preload("res://presentation/iso_terrain.gd")
 const FogOfWarScript = preload("res://simulation/fog_of_war.gd")
 const OriginalPropScript = preload("res://presentation/original_prop.gd")
@@ -1514,7 +1515,18 @@ func _clear_planned_route() -> void:
 	queue_redraw()
 
 func try_cast_nearest_enemy() -> void:
-	select_spell("spark")
+	# Class-aware quick cast: spark for casters, technique otherwise.
+	var actor = mission_state.units_by_id.get(selected_unit_id)
+	var ability_id := HeroClassesScript.preferred_quick_ability(actor)
+	if ability_id.is_empty():
+		for hero_id in _living_selected_hero_ids():
+			ability_id = HeroClassesScript.preferred_quick_ability(mission_state.units_by_id.get(hero_id))
+			if not ability_id.is_empty():
+				break
+	if ability_id.is_empty():
+		feedback_changed.emit("ability.error.class_restricted", [])
+		return
+	select_spell(ability_id)
 
 func try_cast_ability(ability_id: String) -> void:
 	select_spell(ability_id)
@@ -1579,6 +1591,8 @@ func cancel_spell_targeting() -> void:
 	_clear_command_preview()
 	feedback_changed.emit("ui.spell_target_cancelled", [])
 
+## Spellbook contents: magic only — martial techniques live in
+## their own HUD section, never in the spellbook.
 func available_spell_ids() -> Array[String]:
 	var result: Array[String] = []
 	var seen: Dictionary = {}
@@ -1586,10 +1600,21 @@ func available_spell_ids() -> Array[String]:
 		var hero = mission_state.units_by_id.get(hero_id)
 		for ability_id_value in hero.ability_ids:
 			var ability_id := str(ability_id_value)
-			if mission_state.abilities_by_id.has(ability_id) and not seen.has(ability_id):
+			if HeroClassesScript.is_technique(ability_id):
+				continue
+			if mission_state.abilities_by_id.has(ability_id) and HeroClassesScript.can_use_ability(hero, ability_id, mission_state.abilities_by_id[ability_id]) and not seen.has(ability_id):
 				seen[ability_id] = true
 				result.append(ability_id)
 	result.sort()
+	return result
+
+func available_technique_ids() -> Array[String]:
+	var result: Array[String] = []
+	for hero_id in _living_selected_hero_ids():
+		var hero = mission_state.units_by_id.get(hero_id)
+		for technique_id in HeroClassesScript.techniques_for(hero_id):
+			if hero.ability_ids.has(technique_id) and mission_state.abilities_by_id.has(technique_id) and not result.has(technique_id):
+				result.append(technique_id)
 	return result
 
 func _caster_for_ability(ability_id: String) -> Variant:
@@ -1599,7 +1624,7 @@ func _caster_for_ability(ability_id: String) -> Variant:
 		candidates.push_front(selected_unit_id)
 	for hero_id in candidates:
 		var hero = mission_state.units_by_id.get(hero_id)
-		if hero != null and hero.ability_ids.has(ability_id):
+		if hero != null and hero.ability_ids.has(ability_id) and HeroClassesScript.can_use_ability(hero, ability_id, mission_state.abilities_by_id.get(ability_id)):
 			return hero
 	return null
 

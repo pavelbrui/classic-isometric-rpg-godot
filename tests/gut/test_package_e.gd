@@ -139,8 +139,8 @@ func test_succubus_charm_and_countermeasures() -> void:
 	var event: Dictionary = ai.attack_unit(succubus, target, state, 0)
 	assert_true(bool(event.get("charmed_target", false)), "succubus charms: " + str(event))
 	assert_eq(str(target.charmed_by), str(succubus.id))
-	# Blessing breaks charm.
-	var caster = heroes[1]
+	# Blessing breaks charm. Caster must be a class caster (not Bram).
+	var caster = heroes[2] if heroes.size() > 2 else heroes[1]
 	if not caster.ability_ids.has("blessing"):
 		caster.ability_ids.append("blessing")
 	caster.resource_points = caster.max_resource_points

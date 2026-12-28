@@ -10,6 +10,7 @@ const ItemGeneratorScript = preload("res://simulation/item_generator.gd")
 const ItemDefScript = preload("res://simulation/item_def.gd")
 const UnitStateScript = preload("res://simulation/unit_state.gd")
 const PackageAScript = preload("res://simulation/package_a.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const TOWNS := [
 	{"id": "plagat", "tier": 1, "shelf_size": 8},
 	{"id": "riverwatch", "tier": 2, "shelf_size": 10},
@@ -188,6 +189,7 @@ static func spawn_mercenaries(state: Variant) -> int:
 			"max_resource": max_resource, "resource": max_resource,
 			"form": "knight" if merc_id == "merc_knight" else "caster" if merc_id in ["merc_mage", "merc_cleric"] else "",
 		})
+		HeroClassesScript.sanitize_unit(unit, state.abilities_by_id)
 		state.units_by_id[merc_id] = unit
 		state.grid.place_unit(merc_id, cell)
 		if not state.party_ids.has(merc_id):
@@ -243,6 +245,8 @@ static func learn_spell(state: Variant, hero_id: String, spell_id: String) -> Di
 	var hero = state.units_by_id.get(hero_id)
 	if hero == null or hero.kind != "hero" or not state.abilities_by_id.has(spell_id):
 		return {"ok": false, "reason": "unknown_spell"}
+	if not HeroClassesScript.can_learn_spell(hero, spell_id):
+		return {"ok": false, "reason": "not_a_caster"}
 	if hero.ability_ids.has(spell_id):
 		return {"ok": false, "reason": "already_known"}
 	if int(state.campaign.gold) < LEARN_SPELL_COST:

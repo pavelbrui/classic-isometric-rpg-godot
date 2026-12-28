@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"save_slot": 1,
 	"sound": true,
 	"hero_build": "balanced",
+	"voice_gender": "auto",
 }
 
 static func load_settings(path: String) -> Dictionary:
@@ -60,6 +61,8 @@ static func sanitize(settings: Dictionary) -> Dictionary:
 	result["sound"] = bool(settings.get("sound", true))
 	if str(settings.get("hero_build", "balanced")) in ["balanced", "warrior", "mage", "scout"]:
 		result["hero_build"] = str(settings.get("hero_build", "balanced"))
+	if str(settings.get("voice_gender", "auto")) in ["auto", "male", "female"]:
+		result["voice_gender"] = str(settings.get("voice_gender", "auto"))
 	return result
 
 static func cycle(current: String, options: Array) -> String:

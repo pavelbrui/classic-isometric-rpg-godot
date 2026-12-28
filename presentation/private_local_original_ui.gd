@@ -20,6 +20,7 @@ signal setting_cycle_requested(setting_id: String)
 signal camera_zoom_changed(value: float)
 signal camera_zoom_reset_requested
 signal simulation_speed_changed(value: float)
+signal voice_preview_requested(hero_id: String)
 
 const ORIGINAL_MENU_PATH := "/workspace/private-allods2-reference/extracted/a2-main/data/graphics/interface/mainmenu/menunew.png"
 const ORIGINAL_INVENTORY_PATH := "/workspace/private-allods2-reference/reference-inventory-frame.png"
@@ -116,6 +117,10 @@ var settings_zoom_label: Label
 var settings_reset_button: Button
 var settings_note_label: Label
 var settings_cycle_buttons: Dictionary = {}
+var settings_voice_diag_label: Label
+var settings_voice_hint_label: Label
+var settings_voice_preview_label: Label
+var settings_voice_preview_buttons: Dictionary = {}
 var selected_owner_id: String = "hero_lyra"
 var current_state: Variant
 var current_mission_view: Variant
@@ -495,7 +500,7 @@ func _build_settings_page() -> void:
 	settings_locale_button = _make_menu_button("SettingsLanguage")
 	settings_locale_button.pressed.connect(func(): language_requested.emit())
 	page_column.add_child(settings_locale_button)
-	for setting_id in ["difficulty", "autocast", "ui_scale", "high_contrast", "reduce_flashes", "save_slot", "sound", "hero_build"]:
+	for setting_id in ["difficulty", "autocast", "ui_scale", "high_contrast", "reduce_flashes", "save_slot", "sound", "hero_build", "voice_gender"]:
 		var cycle_button := _make_menu_button("Settings_" + setting_id)
 		cycle_button.pressed.connect(func(): setting_cycle_requested.emit(setting_id))
 		page_column.add_child(cycle_button)
@@ -524,6 +529,27 @@ func _build_settings_page() -> void:
 	settings_reset_button = _make_menu_button("ResetCameraZoom")
 	settings_reset_button.pressed.connect(func(): camera_zoom_reset_requested.emit())
 	page_column.add_child(settings_reset_button)
+	# Voice diagnostic + per-hero preview (main fills the texts;
+	# this page only owns the controls).
+	settings_voice_diag_label = _make_body_label("SettingsVoiceDiag")
+	page_column.add_child(settings_voice_diag_label)
+	settings_voice_hint_label = _make_body_label("SettingsVoiceHint")
+	page_column.add_child(settings_voice_hint_label)
+	settings_voice_preview_label = _make_section_title("SettingsVoicePreviewTitle")
+	page_column.add_child(settings_voice_preview_label)
+	var preview_row := GridContainer.new()
+	preview_row.name = "VoicePreviewRow"
+	preview_row.columns = 3
+	preview_row.add_theme_constant_override("h_separation", 4)
+	preview_row.add_theme_constant_override("v_separation", 4)
+	page_column.add_child(preview_row)
+	for hero_id in ["hero_lyra", "hero_bram", "hero_nyx", "hero_sella", "hero_mira"]:
+		var preview_button := _make_menu_button("VoicePreview_" + hero_id)
+		preview_button.custom_minimum_size = Vector2(76, 44)
+		preview_button.add_theme_font_size_override("font_size", 15)
+		preview_button.pressed.connect(_on_voice_preview_pressed.bind(hero_id))
+		preview_row.add_child(preview_button)
+		settings_voice_preview_buttons[hero_id] = preview_button
 
 func _make_page(page_name: String, title_key: String, minimum_size: Vector2) -> VBoxContainer:
 	var panel := PanelContainer.new()
@@ -1163,6 +1189,25 @@ func set_simulation_speed(value: float) -> void:
 func set_setting_label(setting_id: String, text: String) -> void:
 	if settings_cycle_buttons.has(setting_id):
 		(settings_cycle_buttons[setting_id] as Button).text = text
+
+## Voice diagnostic/hint texts and preview buttons for the heroes
+## present in the party (labels: hero_id -> button text).
+func _on_voice_preview_pressed(hero_id: String) -> void:
+	voice_preview_requested.emit(hero_id)
+
+func set_voice_diagnostic(diag_text: String, hint_text: String, preview_title: String, preview_labels: Dictionary) -> void:
+	if settings_voice_diag_label != null:
+		settings_voice_diag_label.text = diag_text
+	if settings_voice_hint_label != null:
+		settings_voice_hint_label.text = hint_text
+		settings_voice_hint_label.visible = not hint_text.is_empty()
+	if settings_voice_preview_label != null:
+		settings_voice_preview_label.text = preview_title
+	for hero_id in settings_voice_preview_buttons.keys():
+		var button: Button = settings_voice_preview_buttons[hero_id]
+		button.visible = preview_labels.has(hero_id)
+		if preview_labels.has(hero_id):
+			button.text = str(preview_labels[hero_id])
 
 func _update_settings_labels() -> void:
 	if settings_locale_button != null:

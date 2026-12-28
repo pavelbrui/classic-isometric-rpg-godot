@@ -57,9 +57,11 @@ func test_heal_repair_learn_and_storage() -> void:
 	var repaired: Dictionary = TownSystemScript.repair_all(state)
 	assert_true(bool(repaired.get("ok", false)), "forge repairs")
 	assert_eq(state.damage_bonus_for("hero_bram"), 4, "blade whole again")
-	var learned: Dictionary = TownSystemScript.learn_spell(state, "hero_bram", "mend")
-	assert_true(bool(learned.get("ok", false)), "school teaches mend")
-	assert_true(bram.ability_ids.has("mend"), "spell known")
+	var learned: Dictionary = TownSystemScript.learn_spell(state, "hero_nyx", "ember_dart")
+	assert_true(bool(learned.get("ok", false)), "school teaches a caster")
+	assert_true(state.units_by_id["hero_nyx"].ability_ids.has("ember_dart"), "spell known")
+	assert_false(bool(TownSystemScript.learn_spell(state, "hero_bram", "mend").get("ok", true)),
+		"school refuses a warrior")
 	assert_true(bool(TownSystemScript.storage_deposit(state, "hero_bram", "blade_town").get("ok", false)), "deposit")
 	assert_eq(state.campaign.storage_items.size(), 1, "stored on campaign")
 	# Storage survives a campaign transition (the inventory-owner trap).

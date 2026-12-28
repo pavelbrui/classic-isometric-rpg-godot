@@ -617,3 +617,41 @@ ui.town.time.morning,Morning,Утро
 ui.town.time.day,Day,День
 ui.town.time.evening,Evening,Вечер
 ui.town.time.night,Night,Ночь
+ability.power_strike.name,Power Strike,Мощный удар
+ability.volley.name,Volley,Залп
+ability.fire_arrow.name,Fire Arrows,Огненные стрелы
+ability.error.class_restricted,This hero's class cannot use that ability.,Класс этого героя не может использовать эту способность.
+status.fire_arrows,Fire arrows,Огненные стрелы
+ui.techniques.title,Techniques,Приёмы
+ui.techniques.hint,"Martial techniques: no mana, cooldown only. Tap one, then a target.","Боевые приёмы: без маны, только перезарядка. Коснитесь приёма, затем цели."
+ui.role.mage,Mage,Маг
+ui.role.warrior,Warrior,Воин
+ui.role.ranger,Ranger,Следопыт
+ui.role.cleric,Cleric,Клирик
+ui.belt.title,Potion belt,Пояс зелий
+ui.belt.health,Heal,Лечение
+ui.belt.regen,Regen,Реген.
+ui.belt.antidote,Antidote,Антидот
+ui.belt.fighter,Fighter,Боец
+ui.belt.mana,Mana,Мана
+ui.belt.mage,Mage,Маг
+ui.belt.mana_flow,Flow,Поток
+ui.belt.tooltip,"%s ×%d — tap to drink from the party belt","%s ×%d — коснитесь, чтобы выпить с пояса отряда"
+ui.belt.used,"%s: %s drinks it.","%s: пьёт %s."
+ui.belt.mana_non_caster,Non-casters have no mana — that potion would be wasted.,У не-магов нет маны — это зелье пропадёт зря.
+ui.belt.no_target,Nobody in the party can drink that now.,Сейчас в отряде некому это выпить.
+ui.belt.nothing,Nothing to restore — the potion stays on the belt.,Восстанавливать нечего — зелье остаётся на поясе.
+ui.autocast.no_caster,Autocast needs a caster in the party.,Для автокаста в отряде нужен маг.
+ui.settings.voice_gender,Voice gender: %s,Пол голоса: %s
+ui.voice_gender.auto,auto (per hero),авто (по герою)
+ui.voice_gender.male,male,мужской
+ui.voice_gender.female,female,женский
+ui.settings.voice_diag,"Voices — men: %s · women: %s","Голоса — мужчины: %s · женщины: %s"
+ui.settings.voice_no_male_hint,"No male voice for this language: male heroes use a lowered female voice. On iPhone, download a male voice (e.g. Yuri Enhanced) in Settings → Accessibility → Spoken Content → Voices.","Нет мужского голоса для этого языка: герои-мужчины говорят пониженным женским голосом. На iPhone скачайте мужской голос (например, Yuri Enhanced): Настройки → Универсальный доступ → Устный контент → Голоса."
+ui.settings.voice_none_hint,"No system voice for this language: heroes use the procedural voice blip. Download a voice in your device speech settings.","Нет системного голоса для этого языка: герои говорят процедурным сигналом. Скачайте голос в настройках речи устройства."
+ui.settings.voice_preview,Voice preview,Прослушать голос
+ui.voice.preview.lyra,"I am Lyra. The road is ours to walk.","Я Лира. Дорога ждёт нас."
+ui.voice.preview.bram,"Bram here. My blade is ready.","Брам на месте. Клинок готов."
+ui.voice.preview.nyx,"Nyx. I see what the dark hides.","Никс. Я вижу, что прячет тьма."
+ui.voice.preview.sella,"Sella. Keep your lanterns low.","Селла. Держите фонари ниже."
+ui.voice.preview.mira,"Mira. Nobody falls while I stand.","Мира. Никто не падёт, пока я стою."

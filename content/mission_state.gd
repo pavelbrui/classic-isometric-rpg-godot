@@ -17,6 +17,8 @@ const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
 const EnchantScript = preload("res://simulation/enchant.gd")
 const PackageEScript = preload("res://simulation/package_e.gd")
 const ItemGeneratorScript = preload("res://simulation/item_generator.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
+const PotionBeltScript = preload("res://simulation/potion_belt.gd")
 
 var id: String = ""
 var title: String = ""
@@ -123,6 +125,7 @@ func configure(data: Dictionary) -> Array[String]:
 			abilities_by_id[ability.id] = ability
 
 	SpellCatalogScript.register_into(abilities_by_id, effects_by_id, AbilityDefScript, EffectDefScript)
+	HeroClassesScript.register_techniques(abilities_by_id, effects_by_id, AbilityDefScript, EffectDefScript)
 	grid = GridStateScript.new()
 	grid.configure(width, height, blocked, weights)
 	units_by_id.clear()
@@ -181,7 +184,11 @@ func configure(data: Dictionary) -> Array[String]:
 	_register_consumables()
 	_register_special_items()
 	_configure_treasure_chests(data)
+	HeroClassesScript.sanitize_campaign_progression(campaign.hero_progression)
 	_apply_hero_progression()
+	# Class rules (web PR #26 parity): strip magic/mana from
+	# non-casters in fixtures and old saves, grant techniques.
+	HeroClassesScript.sanitize_units(units_by_id.values(), abilities_by_id)
 	_configure_imported_script(data.get("imported_script", {}))
 	var music_value: Variant = data.get("music_zones", {})
 	if typeof(music_value) == TYPE_DICTIONARY:
@@ -427,7 +434,7 @@ func _apply_hero_progression() -> void:
 		unit.level = maxi(unit.level, int(record.get("level", unit.level)))
 		for spell_value in record.get("learned_spells", []):
 			var spell_id := str(spell_value)
-			if abilities_by_id.has(spell_id) and not unit.ability_ids.has(spell_id):
+			if abilities_by_id.has(spell_id) and HeroClassesScript.can_learn_spell(unit, spell_id) and not unit.ability_ids.has(spell_id):
 				unit.ability_ids.append(spell_id)
 		if typeof(record.get("mastery", {})) == TYPE_DICTIONARY:
 			for skill in record.mastery.keys():
@@ -480,7 +487,7 @@ func apply_teach_spells(owner_id: String) -> Array[String]:
 		return learned
 	for spell_value in enchant_totals(owner_id).get("teach_spells", []):
 		var spell_id := str(spell_value)
-		if abilities_by_id.has(spell_id) and not unit.ability_ids.has(spell_id):
+		if abilities_by_id.has(spell_id) and HeroClassesScript.can_learn_spell(unit, spell_id) and not unit.ability_ids.has(spell_id):
 			unit.ability_ids.append(spell_id)
 			learned.append(spell_id)
 			var progression := progression_record(owner_id)
@@ -754,7 +761,8 @@ func carried_weight(owner_id: String) -> float:
 ## Drink/use a consumable from the owner's bag (package A: separated
 ## potion effects, permanent elixirs; scrolls need a target cell and
 ## go through use_scroll_at). Fails closed and never wastes the item:
-## dead owner, non-consumable, or nothing to restore/apply.
+## dead owner, non-consumable, mana potion for a non-caster, or
+## nothing to restore/apply.
 func use_consumable(owner_id: String, instance_id: String) -> Dictionary:
 	var unit = units_by_id.get(owner_id)
 	if unit == null or (not unit.is_alive() and not unit.downed):
@@ -769,14 +777,61 @@ func use_consumable(owner_id: String, instance_id: String) -> Dictionary:
 	if definition.consumable_kind == "scroll":
 		return {"ok": false, "reason": "scroll_needs_target", "scroll_spell": definition.scroll_spell,
 			"scroll_power": definition.scroll_power, "instance_id": instance_id}
+	var result := _apply_consumable(unit, definition, owner_id, instance_id)
+	result["owner_id"] = owner_id
+	result["target_id"] = owner_id
+	result["item_def_id"] = str(definition.id)
+	return result
+
+## Potion belt: pooled party stock, drunk by the chosen target.
+## The item may sit in another hero's bag; it is removed from the
+## holder and applied to the target. Same fail-closed rules.
+func belt_counts() -> Dictionary:
+	var snapshots: Array = []
+	for hero_id in party_ids:
+		snapshots.append(inventory.snapshot(str(hero_id)))
+	return PotionBeltScript.counts_from_snapshots(snapshots)
+
+func party_units() -> Array:
+	var result: Array = []
+	for hero_id in party_ids:
+		var unit = units_by_id.get(str(hero_id))
+		if unit != null:
+			result.append(unit)
+	return result
+
+func use_belt_potion(slot_id: String, selected_ids: Array) -> Dictionary:
+	var target = PotionBeltScript.choose_target(slot_id, party_units(), selected_ids)
+	if target == null:
+		return {"ok": false, "reason": "no_target", "slot_id": slot_id}
+	for item_def_id in PotionBeltScript.item_def_ids(slot_id):
+		for hero_id_value in party_ids:
+			var holder_id := str(hero_id_value)
+			for item_value in inventory.snapshot(holder_id).get("items", []):
+				if str(item_value.get("item_def_id", "")) != item_def_id or int(item_value.get("quantity", 0)) <= 0:
+					continue
+				var definition = item_defs_by_id.get(item_def_id)
+				if definition == null:
+					continue
+				var result := _apply_consumable(target, definition, holder_id, str(item_value.get("id", "")))
+				result["slot_id"] = slot_id
+				result["owner_id"] = holder_id
+				result["target_id"] = str(target.id)
+				result["item_def_id"] = item_def_id
+				return result
+	return {"ok": false, "reason": "item_missing", "slot_id": slot_id, "target_id": str(target.id)}
+
+func _apply_consumable(unit: Variant, definition: Variant, holder_id: String, instance_id: String) -> Dictionary:
+	if HeroClassesScript.is_fixed_non_caster(unit) and HeroClassesScript.is_mana_potion(definition):
+		return {"ok": false, "reason": "mana_potion_non_caster", "reason_key": "ui.belt.mana_non_caster"}
 	var healed := mini(int(definition.heal_amount), unit.max_hp - unit.hp)
-	var restored := mini(int(definition.mana_amount), unit.max_resource_points - unit.resource_points)
+	var restored := mini(int(definition.mana_amount), HeroClassesScript.effective_max_resource(unit) - HeroClassesScript.effective_resource(unit))
 	var applies_status: bool = not definition.status_id.is_empty() and definition.status_ticks > 0
 	var cures_status: bool = not definition.cures.is_empty() and unit.has_status(definition.cures)
 	var is_elixir: bool = definition.consumable_kind == "elixir" and not definition.elixir_attr.is_empty()
 	if healed <= 0 and restored <= 0 and not applies_status and not cures_status and not is_elixir:
 		return {"ok": false, "reason": "nothing_to_restore"}
-	if not inventory.remove_item(owner_id, instance_id, 1):
+	if not inventory.remove_item(holder_id, instance_id, 1):
 		return {"ok": false, "reason": "item_missing"}
 	unit.hp += healed
 	unit.resource_points += restored
@@ -792,7 +847,7 @@ func use_consumable(owner_id: String, instance_id: String) -> Dictionary:
 		"resource_points": unit.resource_points, "status_id": definition.status_id}
 	if is_elixir:
 		unit.set_attribute(definition.elixir_attr, unit.attribute(definition.elixir_attr) + 1)
-		var progression := progression_record(owner_id)
+		var progression := progression_record(str(unit.id))
 		progression.attr_gain[definition.elixir_attr] = int(progression.attr_gain.get(definition.elixir_attr, 0)) + 1
 		result["elixir_attr"] = definition.elixir_attr
 		result["attribute_value"] = unit.attribute(definition.elixir_attr)
@@ -1069,6 +1124,7 @@ func mechanics_restore(data: Variant) -> Array[String]:
 
 
 func campaign_snapshot() -> Dictionary:
+	HeroClassesScript.sanitize_campaign_progression(campaign.hero_progression)
 	var progress: Dictionary = {}
 	for quest_id_value in quest_states_by_id.keys():
 		progress[str(quest_id_value)] = quest_states_by_id[quest_id_value].to_dictionary()
@@ -1158,7 +1214,9 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 			errors.append("Saved unit '%s' is outside the playable map." % unit_id)
 		if saved_hp < -maxi(20, int(round(float(unit.max_hp) * 0.35))) or saved_hp > unit.max_hp + 200:
 			errors.append("Saved unit '%s' HP is outside its definition bounds." % unit_id)
-		if saved_resource < 0 or saved_resource > unit.max_resource_points:
+		if HeroClassesScript.is_fixed_non_caster(unit):
+			saved_resource = 0  # pre-class save: mana silently dropped
+		elif saved_resource < 0 or saved_resource > unit.max_resource_points:
 			errors.append("Saved unit '%s' resource is outside its definition bounds." % unit_id)
 		var saved_off_map := bool(saved_unit.get("off_map", unit.off_map))
 		if saved_hp > 0 and not saved_off_map:
@@ -1181,7 +1239,7 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 		else:
 			for ability_id_value in cooldowns.keys():
 				var cooldown_id := str(ability_id_value)
-				var is_declared_ability: bool = unit.ability_ids.has(cooldown_id)
+				var is_declared_ability: bool = unit.ability_ids.has(cooldown_id) or abilities_by_id.has(cooldown_id)
 				var is_basic_attack: bool = unit.kind in ["hero", "enemy"] and cooldown_id in ["basic_attack", "cast_on_hit", "charm"]
 				var cooldown_value: Variant = cooldowns[ability_id_value]
 				var is_numeric_cooldown: bool = typeof(cooldown_value) == TYPE_INT or typeof(cooldown_value) == TYPE_FLOAT
@@ -1346,6 +1404,8 @@ func restore_save_dictionary(data: Dictionary) -> Array[String]:
 			if free_cell != Vector2i(-1, -1):
 				unit.cell = free_cell
 				grid.place_unit(unit.id, unit.cell)
+	HeroClassesScript.sanitize_campaign_progression(campaign.hero_progression)
+	HeroClassesScript.sanitize_units(units_by_id.values(), abilities_by_id)
 	campaign.party_state.clear()
 	for party_id in party_ids:
 		var party_unit = units_by_id.get(party_id)

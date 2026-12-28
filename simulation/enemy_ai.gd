@@ -9,6 +9,7 @@ var lethal_attack_warnings: Dictionary = {}
 
 const PARTY_ENGAGEMENT_RANGE_CELLS := 8
 const AbilityResolverScript = preload("res://simulation/ability_resolver.gd")
+const HeroClassesScript = preload("res://simulation/hero_classes.gd")
 const AutocastScript = preload("res://simulation/autocast.gd")
 const MAX_HOSTILE_ATTACKS_PER_ACTION := 4
 const PackageAScript = preload("res://simulation/package_a.gd")
@@ -174,6 +175,8 @@ func _try_cast(enemy: Variant, target: Variant, mission_state: Variant, tick: in
 	var best_id := ""
 	var best_damage := -1
 	for ability_id in enemy.ability_ids:
+		if HeroClassesScript.is_technique(str(ability_id)):
+			continue
 		var ability = mission_state.abilities_by_id.get(ability_id)
 		if ability == null or str(ability.target_mode) != "enemy_unit":
 			continue
@@ -256,7 +259,7 @@ func advance_party(simulation: Variant) -> Array[Dictionary]:
 			budget -= 1
 			continue
 		var autocast_mode := str(simulation.get("autocast_mode")) if simulation.get("autocast_mode") != null else "avg"
-		if autocast_mode != "off" and hero.ability_ids.has("mend"):
+		if autocast_mode != "off" and HeroClassesScript.is_caster(hero) and hero.ability_ids.has("mend"):
 			var party_units: Array = []
 			for ally_id in mission_state.party_ids:
 				var ally = mission_state.units_by_id.get(str(ally_id))
@@ -274,7 +277,7 @@ func advance_party(simulation: Variant) -> Array[Dictionary]:
 						continue
 		# Offensive autocast (package C) after support healing.
 		var offensive_spell := str(simulation.get("offensive_autocast_spell")) if simulation.get("offensive_autocast_spell") != null else ""
-		if not offensive_spell.is_empty() and hero.ability_ids.has(offensive_spell):
+		if not offensive_spell.is_empty() and HeroClassesScript.is_caster(hero) and not HeroClassesScript.is_technique(offensive_spell) and hero.ability_ids.has(offensive_spell):
 			var ability = mission_state.abilities_by_id.get(offensive_spell)
 			var effect = mission_state.effects_by_id.get(str(ability.effect_id)) if ability != null else null
 			var enemies: Array = []
@@ -499,6 +502,11 @@ func _attack(enemy: Variant, target: Variant, mission_state: Variant, tick: int)
 				if bool(proc_result.get("ok", false)):
 					event["cast_on_hit_spell"] = str(proc.get("spell", ""))
 					event["cast_on_hit_events"] = proc_result.get("events", [])
+	if enemy.has_status("fire_arrows") and target.is_alive() and target.kind == "enemy":
+		# Sella's technique: arrows ignite what they hit.
+		var burn_magnitude := int(enemy.statuses_by_id.get("fire_arrows", {}).get("magnitude", 4))
+		target.apply_status("burning", 60, maxi(1, burn_magnitude))
+		event["fire_arrows"] = true
 	if form == "axe" and target.is_alive() and not target.is_boss and combat_rng.randf() < 0.18:
 		target.apply_status("petrified", 29, 0)
 		event["stunned"] = true
