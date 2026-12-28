@@ -13,7 +13,11 @@ SOURCE_DIRS = ("app", "presentation", "simulation")
 # Diagnostics are not player-facing and are never rendered by the HUD.
 NON_UI_KEYS = {"event.ai_profile"}
 KEY_LITERAL = re.compile(r'''["']((?:ui|event|ability\.error|unit|status)\.[a-z0-9_.]+)["']''')
-PLACEHOLDER = re.compile(r"(?<!%)%[sd]")
+PLACEHOLDER = re.compile(r"%(?:\d+\$)?[#0\- +]*\d*(?:\.\d+)?[sdifxXoeEgGc%]")
+# A % that does not start a valid placeholder (or an escaped %%) makes
+# Godot print "String formatting error" at runtime when the string is
+# formatted with arguments, so reject it statically.
+STRAY_PERCENT = re.compile(r"%(?!(?:\d+\$)?[#0\- +]*\d*(?:\.\d+)?[sdifxXoeEgGc%])")
 # These are composed dynamically from the event/status IDs in the simulation.
 DYNAMIC_EVENT_KEYS = {"event.ability_hit", "event.status_applied", "event.enemy_defeated"}
 
@@ -35,6 +39,9 @@ def main() -> int:
                 continue
             if PLACEHOLDER.findall(row["en"]) != PLACEHOLDER.findall(row["ru"]):
                 errors.append(f"{key}: en/ru formatting placeholders differ")
+            for lang in ("en", "ru"):
+                if STRAY_PERCENT.search(row[lang]):
+                    errors.append(f"{key}: {lang} contains a stray % that is not a valid placeholder")
             entries[key] = row
 
     mission_paths = sorted(MISSION_DIR.glob("mission_*.json"))
