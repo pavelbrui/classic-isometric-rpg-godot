@@ -261,6 +261,12 @@ ui.stance_defensive,Defensive stance,Оборонительная стойка
 ui.stance_hold,Hold position stance,Стойка: держать позицию
 preview.attack_order,Attack (right click),Атаковать (ПКМ)
 ui.order.attack_move,Attack-move (X),Атака-движение (X)
+ui.order.attack_move_short,Attack,Атака
+ui.order.stop_short,Stop,Стоп
+ui.order.hold_short,Hold,Держать
+ui.order.speed_short,%s×,%s×
+ui.order.autocast_short,Auto,Авто
+ui.order.offensive_short,Cast,Каст
 ui.order.stop,Stop (Z),Стоп (Z)
 ui.order.hold,Hold (H),Держать (H)
 ui.order.speed,Speed %s×,Скорость %s×

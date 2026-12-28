@@ -191,7 +191,7 @@ func test_live_combat_row_relocalizes_names_and_stays_in_viewport() -> void:
 
 	TranslationServer.set_locale("en")
 	game._refresh_spellbook()
-	assert_eq((spell_button.get_node("Name") as Label).text, "Stone Curse", "the same spell button refreshes back to English")
+	assert_eq((spell_button.get_node("Name") as Label).text, "Stone\nCurse", "the same spell button refreshes back to English")
 	game.queue_free()
 	await get_tree().process_frame
 	TranslationServer.set_locale(original_locale)

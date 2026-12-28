@@ -64,7 +64,7 @@ static func heading_font() -> FontVariation:
 static func strong_font() -> FontVariation:
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
-	font.variation_embolden = 0.35
+	font.variation_embolden = 0.22
 	return font
 
 

@@ -47,7 +47,7 @@ func test_live_fireball_spellbook_ground_target_aoe_and_visual_dedup() -> void:
 	assert_eq((fireball_button.get_node("Name") as Label).text, "Fireball", "the English combat-row name is shown")
 	TranslationServer.set_locale("ru")
 	game._refresh_spellbook()
-	assert_eq((fireball_button.get_node("Name") as Label).text, "Огненный шар", "the live combat-row name switches to Russian")
+	assert_eq((fireball_button.get_node("Name") as Label).text, "Огненный\nшар", "the live combat-row name switches to Russian")
 	TranslationServer.set_locale("en")
 	game._refresh_spellbook()
 

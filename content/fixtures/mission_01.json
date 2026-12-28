@@ -1818,6 +1818,12 @@
     }
   ],
   "localization_keys": [
+    "ui.order.attack_move_short",
+    "ui.order.stop_short",
+    "ui.order.hold_short",
+    "ui.order.speed_short",
+    "ui.order.autocast_short",
+    "ui.order.offensive_short",
     "ui.briefing.back_tooltip",
     "ui.briefing.counts",
     "ui.briefing.party",

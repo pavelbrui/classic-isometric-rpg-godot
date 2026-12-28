@@ -731,8 +731,11 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	order_bar.theme_type_variation = &"HudPanel"
 	order_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ui_root.add_child(order_bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	var row := GridContainer.new()
+	row.name = "OrderGrid"
+	row.columns = 7
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	order_bar.add_child(row)
 	var definitions := [
 		["attack_move", mission_view.arm_attack_move],
@@ -746,7 +749,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	for definition in definitions:
 		var button := Button.new()
 		button.name = "Order_" + str(definition[0])
-		button.custom_minimum_size = Vector2(86, 44)
+		button.custom_minimum_size = Vector2(102, 46)
 		button.add_theme_font_size_override("font_size", 14)
 		_style_classic_button(button)
 		button.pressed.connect(definition[1])
@@ -756,36 +759,23 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	belt_panel = PanelContainer.new()
 	belt_panel.name = "PotionBelt"
 	belt_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var belt_style := StyleBoxFlat.new()
-	belt_style.bg_color = Color8(43, 38, 34, 242)
-	belt_style.border_color = Color8(196, 164, 92)
-	belt_style.set_border_width_all(2)
-	belt_style.set_corner_radius_all(6)
-	belt_style.content_margin_left = 5.0
-	belt_style.content_margin_right = 5.0
-	belt_style.content_margin_top = 4.0
-	belt_style.content_margin_bottom = 4.0
-	belt_panel.add_theme_stylebox_override("panel", belt_style)
+	belt_panel.theme = ui_theme
+	belt_panel.theme_type_variation = &"HudPanel"
 	ui_root.add_child(belt_panel)
 	belt_row = HBoxContainer.new()
 	belt_row.name = "PotionBeltRow"
-	belt_row.add_theme_constant_override("separation", 3)
+	belt_row.add_theme_constant_override("separation", 6)
 	belt_panel.add_child(belt_row)
 	objective_panel = Panel.new()
 	objective_panel.name = "ObjectiveTracker"
 	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var objective_style := StyleBoxFlat.new()
-	objective_style.bg_color = Color8(242, 222, 178, 235)
-	objective_style.border_color = Color8(83, 57, 35)
-	objective_style.set_border_width_all(2)
-	objective_style.set_corner_radius_all(4)
-	objective_panel.add_theme_stylebox_override("panel", objective_style)
+	objective_panel.theme = ui_theme
 	ui_root.add_child(objective_panel)
 	objective_label = Label.new()
-	objective_label.theme_type_variation = &"Ink"
+	objective_label.theme_type_variation = &"OnDark"
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective_label.add_theme_font_size_override("font_size", 15)
+	objective_label.add_theme_font_size_override("font_size", 16)
 	objective_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	objective_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	objective_label.offset_left = 10.0
@@ -795,12 +785,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	dialogue_panel.name = "DialoguePanel"
 	dialogue_panel.visible = false
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var dialogue_style := StyleBoxFlat.new()
-	dialogue_style.bg_color = Color8(38, 30, 22, 242)
-	dialogue_style.border_color = Color8(196, 164, 92)
-	dialogue_style.set_border_width_all(2)
-	dialogue_style.set_corner_radius_all(6)
-	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
+	dialogue_panel.theme = ui_theme
 	ui_root.add_child(dialogue_panel)
 	dialogue_speaker_label = Label.new()
 	dialogue_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -830,9 +815,9 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	dialogue_panel.add_child(dialogue_text_label)
 	dialogue_next_button = Button.new()
 	dialogue_next_button.name = "DialogueNext"
-	dialogue_next_button.custom_minimum_size = Vector2(120, 40)
-	dialogue_next_button.add_theme_font_size_override("font_size", 15)
-	_style_classic_button(dialogue_next_button)
+	dialogue_next_button.custom_minimum_size = Vector2(128, 46)
+	dialogue_next_button.add_theme_font_size_override("font_size", 16)
+	dialogue_next_button.theme_type_variation = &"PrimaryButton"
 	dialogue_next_button.pressed.connect(_advance_dialogue)
 	dialogue_panel.add_child(dialogue_next_button)
 	_refresh_order_bar()
@@ -849,23 +834,25 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 		belt_panel.visible = show_hud and (dialogue_panel == null or not dialogue_panel.visible or dialogue_mode != "scene")
 	if not show_hud:
 		return
+	var narrow := effective_size.x < 760.0
 	var map_aspect := float(mission_state.height) / maxf(float(mission_state.width), 1.0)
-	var minimap_width := clampf(effective_size.x * 0.17, 132.0, 212.0)
+	var minimap_width := 118.0 if narrow else clampf(effective_size.x * 0.15, 160.0, 208.0)
 	minimap.custom_minimum_size = Vector2(minimap_width, minimap_width * map_aspect)
 	minimap.size = minimap.custom_minimum_size
-	# Narrow screens (390x844): shrink order buttons so the bar fits,
-	# stack belt above it, and lift the minimap above the belt so
-	# nothing covers the order bar or the minimap.
-	var narrow := effective_size.x < 700.0
+	# Order bar: one row of seven on desktop, a 4+3 grid of large
+	# targets with short labels on narrow screens (never clipped).
+	var order_grid := order_bar.get_child(0) as GridContainer
+	if order_grid != null:
+		order_grid.columns = 4 if narrow else 7
 	for order_button_value in order_buttons.values():
 		var order_button := order_button_value as Button
-		var order_button_width := clampf((effective_size.x - 60.0) / 7.0, 44.0, 86.0) if narrow else 86.0
-		order_button.custom_minimum_size = Vector2(order_button_width, 44)
-		order_button.clip_text = narrow
-		order_button.add_theme_font_size_override("font_size", 12 if narrow else 14)
+		order_button.custom_minimum_size = Vector2(124.0, 48.0) if narrow else Vector2(102.0, 46.0)
+		order_button.clip_text = false
+		order_button.add_theme_font_size_override("font_size", 16 if narrow else 14)
+	_refresh_order_bar()
 	order_bar.reset_size()
 	order_bar.size = order_bar.get_combined_minimum_size()
-	var order_x := 12.0 if narrow else maxf(12.0, (effective_size.x - minimap.size.x - 24.0 - order_bar.size.x) * 0.5)
+	var order_x := maxf(12.0, (effective_size.x - order_bar.size.x) * 0.5) if narrow else maxf(12.0, (effective_size.x - minimap.size.x - 24.0 - order_bar.size.x) * 0.5)
 	order_bar.position = Vector2(order_x, effective_size.y - order_bar.size.y - 12.0)
 	if belt_panel != null:
 		_refresh_potion_belt()
@@ -876,19 +863,21 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, belt_panel.position.y - minimap.size.y - 8.0)
 	else:
 		minimap.position = Vector2(effective_size.x - minimap.size.x - 12.0, effective_size.y - minimap.size.y - 12.0)
-	var objective_width := clampf(effective_size.x * 0.36, 240.0, 460.0)
-	objective_panel.size = Vector2(objective_width, 44.0)
-	objective_panel.position = Vector2((effective_size.x - objective_width) * 0.5, 66.0)
+	# Objective tracker: centered on desktop; on narrow screens it
+	# sits under the party panel so the two never overlap.
+	var objective_width := minf(effective_size.x - 24.0, 540.0) if narrow else clampf(effective_size.x * 0.36, 320.0, 500.0)
+	objective_panel.size = Vector2(objective_width, 50.0)
+	var objective_y := 16.0
+	if narrow and party_panel != null:
+		objective_y = party_panel.position.y + party_panel.size.y + 10.0
+	objective_panel.position = Vector2((effective_size.x - objective_width) * 0.5, objective_y)
 	if dialogue_panel != null:
 		var dialogue_width := clampf(effective_size.x * 0.72, 320.0, 860.0)
-		dialogue_panel.size = Vector2(dialogue_width, 132.0)
-		# Scene dialogues sit at the bottom (modal); flow/slow barks
-		# ride at the top so orders, spells and the belt stay visible
-		# and tappable while the simulation keeps running.
-		var dialogue_y := effective_size.y - 224.0 if dialogue_mode == "scene" else 116.0
+		dialogue_panel.size = Vector2(dialogue_width, 138.0)
+		var dialogue_y := effective_size.y - 230.0 if dialogue_mode == "scene" else objective_y + 62.0
 		dialogue_panel.position = Vector2((effective_size.x - dialogue_width) * 0.5, dialogue_y)
-		dialogue_text_label.size = Vector2(dialogue_width - 242.0, 82.0)
-		dialogue_next_button.position = Vector2(dialogue_width - 138.0, 82.0)
+		dialogue_text_label.size = Vector2(dialogue_width - 242.0, 86.0)
+		dialogue_next_button.position = Vector2(dialogue_width - 144.0, 84.0)
 	_refresh_minimap()
 
 func _refresh_minimap() -> void:
@@ -925,25 +914,35 @@ func _cycle_simulation_speed() -> void:
 func _refresh_order_bar() -> void:
 	if order_buttons.is_empty():
 		return
-	(order_buttons["attack_move"] as Button).text = tr("ui.order.attack_move")
-	(order_buttons["stop"] as Button).text = tr("ui.order.stop")
+	var narrow := get_viewport_rect().size.x < 760.0
+	var suffix := "_short" if narrow else ""
+	(order_buttons["attack_move"] as Button).text = tr("ui.order.attack_move" + suffix)
+	(order_buttons["attack_move"] as Button).tooltip_text = tr("ui.order.attack_move")
+	(order_buttons["stop"] as Button).text = tr("ui.order.stop" + suffix)
+	(order_buttons["stop"] as Button).tooltip_text = tr("ui.order.stop")
 	var hold_button := order_buttons["hold"] as Button
-	hold_button.text = tr("ui.order.hold")
+	hold_button.text = tr("ui.order.hold" + suffix)
+	hold_button.tooltip_text = tr("ui.order.hold")
 	hold_button.modulate = Color8(255, 225, 150) if simulation != null and simulation.party_stance == "hold" else Color.WHITE
 	(order_buttons["pause"] as Button).text = tr("ui.pause") if is_simulation_running else tr("ui.resume")
-	var speed_template := tr("ui.order.speed")
 	if order_buttons.has("autocast"):
-		(order_buttons["autocast"] as Button).text = tr("ui.order.autocast") % str(simulation.autocast_mode if simulation != null else "avg")
+		var autocast_button := order_buttons["autocast"] as Button
+		autocast_button.text = (tr("ui.order.autocast_short") if narrow else tr("ui.order.autocast") % str(simulation.autocast_mode if simulation != null else "avg"))
+		autocast_button.tooltip_text = tr("ui.order.autocast") % str(simulation.autocast_mode if simulation != null else "avg")
 	var has_caster := _party_has_caster()
 	if order_buttons.has("autocast"):
 		(order_buttons["autocast"] as Button).disabled = not has_caster
 	if order_buttons.has("offensive"):
-		(order_buttons["offensive"] as Button).disabled = not has_caster
+		var offensive_button := order_buttons["offensive"] as Button
+		offensive_button.disabled = not has_caster
 		var offensive_label := "off"
 		if simulation != null and not str(simulation.offensive_autocast_spell).is_empty():
 			offensive_label = "%s≥%d" % [mission_view.localized_ability_name(str(simulation.offensive_autocast_spell)), int(simulation.offensive_autocast_min_targets)]
-		(order_buttons["offensive"] as Button).text = tr("ui.order.offensive") % offensive_label
-	(order_buttons["speed"] as Button).text = (speed_template % [_format_speed(settings_simulation_speed)]) if "%s" in speed_template else speed_template + " " + _format_speed(settings_simulation_speed) + "×"
+		offensive_button.text = tr("ui.order.offensive_short") if narrow else tr("ui.order.offensive") % offensive_label
+		offensive_button.tooltip_text = tr("ui.order.offensive") % offensive_label
+	var speed_template := tr("ui.order.speed_short") if narrow else tr("ui.order.speed")
+	(order_buttons["speed"] as Button).text = speed_template % [_format_speed(settings_simulation_speed)]
+	(order_buttons["speed"] as Button).tooltip_text = tr("ui.order.speed") % [_format_speed(settings_simulation_speed)]
 
 ## Potion belt HUD: rebuild only when visible slots/counts/locale
 ## change. Health always shows (disabled at 0); mana slots only
@@ -972,13 +971,19 @@ func _refresh_potion_belt() -> void:
 		var button := Button.new()
 		button.name = "Belt_" + slot_id
 		button.set_meta("slot_id", slot_id)
-		button.custom_minimum_size = Vector2(44, 48) if get_viewport_rect().size.x < 700.0 else Vector2(50, 48)
-		button.add_theme_font_size_override("font_size", 11)
-		button.icon = load("res://addons/pixel_ui_fantasy/icons/%s.png" % str(icons.get(slot_id, "potion_red"))) as Texture2D
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.expand_icon = false
-		button.text = "%s\n×%d" % [tr(str(slot.label_key)), int(slot.count)]
+		button.custom_minimum_size = Vector2(56, 60) if get_viewport_rect().size.x < 700.0 else Vector2(60, 62)
+		button.add_theme_font_size_override("font_size", 12)
+		var belt_icon := TextureRect.new()
+		belt_icon.name = "Icon"
+		belt_icon.texture = load("res://addons/pixel_ui_fantasy/icons/%s.png" % str(icons.get(slot_id, "potion_red"))) as Texture2D
+		belt_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		belt_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		belt_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		belt_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		belt_icon.position = Vector2((button.custom_minimum_size.x - 28.0) * 0.5, 4.0)
+		belt_icon.size = Vector2(28.0, 28.0)
+		button.add_child(belt_icon)
+		button.text = "\n%s ×%d" % [tr(str(slot.label_key)), int(slot.count)]
 		button.tooltip_text = tr("ui.belt.tooltip") % [tr(str(slot.label_key)), int(slot.count)]
 		button.disabled = int(slot.count) <= 0
 		_style_belt_button(button, bool(slot.mana))
@@ -987,27 +992,9 @@ func _refresh_potion_belt() -> void:
 		belt_buttons[slot_id] = button
 
 func _style_belt_button(button: Button, mana_slot: bool) -> void:
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color8(58, 50, 44, 255)
-	normal.border_color = Color8(120, 170, 220) if mana_slot else Color8(196, 164, 92)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(5)
-	button.add_theme_stylebox_override("normal", normal)
-	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = Color8(78, 68, 56, 255)
-	button.add_theme_stylebox_override("hover", hover)
-	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.bg_color = Color8(96, 78, 48, 255)
-	button.add_theme_stylebox_override("pressed", pressed)
-	var disabled: StyleBoxFlat = normal.duplicate()
-	disabled.bg_color = Color8(40, 36, 33, 220)
-	disabled.border_color = Color8(110, 96, 70)
-	button.add_theme_stylebox_override("disabled", disabled)
-	button.add_theme_color_override("font_color", Color8(245, 232, 200))
-	button.add_theme_color_override("font_hover_color", Color8(255, 244, 214))
-	button.add_theme_color_override("font_pressed_color", Color8(255, 244, 214))
-	button.add_theme_color_override("font_disabled_color", Color8(150, 138, 116))
+	button.theme_type_variation = &"IconButton"
+	if mana_slot:
+		button.add_theme_color_override("font_color", Color8(168, 210, 240))
 
 func _on_belt_slot_pressed(slot_id: String) -> void:
 	if mission_state == null or mission_view == null:
@@ -1039,7 +1026,7 @@ func _format_speed(value: float) -> String:
 func _refresh_objective() -> void:
 	if objective_label == null or mission_state == null:
 		return
-	objective_label.text = _current_objective_text()
+	objective_label.text = "◆  " + _current_objective_text()
 
 func _current_objective_text() -> String:
 	if mission_state.victory_rule == "script":
@@ -1186,20 +1173,12 @@ func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	spellbook_panel.name = "CombatAbilityRow"
 	spellbook_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	spellbook_panel.clip_contents = true
-	var row_style := StyleBoxFlat.new()
-	row_style.bg_color = Color8(36, 28, 20, 242)
-	row_style.border_color = Color8(168, 135, 79)
-	row_style.set_border_width_all(2)
-	row_style.set_corner_radius_all(7)
-	row_style.content_margin_left = 5.0
-	row_style.content_margin_right = 5.0
-	row_style.content_margin_top = 4.0
-	row_style.content_margin_bottom = 4.0
-	spellbook_panel.add_theme_stylebox_override("panel", row_style)
+	spellbook_panel.theme = ui_theme
+	spellbook_panel.theme_type_variation = &"HudPanel"
 	ui_root.add_child(spellbook_panel)
 	var row := HBoxContainer.new()
 	row.name = "CombatRow"
-	row.add_theme_constant_override("separation", 5)
+	row.add_theme_constant_override("separation", 6)
 	spellbook_panel.add_child(row)
 	spellbook_scroll = ScrollContainer.new()
 	spellbook_scroll.name = "CombatRowScroll"
@@ -1215,21 +1194,21 @@ func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	spellbook_scroll.add_child(spellbook_grid)
 	spellbook_cancel_button = Button.new()
 	spellbook_cancel_button.name = "CancelSpellTargeting"
-	spellbook_cancel_button.custom_minimum_size = Vector2(64, 62)
+	spellbook_cancel_button.custom_minimum_size = Vector2(62, 74)
 	spellbook_cancel_button.add_theme_font_size_override("font_size", 13)
 	_style_combat_side_button(spellbook_cancel_button)
 	spellbook_cancel_button.pressed.connect(mission_view.cancel_spell_targeting)
 	row.add_child(spellbook_cancel_button)
 	book_button = Button.new()
 	book_button.name = "SpellbookBookButton"
-	book_button.custom_minimum_size = Vector2(58, 62)
+	book_button.custom_minimum_size = Vector2(60, 74)
 	book_button.add_theme_font_size_override("font_size", 14)
 	_style_combat_side_button(book_button)
 	book_button.pressed.connect(_toggle_spellbook)
 	row.add_child(book_button)
 	combat_collapse_button = Button.new()
 	combat_collapse_button.name = "CombatRowCollapse"
-	combat_collapse_button.custom_minimum_size = Vector2(52, 62)
+	combat_collapse_button.custom_minimum_size = Vector2(56, 74)
 	combat_collapse_button.add_theme_font_size_override("font_size", 12)
 	_style_combat_side_button(combat_collapse_button)
 	combat_collapse_button.pressed.connect(_toggle_combat_row_collapsed)
@@ -1243,23 +1222,8 @@ func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	_refresh_spellbook()
 
 func _style_combat_side_button(button: Button) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color8(58, 44, 28)
-	normal.border_color = Color8(168, 135, 79)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(6)
-	normal.content_margin_left = 4.0
-	normal.content_margin_right = 4.0
-	button.add_theme_stylebox_override("normal", normal)
-	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = Color8(78, 60, 36)
-	button.add_theme_stylebox_override("hover", hover)
-	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.bg_color = Color8(110, 87, 54)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_color_override("font_color", Color8(245, 232, 200))
-	button.add_theme_color_override("font_hover_color", Color8(255, 244, 214))
-	button.add_theme_color_override("font_pressed_color", Color8(255, 244, 214))
+	button.theme_type_variation = &"IconButton"
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _combat_hero() -> Variant:
 	if mission_state == null or mission_view == null:
@@ -1294,6 +1258,13 @@ func _combat_ability_ids(hero: Variant) -> Array[String]:
 		if hero.ability_ids.has(technique_id) and mission_state.abilities_by_id.has(technique_id):
 			result.append(technique_id)
 	return result
+
+## Long ability names wrap to two lines instead of clipping
+## ("Frost Nova", "Stone Curse", «Ледяная волна»).
+func _two_line_ability_name(ability_name: String) -> String:
+	if ability_name.length() > 9 and " " in ability_name:
+		return ability_name.replacen(" ", "\n")
+	return ability_name
 
 func _toggle_combat_row_collapsed() -> void:
 	combat_row_collapsed = not combat_row_collapsed
@@ -1356,7 +1327,7 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			child.free()
 		_combat_buttons.clear()
 		spellbook_grid.columns = maxi(1, ability_ids.size())
-		var button_size := Vector2(54, 62) if narrow else Vector2(58, 64)
+		var button_size := Vector2(58, 72) if narrow else Vector2(66, 76)
 		for ability_id in ability_ids:
 			var ability = mission_state.abilities_by_id.get(ability_id)
 			var button := Button.new()
@@ -1367,8 +1338,8 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			button.tooltip_text = mission_view.localized_ability_name(ability_id)
 			var icon = SpellIconScript.new()
 			icon.name = "Icon"
-			icon.position = Vector2((button_size.x - 40.0) * 0.5, 2)
-			icon.size = Vector2(40, 40)
+			icon.position = Vector2((button_size.x - 44.0) * 0.5, 3)
+			icon.size = Vector2(44, 44)
 			icon.setup(ability_id, str(ability.school) if ability != null else "")
 			button.add_child(icon)
 			var badge := Label.new()
@@ -1387,13 +1358,16 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 			button.add_child(badge)
 			var name_label := Label.new()
 			name_label.name = "Name"
-			name_label.text = mission_view.localized_ability_name(ability_id)
-			name_label.position = Vector2(1, 43)
-			name_label.size = Vector2(button_size.x - 2.0, 19)
+			name_label.text = _two_line_ability_name(mission_view.localized_ability_name(ability_id))
+			name_label.position = Vector2(1, 47)
+			name_label.size = Vector2(button_size.x - 2.0, 26)
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_label.clip_text = true
+			name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			name_label.clip_text = false
 			name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			name_label.add_theme_font_size_override("font_size", 10)
+			name_label.add_theme_font_size_override("font_size", 12)
+			name_label.add_theme_constant_override("line_spacing", 0)
 			name_label.add_theme_color_override("font_color", Color8(245, 232, 200))
 			button.add_child(name_label)
 			button.pressed.connect(mission_view.select_spell.bind(ability_id))
@@ -1415,7 +1389,7 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 		button.tooltip_text = mission_view.localized_ability_name(str(ability_id))
 		var name_label := button.get_node_or_null("Name") as Label
 		if name_label != null:
-			name_label.text = mission_view.localized_ability_name(str(ability_id))
+			name_label.text = _two_line_ability_name(mission_view.localized_ability_name(str(ability_id)))
 		var badge := button.get_node_or_null("Badge") as Label
 		if badge != null:
 			if cooldown > 0:
@@ -1433,7 +1407,8 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 		style.bg_color = Color8(74, 58, 34) if active else Color8(43, 34, 24)
 		style.border_color = Color8(255, 223, 138) if active else Color8(110, 87, 54)
 		style.set_border_width_all(3 if active else 2)
-		style.set_corner_radius_all(6)
+		style.set_corner_radius_all(12)
+		style.anti_aliasing = true
 		button.add_theme_stylebox_override("normal", style)
 		var pressed_style: StyleBoxFlat = style.duplicate()
 		pressed_style.bg_color = Color8(96, 74, 42)
@@ -1449,7 +1424,7 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 	book_button.text = tr("ui.spellbook.book")
 	book_button.tooltip_text = tr("ui.spellbook.title")
 	combat_collapse_button.text = tr(str(state.collapse_label_key))
-	spellbook_panel.visible = not town_hub_active and not _briefing_open
+	spellbook_panel.visible = has_started and not town_hub_active and not _briefing_open
 	var viewport_size := get_viewport_rect().size
 	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
 		_layout_spellbook(viewport_size)
@@ -1484,18 +1459,18 @@ func _build_party_panel(ui_root: Control, ui_theme: Theme) -> void:
 	party_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	party_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	party_heading.theme_type_variation = &"OnDark"
-	party_heading.add_theme_font_size_override("font_size", 14)
+	party_heading.add_theme_font_size_override("font_size", 15)
 	toolbar.add_child(party_heading)
 	party_select_all_button = Button.new()
 	party_select_all_button.name = "SelectAllParty"
-	party_select_all_button.custom_minimum_size = Vector2(52, 34)
+	party_select_all_button.custom_minimum_size = Vector2(56, 44)
 	party_select_all_button.add_theme_font_size_override("font_size", 14)
 	_style_classic_button(party_select_all_button)
 	party_select_all_button.pressed.connect(_on_party_select_all_pressed)
 	toolbar.add_child(party_select_all_button)
 	party_inspect_button = Button.new()
 	party_inspect_button.name = "InspectSelectedHero"
-	party_inspect_button.custom_minimum_size = Vector2(82, 34)
+	party_inspect_button.custom_minimum_size = Vector2(88, 44)
 	party_inspect_button.add_theme_font_size_override("font_size", 13)
 	_style_classic_button(party_inspect_button)
 	party_inspect_button.pressed.connect(_open_selected_hero_equipment)
@@ -1518,7 +1493,7 @@ func _build_party_status() -> void:
 		var hero_id := str(unit.id)
 		var card := VBoxContainer.new()
 		card.name = "PartyCard_%s" % hero_id
-		card.custom_minimum_size.x = 58
+		card.custom_minimum_size.x = 66
 		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card.add_theme_constant_override("separation", 1)
 		party_row.add_child(card)
@@ -1526,15 +1501,15 @@ func _build_party_status() -> void:
 		hero_button.name = "Select_%s" % hero_id
 		hero_button.text = ""
 		hero_button.tooltip_text = mission_view.localized_unit_name(unit)
-		hero_button.custom_minimum_size = Vector2(54, 54)
+		hero_button.custom_minimum_size = Vector2(62, 62)
 		hero_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		hero_button.clip_contents = true
 		_style_classic_button(hero_button)
 		var portrait := OriginalActorScript.new()
 		portrait.name = "PortraitArt"
 		portrait.configure(unit)
-		portrait.position = Vector2(27, 53)
-		portrait.scale = Vector2(1.05, 1.05)
+		portrait.position = Vector2(31, 60)
+		portrait.scale = Vector2(1.18, 1.18)
 		hero_button.add_child(portrait)
 		hero_button.pressed.connect(_on_party_hero_pressed.bind(hero_id))
 		card.add_child(hero_button)
@@ -1543,14 +1518,14 @@ func _build_party_status() -> void:
 		name_label.text = mission_view.localized_unit_name(unit)
 		name_label.clip_text = true
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.add_theme_font_size_override("font_size", 9)
+		name_label.add_theme_font_size_override("font_size", 12)
 		name_label.add_theme_color_override("font_color", Color8(239, 225, 199))
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(name_label)
 		var stats := Label.new()
 		stats.name = "Vitals"
 		stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stats.add_theme_font_size_override("font_size", 8)
+		stats.add_theme_font_size_override("font_size", 11)
 		stats.add_theme_color_override("font_color", Color8(224, 213, 190))
 		stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(stats)
@@ -1570,14 +1545,18 @@ func _build_party_status() -> void:
 func _make_party_meter(fill_color: Color) -> ProgressBar:
 	var meter := ProgressBar.new()
 	meter.show_percentage = false
-	meter.custom_minimum_size = Vector2(0, 5)
+	meter.custom_minimum_size = Vector2(0, 7)
 	meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var background := StyleBoxFlat.new()
 	background.bg_color = Color8(27, 22, 17)
+	background.set_corner_radius_all(4)
+	background.anti_aliasing = true
 	meter.add_theme_stylebox_override("background", background)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = fill_color
+	fill.set_corner_radius_all(4)
+	fill.anti_aliasing = true
 	meter.add_theme_stylebox_override("fill", fill)
 	return meter
 
@@ -1616,11 +1595,12 @@ func _apply_party_portrait_style(button: Button, is_active: bool, is_focus: bool
 	style.border_width_top = 3 if is_active else 1
 	style.border_width_right = 3 if is_active else 1
 	style.border_width_bottom = 3 if is_active else 1
-	style.border_color = Color8(255, 218, 120) if is_focus else Color8(104, 235, 205) if is_active else Color8(99, 82, 62)
-	style.corner_radius_top_left = 3
-	style.corner_radius_top_right = 3
-	style.corner_radius_bottom_left = 3
-	style.corner_radius_bottom_right = 3
+	style.border_color = Color8(255, 217, 122) if is_focus else Color8(140, 199, 120) if is_active else Color8(120, 100, 74)
+	style.set_corner_radius_all(12)
+	style.anti_aliasing = true
+	style.shadow_color = Color(0.16, 0.10, 0.04, 0.35)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0.0, 2.0)
 	style.content_margin_left = 1.0
 	style.content_margin_top = 1.0
 	style.content_margin_right = 1.0
@@ -1774,9 +1754,11 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	else:
 		mission_panel.position = Vector2(18.0, party_panel.position.y + party_panel.size.y + 8.0)
 	private_classic_ui.layout(effective_size, is_phone)
+	# Order/belt first so the combat row can stack above the belt,
+	# then the row lifts the minimap above itself on narrow screens.
+	_layout_hud_extras(effective_size)
 	_layout_spellbook(effective_size)
 	_layout_menu_button(effective_size)
-	_layout_hud_extras(effective_size)
 	if portrait_phone:
 		_center_battlefield_in_portrait(effective_size)
 	else:
@@ -1794,18 +1776,20 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 func _layout_spellbook(effective_size: Vector2) -> void:
 	if spellbook_panel == null:
 		return
-	var narrow := effective_size.x < 700.0
+	var narrow := effective_size.x < 760.0
 	# The scroll area must claim the abilities' width (a
 	# ScrollContainer reports ~0 minimum on its own), capped so
 	# the side buttons always stay on screen.
+	# On narrow screens the minimap sits above the row, so the row
+	# may use the full width and every ability stays visible.
 	var right_limit0 := effective_size.x - 12.0
-	if minimap != null and minimap.visible:
+	if not narrow and minimap != null and minimap.visible:
 		right_limit0 = minimap.position.x - 12.0
-	var side_width := 58.0 + 52.0 + 25.0
+	var side_width := 60.0 + 56.0 + 28.0
 	if spellbook_cancel_button != null and spellbook_cancel_button.visible:
-		side_width += 69.0
+		side_width += 68.0
 	if book_button != null and not book_button.visible:
-		side_width -= 63.0
+		side_width -= 66.0
 	var grid_width := spellbook_grid.get_combined_minimum_size().x if spellbook_grid != null else 0.0
 	spellbook_scroll.custom_minimum_size.x = 0.0 if combat_row_collapsed else clampf(
 		grid_width, 0.0, maxf(60.0, right_limit0 - 12.0 - side_width))
@@ -1817,7 +1801,7 @@ func _layout_spellbook(effective_size: Vector2) -> void:
 	elif order_bar != null and order_bar.visible:
 		belt_top = order_bar.position.y
 	var right_limit := effective_size.x - 12.0
-	if minimap != null and minimap.visible:
+	if not narrow and minimap != null and minimap.visible:
 		right_limit = minimap.position.x - 12.0
 	var available_width := maxf(150.0, right_limit - 12.0)
 	var width := minf(content_size.x, available_width)
