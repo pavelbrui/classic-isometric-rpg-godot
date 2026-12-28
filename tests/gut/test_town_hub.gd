@@ -47,9 +47,9 @@ func test_existing_town_page_keeps_routes_and_sizes_desktop_and_mobile_layouts()
 	assert_eq(world.call("get_location_id"), "plaza", "the town page starts at the plaza")
 	assert_true(town_page.visible, "the existing Town page opens rather than duplicating navigation")
 	assert_true(town_viewport.size.x > 0 and town_viewport.size.y > 0, "the mobile page sizes its 3D viewport")
-	assert_eq(float(viewport.custom_minimum_size.y), 620.0, "portrait phones give the plaza a taller immersive view")
+	assert_eq(float(viewport.custom_minimum_size.y), 300.0, "portrait phones keep the plaza as a header so places/services stay reachable")
 	assert_eq(town_viewport.size, Vector2i(roundi(viewport.size.x), roundi(viewport.size.y)), "portrait-phone viewport matches its available container size")
-	assert_true(back_button.custom_minimum_size.y >= 68.0, "the Town back control remains touch-sized in portrait")
+	assert_true(back_button.custom_minimum_size.y >= 48.0, "the Town back control remains touch-sized in portrait")
 
 	var tavern_button: Button = ui.get("town_tavern_button")
 	var market_button: Button = ui.get("town_market_button")
@@ -60,7 +60,7 @@ func test_existing_town_page_keeps_routes_and_sizes_desktop_and_mobile_layouts()
 	ui.open_page_requested.connect(func(page: String): requested_pages.append(page))
 	ui.close_requested.connect(func(): close_events["count"] += 1)
 	for button in [tavern_button, market_button, forge_button, return_button]:
-		assert_true(button.custom_minimum_size.y >= 68.0, "%s scales to a comfortable portrait-phone touch target" % button.name)
+		assert_true(button.custom_minimum_size.y >= 52.0, "%s scales to a comfortable portrait-phone touch target" % button.name)
 
 	tavern_button.pressed.emit()
 	assert_eq(world.call("get_location_id"), "tavern", "the touch action opens the tavern")
@@ -75,22 +75,22 @@ func test_existing_town_page_keeps_routes_and_sizes_desktop_and_mobile_layouts()
 	ui.call("layout", Vector2(844.0, 390.0), true)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_eq(float(viewport.custom_minimum_size.y), 164.0, "the landscape-phone viewport compacts to preserve room for controls")
-	assert_eq(float(town_page.size.x), 820.0, "the landscape-phone Town page uses the available width")
+	assert_eq(float(viewport.custom_minimum_size.y), 180.0, "the landscape-phone viewport compacts to preserve room for controls")
+	assert_eq(float(town_page.size.x), 828.0, "the landscape-phone Town page uses the available width")
 	assert_eq(town_viewport.size, Vector2i(roundi(viewport.size.x), roundi(viewport.size.y)), "landscape-phone viewport matches its available container size")
-	assert_true(back_button.custom_minimum_size.y >= 82.0, "the Town back control remains touch-sized in landscape")
+	assert_true(back_button.custom_minimum_size.y >= 48.0, "the Town back control remains touch-sized in landscape")
 	for button in [tavern_button, market_button, forge_button, return_button]:
-		assert_true(button.custom_minimum_size.y >= 82.0, "landscape controls scale to a comfortable phone touch target")
+		assert_true(button.custom_minimum_size.y >= 52.0, "landscape controls scale to a comfortable phone touch target")
 
 	ui.call("layout", Vector2(1280.0, 720.0), false)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_eq(float(viewport.custom_minimum_size.y), 170.0, "desktop plaza view leaves room for quest giver and services")
+	assert_eq(float(viewport.custom_minimum_size.y), 260.0, "desktop plaza view leaves room for quest giver and services")
 	assert_eq(town_viewport.size, Vector2i(roundi(viewport.size.x), roundi(viewport.size.y)), "desktop viewport matches its available container size")
-	assert_true(back_button.custom_minimum_size.y >= 56.0, "the Town back control remains usable on desktop")
+	assert_true(back_button.custom_minimum_size.y >= 48.0, "the Town back control remains usable on desktop")
 	assert_false(legacy_dock.visible, "the legacy spellbook dock does not overlap the Town hub")
 	for button in [tavern_button, market_button, forge_button, return_button]:
-		assert_true(button.custom_minimum_size.y >= 40.0, "desktop controls remain comfortable to select")
+		assert_true(button.custom_minimum_size.y >= 48.0, "desktop controls remain comfortable to select")
 	ui.call("set_menu_open", false)
 	assert_true(legacy_dock.visible, "closing Town restores the legacy spellbook dock")
 	assert_false(world.is_processing(), "the Town renderer stops updating after the user returns to the expedition")

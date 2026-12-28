@@ -148,6 +148,13 @@ ui.purchase_complete,Bought %s for %d gold.,Куплено: %s за %d золо�
 ui.sale_complete,Sold %s for %d gold.,Продано: %s за %d золота.
 ui.sell,Sell,Продать
 ui.settings,Settings,Настройки
+ui.settings.section.game,Game,Игра
+ui.settings.section.display,Display and accessibility,Экран и доступность
+ui.settings.section.sound,Sound and voices,Звук и голоса
+ui.town.section.places,Places,Места
+ui.town.section.services,Services,Услуги
+ui.town.section.people,People and training,Люди и обучение
+ui.shop.stock,Merchant's goods,Товары торговца
 ui.shop,Shop,Лавка
 ui.shop_owner,Hero: %s,Герой: %s
 ui.shop_unavailable,This item cannot be traded.,Этот предмет нельзя продать или купить.

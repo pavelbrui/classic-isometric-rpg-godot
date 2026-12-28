@@ -34,6 +34,7 @@ const TownHubWorldScript = preload("res://presentation/town_hub_world.gd")
 const TownSystemScript = preload("res://simulation/town_system.gd")
 const EquipmentFigureScript = preload("res://presentation/equipment_figure.gd")
 const EnchantScript = preload("res://simulation/enchant.gd")
+const UiMotionScript = preload("res://presentation/ui_motion.gd")
 const SHOP_CATEGORY_IDS := ["all", "armor", "weapon", "charm", "other"]
 const SHOP_CATEGORY_LABEL_KEYS := {
 	"all": "ui.shop.category.all",
@@ -81,6 +82,11 @@ var town_inn_button: Button
 var town_inn_label: Label
 var current_town_id: String = "plagat"
 var town_actions_grid: GridContainer
+var town_services_grid: GridContainer
+var town_people_grid: GridContainer
+var town_section_labels: Dictionary = {}
+var shop_stock_title: Label
+var settings_section_labels: Dictionary = {}
 var town_viewport_container: SubViewportContainer
 var town_viewport: SubViewport
 var town_world: Variant
@@ -199,7 +205,7 @@ func _build_pause_menu() -> void:
 
 	var scrim := ColorRect.new()
 	scrim.name = "MenuScrim"
-	scrim.color = Color(0.025, 0.024, 0.021, 0.82)
+	scrim.color = Color(0.10, 0.07, 0.04, 0.62) # warm dusk, not a black void
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	menu_overlay.add_child(scrim)
@@ -211,24 +217,34 @@ func _build_pause_menu() -> void:
 
 	menu_window = PanelContainer.new()
 	menu_window.name = "PauseMenuPanel"
-	menu_window.custom_minimum_size = Vector2(310, 438)
+	menu_window.custom_minimum_size = Vector2(330, 500)
 	menu_window.theme = ui_theme
 	menu_window.theme_type_variation = &"WindowPanel"
-	menu_window.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	menu_overlay.add_child(menu_window)
 
+	var menu_margin := MarginContainer.new()
+	menu_margin.add_theme_constant_override("margin_left", 20)
+	menu_margin.add_theme_constant_override("margin_top", 18)
+	menu_margin.add_theme_constant_override("margin_right", 20)
+	menu_margin.add_theme_constant_override("margin_bottom", 18)
+	menu_window.add_child(menu_margin)
+	var menu_scroll := ScrollContainer.new()
+	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_margin.add_child(menu_scroll)
 	var column := VBoxContainer.new()
 	pause_menu_column = column
-	column.add_theme_constant_override("separation", 5)
-	menu_window.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 8)
+	menu_scroll.add_child(column)
 	menu_title_label = Label.new()
 	menu_title_label.theme_type_variation = &"Title"
 	menu_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_title_label.add_theme_font_size_override("font_size", 24)
-	menu_title_label.add_theme_color_override("font_color", Color8(69, 46, 25))
+	menu_title_label.add_theme_font_size_override("font_size", 27)
 	column.add_child(menu_title_label)
+	column.add_child(HSeparator.new())
 
-	continue_button = _make_menu_button("MenuContinue")
+	continue_button = _make_menu_button("MenuContinue", true)
+	continue_button.custom_minimum_size.y = 56
 	continue_button.pressed.connect(func(): close_requested.emit())
 	column.add_child(continue_button)
 	town_button = _make_menu_button("MenuTown")
@@ -243,6 +259,7 @@ func _build_pause_menu() -> void:
 	settings_button = _make_menu_button("MenuSettings")
 	settings_button.pressed.connect(func(): open_page_requested.emit("settings"))
 	column.add_child(settings_button)
+	column.add_child(HSeparator.new())
 	save_button = _make_menu_button("MenuSave")
 	save_button.pressed.connect(func(): save_requested.emit())
 	column.add_child(save_button)
@@ -281,93 +298,95 @@ func _build_town_page() -> void:
 	town_viewport_container.resized.connect(_resize_town_viewport)
 	page_column.add_child(town_viewport_container)
 	town_intro_label = _make_body_label("TownIntro")
-	town_intro_label.custom_minimum_size.y = 32
 	page_column.add_child(town_intro_label)
-	town_actions_grid = GridContainer.new()
-	town_actions_grid.name = "TownActions"
-	town_actions_grid.columns = 2
-	town_actions_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	town_actions_grid.add_theme_constant_override("h_separation", 8)
-	town_actions_grid.add_theme_constant_override("v_separation", 6)
+	_add_town_section(page_column, "places", "ui.town.section.places")
+	town_actions_grid = _make_town_grid("TownActions")
 	page_column.add_child(town_actions_grid)
+	_add_town_section(page_column, "services", "ui.town.section.services")
+	town_services_grid = _make_town_grid("TownServices")
+	page_column.add_child(town_services_grid)
+	_add_town_section(page_column, "people", "ui.town.section.people")
 	town_quest_label = _make_body_label("TownQuestText")
-	town_quest_label.custom_minimum_size.y = 32
 	page_column.add_child(town_quest_label)
 	town_quest_button = _make_menu_button("TownQuest")
-	town_quest_button.custom_minimum_size.y = 40
 	town_quest_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_quest_button.pressed.connect(func():
 		var giver: Dictionary = TownSystemScript.quest_giver_for_town(current_town_id)
 		if not giver.is_empty():
 			town_quest_requested.emit(str(giver.id)))
 	page_column.add_child(town_quest_button)
-	town_market_button = _make_menu_button("TownMarket")
-	town_market_button.custom_minimum_size.y = 40
+	town_people_grid = _make_town_grid("TownPeople")
+	page_column.add_child(town_people_grid)
+	town_market_button = _make_menu_button("TownMarket", true)
 	town_market_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_market_button.pressed.connect(func(): open_page_requested.emit("trade"))
 	town_actions_grid.add_child(town_market_button)
 	town_forge_button = _make_menu_button("TownForge")
-	town_forge_button.custom_minimum_size.y = 40
 	town_forge_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_forge_button.pressed.connect(func(): open_page_requested.emit("equipment"))
 	town_actions_grid.add_child(town_forge_button)
 	town_tavern_button = _make_menu_button("TownTavern")
-	town_tavern_button.custom_minimum_size.y = 40
 	town_tavern_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_tavern_button.pressed.connect(_toggle_town_location)
 	town_actions_grid.add_child(town_tavern_button)
 	town_heal_button = _make_menu_button("TownHeal")
-	town_heal_button.custom_minimum_size.y = 40
 	town_heal_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_heal_button.pressed.connect(func(): town_service_requested.emit("heal_party"))
-	town_actions_grid.add_child(town_heal_button)
+	town_services_grid.add_child(town_heal_button)
 	town_repair_button = _make_menu_button("TownRepair")
-	town_repair_button.custom_minimum_size.y = 40
 	town_repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_repair_button.pressed.connect(func(): town_service_requested.emit("repair_all"))
-	town_actions_grid.add_child(town_repair_button)
+	town_services_grid.add_child(town_repair_button)
 	town_learn_button = _make_menu_button("TownLearn")
-	town_learn_button.custom_minimum_size.y = 40
 	town_learn_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_learn_button.pressed.connect(func(): town_service_requested.emit("learn_spell"))
-	town_actions_grid.add_child(town_learn_button)
+	town_services_grid.add_child(town_learn_button)
 	town_storage_button = _make_menu_button("TownStorage")
-	town_storage_button.custom_minimum_size.y = 40
 	town_storage_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_storage_button.pressed.connect(func(): town_service_requested.emit("storage"))
-	town_actions_grid.add_child(town_storage_button)
+	town_services_grid.add_child(town_storage_button)
 	for merc_id in ["merc_scout", "merc_guard", "merc_archer", "merc_mage", "merc_cleric", "merc_knight"]:
 		var merc_button := _make_menu_button("Hire_" + merc_id)
-		merc_button.custom_minimum_size.y = 36
 		merc_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		merc_button.pressed.connect(func(): hire_mercenary_requested.emit(merc_id))
-		town_actions_grid.add_child(merc_button)
+		town_people_grid.add_child(merc_button)
 		town_mercenary_buttons[merc_id] = merc_button
 	for attr in ["body", "reaction", "mind", "spirit"]:
 		var train_button := _make_menu_button("TownTrain_" + attr)
-		train_button.custom_minimum_size.y = 36
 		train_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var service_id: String = "train_" + str(attr)
 		train_button.pressed.connect(func(): town_service_requested.emit(service_id))
-		town_actions_grid.add_child(train_button)
+		town_people_grid.add_child(train_button)
 		town_train_buttons[attr] = train_button
 	town_contract_button = _make_menu_button("TownContract")
-	town_contract_button.custom_minimum_size.y = 36
 	town_contract_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_contract_button.pressed.connect(func(): town_service_requested.emit("contract"))
-	town_actions_grid.add_child(town_contract_button)
+	town_services_grid.add_child(town_contract_button)
 	town_inn_button = _make_menu_button("TownInn")
-	town_inn_button.custom_minimum_size.y = 36
 	town_inn_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_inn_button.pressed.connect(func(): town_service_requested.emit("inn_quest"))
-	town_actions_grid.add_child(town_inn_button)
+	town_services_grid.add_child(town_inn_button)
 	town_return_button = _make_menu_button("TownReturn")
-	town_return_button.custom_minimum_size.y = 40
 	town_return_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	town_return_button.pressed.connect(func(): close_requested.emit())
 	town_actions_grid.add_child(town_return_button)
 	_update_town_responsive_layout()
 	_refresh_town_labels()
+
+func _make_town_grid(grid_name: String) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.name = grid_name
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	return grid
+
+func _add_town_section(column: VBoxContainer, section_id: String, title_key: String) -> void:
+	var label := _make_section_title("TownSection_" + section_id)
+	label.text = tr(title_key)
+	column.add_child(label)
+	town_section_labels[section_id] = [label, title_key]
 
 func _resize_town_viewport() -> void:
 	if town_viewport_container == null or town_viewport == null or town_world == null:
@@ -406,7 +425,7 @@ func _on_town_location_changed(_location_id: String) -> void:
 func _build_trade_page() -> void:
 	var page_column := _make_page("trade", "ui.shop", Vector2(800, 570))
 	trade_owner_picker = OptionButton.new()
-	trade_owner_picker.custom_minimum_size = Vector2(190, 42)
+	trade_owner_picker.custom_minimum_size = Vector2(190, 48)
 	trade_owner_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trade_owner_picker.item_selected.connect(_on_trade_owner_selected)
 	page_column.add_child(trade_owner_picker)
@@ -422,8 +441,11 @@ func _build_trade_page() -> void:
 		shop_category_picker.set_item_metadata(category_index, category_id)
 	shop_category_picker.select(0)
 	page_column.add_child(shop_category_picker)
-	trade_gold_label = _make_body_label("TradeGold")
+	trade_gold_label = _make_section_title("TradeGold")
 	page_column.add_child(trade_gold_label)
+	shop_stock_title = _make_section_title("ShopStockTitle")
+	shop_stock_title.text = tr("ui.shop.stock")
+	page_column.add_child(shop_stock_title)
 	var body := VBoxContainer.new()
 	body.name = "TradeBody"
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -445,14 +467,19 @@ func _build_trade_page() -> void:
 func _build_equipment_page() -> void:
 	var page_column := _make_page("equipment", "ui.equipment", Vector2(700, 560))
 	equipment_owner_picker = OptionButton.new()
-	equipment_owner_picker.custom_minimum_size = Vector2(190, 42)
+	equipment_owner_picker.custom_minimum_size = Vector2(190, 48)
 	equipment_owner_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	equipment_owner_picker.item_selected.connect(_on_equipment_owner_selected)
 	page_column.add_child(equipment_owner_picker)
+	var figure_card := PanelContainer.new()
+	figure_card.name = "EquipmentFigureCard"
+	figure_card.theme_type_variation = &"CardPanel"
+	figure_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page_column.add_child(figure_card)
 	equipment_figure = EquipmentFigureScript.new()
 	equipment_figure.name = "EquipmentFigure"
 	equipment_figure.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	page_column.add_child(equipment_figure)
+	figure_card.add_child(equipment_figure)
 	var armor_header := HBoxContainer.new()
 	armor_header.alignment = BoxContainer.ALIGNMENT_CENTER
 	page_column.add_child(armor_header)
@@ -466,18 +493,19 @@ func _build_equipment_page() -> void:
 	slots_title.text = tr("ui.equipment")
 	page_column.add_child(slots_title)
 	var slots_scroll := ScrollContainer.new()
-	slots_scroll.custom_minimum_size.y = 132
+	slots_scroll.custom_minimum_size.y = 216
 	slots_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page_column.add_child(slots_scroll)
 	equipment_slot_list = VBoxContainer.new()
 	equipment_slot_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	equipment_slot_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	equipment_slot_list.add_theme_constant_override("separation", 6)
 	slots_scroll.add_child(equipment_slot_list)
 	var items_title := _make_section_title("EquipmentItemsTitle")
 	items_title.text = tr("ui.inventory.title")
 	page_column.add_child(items_title)
 	var item_scroll := ScrollContainer.new()
-	item_scroll.custom_minimum_size.y = 120
+	item_scroll.custom_minimum_size.y = 168
 	item_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	item_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page_column.add_child(item_scroll)
@@ -497,14 +525,15 @@ func _build_settings_page() -> void:
 	settings_note_label = _make_body_label("SettingsNote")
 	settings_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page_column.add_child(settings_note_label)
+	_add_settings_section(page_column, "game", "ui.settings.section.game")
 	settings_locale_button = _make_menu_button("SettingsLanguage")
 	settings_locale_button.pressed.connect(func(): language_requested.emit())
 	page_column.add_child(settings_locale_button)
-	for setting_id in ["difficulty", "autocast", "ui_scale", "high_contrast", "reduce_flashes", "reduce_motion", "save_slot", "sound", "hero_build", "voice_gender", "dialogue_mode"]:
-		var cycle_button := _make_menu_button("Settings_" + setting_id)
-		cycle_button.pressed.connect(func(): setting_cycle_requested.emit(setting_id))
-		page_column.add_child(cycle_button)
-		settings_cycle_buttons[setting_id] = cycle_button
+	for setting_id in ["difficulty", "autocast", "hero_build", "dialogue_mode", "save_slot"]:
+		_add_settings_cycle_button(page_column, setting_id)
+	_add_settings_section(page_column, "display", "ui.settings.section.display")
+	for setting_id in ["ui_scale", "high_contrast", "reduce_flashes", "reduce_motion"]:
+		_add_settings_cycle_button(page_column, setting_id)
 	settings_speed_label = _make_body_label("SettingsSpeedLabel")
 	page_column.add_child(settings_speed_label)
 	settings_speed_slider = HSlider.new()
@@ -529,6 +558,9 @@ func _build_settings_page() -> void:
 	settings_reset_button = _make_menu_button("ResetCameraZoom")
 	settings_reset_button.pressed.connect(func(): camera_zoom_reset_requested.emit())
 	page_column.add_child(settings_reset_button)
+	_add_settings_section(page_column, "sound", "ui.settings.section.sound")
+	for setting_id in ["sound", "voice_gender"]:
+		_add_settings_cycle_button(page_column, setting_id)
 	# Voice diagnostic + per-hero preview (main fills the texts;
 	# this page only owns the controls).
 	settings_voice_diag_label = _make_body_label("SettingsVoiceDiag")
@@ -545,11 +577,24 @@ func _build_settings_page() -> void:
 	page_column.add_child(preview_row)
 	for hero_id in ["hero_lyra", "hero_bram", "hero_nyx", "hero_sella", "hero_mira"]:
 		var preview_button := _make_menu_button("VoicePreview_" + hero_id)
-		preview_button.custom_minimum_size = Vector2(76, 44)
+		preview_button.custom_minimum_size = Vector2(84, 48)
+		preview_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		preview_button.add_theme_font_size_override("font_size", 15)
 		preview_button.pressed.connect(_on_voice_preview_pressed.bind(hero_id))
 		preview_row.add_child(preview_button)
 		settings_voice_preview_buttons[hero_id] = preview_button
+
+func _add_settings_section(column: VBoxContainer, section_id: String, title_key: String) -> void:
+	var label := _make_section_title("SettingsSection_" + section_id)
+	label.text = tr(title_key)
+	column.add_child(label)
+	settings_section_labels[section_id] = [label, title_key]
+
+func _add_settings_cycle_button(column: VBoxContainer, setting_id: String) -> void:
+	var cycle_button := _make_menu_button("Settings_" + setting_id)
+	cycle_button.pressed.connect(func(): setting_cycle_requested.emit(setting_id))
+	column.add_child(cycle_button)
+	settings_cycle_buttons[setting_id] = cycle_button
 
 func _make_page(page_name: String, title_key: String, minimum_size: Vector2) -> VBoxContainer:
 	var panel := PanelContainer.new()
@@ -557,7 +602,6 @@ func _make_page(page_name: String, title_key: String, minimum_size: Vector2) -> 
 	panel.custom_minimum_size = minimum_size
 	panel.theme = ui_theme
 	panel.theme_type_variation = &"WindowPanel"
-	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	panel.visible = false
 	menu_overlay.add_child(panel)
 	pages[page_name] = panel
@@ -568,53 +612,78 @@ func _make_page(page_name: String, title_key: String, minimum_size: Vector2) -> 
 	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	panel.add_child(page_scroll)
+	var page_margin := MarginContainer.new()
+	page_margin.name = page_name.capitalize() + "PageMargin"
+	page_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_margin.add_theme_constant_override("margin_left", 18)
+	page_margin.add_theme_constant_override("margin_top", 16)
+	page_margin.add_theme_constant_override("margin_right", 18)
+	page_margin.add_theme_constant_override("margin_bottom", 18)
+	page_scroll.add_child(page_margin)
 	var column := VBoxContainer.new()
 	column.name = page_name.capitalize() + "PageContent"
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 7)
-	page_scroll.add_child(column)
+	column.add_theme_constant_override("separation", 10)
+	page_margin.add_child(column)
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
 	column.add_child(header)
 	var title := Label.new()
 	title.name = page_name.capitalize() + "Title"
 	title.theme_type_variation = &"Title"
-	title.add_theme_font_size_override("font_size", 23)
-	title.add_theme_color_override("font_color", Color8(69, 46, 25))
+	title.add_theme_font_size_override("font_size", 26)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(title)
 	page_titles[page_name] = title
 	var back := _make_menu_button(page_name.capitalize() + "Back")
-	back.custom_minimum_size = Vector2(104, 42)
+	back.custom_minimum_size = Vector2(96, 48)
 	back.text = tr("ui.back")
 	back.pressed.connect(func(): show_page("menu"))
 	header.add_child(back)
 	page_back_buttons[page_name] = back
+	column.add_child(HSeparator.new())
 	return column
 
-func _make_menu_button(node_name: String) -> Button:
+func _make_menu_button(node_name: String, primary: bool = false) -> Button:
 	var button := Button.new()
 	button.name = node_name
-	button.custom_minimum_size = Vector2(0, 44)
-	button.add_theme_font_size_override("font_size", 18)
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	button.add_theme_color_override("font_color", Color8(56, 38, 23))
-	button.add_theme_color_override("font_hover_color", Color8(42, 28, 17))
-	button.add_theme_color_override("font_pressed_color", Color8(56, 38, 23))
+	button.theme_type_variation = &"PrimaryButton" if primary else &"SecondaryButton"
+	button.custom_minimum_size = Vector2(0, 48)
+	button.add_theme_font_size_override("font_size", 17 if primary else 16)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.clip_text = false
+	UiMotionScript.add_press_feedback(button)
 	return button
 
 func _make_body_label(node_name: String) -> Label:
 	var label := Label.new()
 	label.name = node_name
-	label.add_theme_color_override("font_color", Color8(63, 43, 25))
-	label.add_theme_font_size_override("font_size", 16)
+	label.theme_type_variation = &"Ink"
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
 func _make_section_title(node_name: String) -> Label:
-	var label := _make_body_label(node_name)
-	label.add_theme_font_size_override("font_size", 18)
-	label.add_theme_color_override("font_color", Color8(87, 56, 28))
+	var label := Label.new()
+	label.name = node_name
+	label.theme_type_variation = &"Ribbon"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
+
+## Item/slot rows sit on inset parchment cards (CardPanel) with
+## phone-friendly padding instead of floating on the sheet.
+func _make_row_card(row: Control) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"CardPanel"
+	var style := (ui_theme.get_stylebox(&"panel", &"CardPanel") as StyleBoxFlat).duplicate() as StyleBoxFlat
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	card.add_theme_stylebox_override("panel", style)
+	card.add_child(row)
+	return card
 
 func _make_texture_rect(texture: Texture2D, node_name: String) -> TextureRect:
 	var result := TextureRect.new()
@@ -652,7 +721,10 @@ func show_page(page_name: String) -> void:
 	_set_town_world_active(page_name == "town")
 	_update_original_ui_dock_visibility()
 	menu_window.visible = page_name == "menu"
+	if page_name == "menu":
+		UiMotionScript.animate_in(menu_window)
 	if pages.has(page_name):
+		UiMotionScript.animate_in(pages[page_name])
 		call_deferred("_fit_open_page", page_name)
 		if page_name == "town":
 			call_deferred("_resize_town_viewport")
@@ -715,13 +787,12 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		spellbook_summary_label.position = Vector2(spellbook_position.x, spellbook_position.y - 23.0)
 		spellbook_summary_label.size = Vector2(480.0, 20.0)
 		if pause_menu_column != null:
-			pause_menu_column.add_theme_constant_override("separation", 2 if compact_phone_landscape else 4 if is_phone else 5)
-			menu_title_label.add_theme_font_size_override("font_size", 18 if compact_phone_landscape else 20 if is_phone else 24)
-			var menu_button_height := 32.0 if compact_phone_landscape else 38.0 if is_phone else 44.0
-			var menu_button_font := 16 if compact_phone_landscape else 17 if is_phone else 18
-			for button in [continue_button, town_button, shop_button, equipment_button, settings_button, save_button, load_button, language_button]:
+			pause_menu_column.add_theme_constant_override("separation", 6 if compact_phone_landscape else 8)
+			menu_title_label.add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 27)
+			var menu_button_height := 44.0 if compact_phone_landscape else 48.0
+			for button in [town_button, shop_button, equipment_button, settings_button, save_button, load_button, language_button]:
 				button.custom_minimum_size.y = menu_button_height
-				button.add_theme_font_size_override("font_size", menu_button_font)
+			continue_button.custom_minimum_size.y = 52.0 if compact_phone_landscape else 56.0
 	if menu_overlay == null:
 		return
 	var fit_scale := minf((viewport_size.x - 32.0) / 640.0, (viewport_size.y - 32.0) / 480.0)
@@ -732,12 +803,12 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		menu_background.position = (viewport_size - art_size) * 0.5
 		menu_background.size = art_size
 		menu_window.scale = Vector2.ONE * fit_scale
-		menu_window.custom_minimum_size = Vector2(310, 438)
+		menu_window.custom_minimum_size = Vector2(330, 500)
 		menu_window.size = menu_window.custom_minimum_size
 		menu_window.position = menu_background.position + Vector2(art_size.x * 0.58, art_size.y * 0.13)
 	else:
 		menu_window.scale = Vector2.ONE
-		menu_window.custom_minimum_size = Vector2(minf(310.0, viewport_size.x - 24.0), minf(438.0, viewport_size.y - 24.0))
+		menu_window.custom_minimum_size = Vector2(minf(340.0, viewport_size.x - 24.0), minf(600.0, viewport_size.y - 24.0))
 		menu_window.size = menu_window.custom_minimum_size
 		menu_window.position = (viewport_size - menu_window.size) * 0.5
 	for page_name_value in pages.keys():
@@ -753,37 +824,16 @@ func layout(viewport_size: Vector2, is_phone: bool) -> void:
 		if page.visible:
 			call_deferred("_fit_open_page", page_name)
 	if trade_owner_picker != null:
-		trade_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
+		trade_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 48)
 	if equipment_owner_picker != null:
-		equipment_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 42)
-	if is_phone:
-		for page_name in page_back_buttons.keys():
-			if str(page_name) == "town":
-				page_back_buttons[page_name].custom_minimum_size = Vector2(132, 82 if compact_phone_landscape else 68)
-				page_back_buttons[page_name].add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 20)
-				page_titles[page_name].add_theme_font_size_override("font_size", 22)
-			else:
-				page_back_buttons[page_name].custom_minimum_size = Vector2(88, 38)
-				page_titles[page_name].add_theme_font_size_override("font_size", 19)
-		for label in [trade_gold_label, armor_value_label, settings_note_label, settings_speed_label, settings_zoom_label]:
-			if label != null:
-				label.add_theme_font_size_override("font_size", 15)
-		if settings_locale_button != null:
-			settings_locale_button.add_theme_font_size_override("font_size", 16)
-		if settings_reset_button != null:
-			settings_reset_button.add_theme_font_size_override("font_size", 16)
-		if settings_zoom_slider != null:
-			settings_zoom_slider.custom_minimum_size.y = 42
-		if settings_speed_slider != null:
-			settings_speed_slider.custom_minimum_size.y = 42
-	else:
-		for page_name in page_back_buttons.keys():
-			page_back_buttons[page_name].custom_minimum_size = Vector2(124, 56) if str(page_name) == "town" else Vector2(104, 42)
-			page_back_buttons[page_name].add_theme_font_size_override("font_size", 20 if str(page_name) == "town" else 23)
-		if settings_zoom_slider != null:
-			settings_zoom_slider.custom_minimum_size.y = 48
-		if settings_speed_slider != null:
-			settings_speed_slider.custom_minimum_size.y = 48
+		equipment_owner_picker.custom_minimum_size = Vector2(128 if is_phone else 190, 48)
+	for page_name in page_back_buttons.keys():
+		page_back_buttons[page_name].custom_minimum_size = Vector2(96, 48)
+		page_titles[page_name].add_theme_font_size_override("font_size", 22 if compact_phone_landscape else 26)
+	if settings_zoom_slider != null:
+		settings_zoom_slider.custom_minimum_size.y = 48
+	if settings_speed_slider != null:
+		settings_speed_slider.custom_minimum_size.y = 48
 	if layout_mode_changed and current_state != null:
 		_refresh_trade_and_equipment_lists()
 
@@ -791,16 +841,17 @@ func _update_town_responsive_layout() -> void:
 	if town_viewport_container == null:
 		return
 	var compact_phone_landscape := is_phone_layout and current_viewport_size.x > current_viewport_size.y
-	town_viewport_container.custom_minimum_size.y = 164.0 if compact_phone_landscape else 620.0 if is_phone_layout else 170.0
-	if town_intro_label != null:
-		town_intro_label.custom_minimum_size.y = 36.0 if compact_phone_landscape else 50.0 if is_phone_layout else 32.0
-		town_intro_label.add_theme_font_size_override("font_size", 20 if is_phone_layout else 18)
-	var button_height := 82.0 if compact_phone_landscape else 68.0 if is_phone_layout else 40.0
-	var button_font := 22 if compact_phone_landscape else 20 if is_phone_layout else 18
-	for button in [town_market_button, town_forge_button, town_tavern_button, town_return_button]:
-		if button != null:
-			button.custom_minimum_size.y = button_height
-			button.add_theme_font_size_override("font_size", button_font)
+	# The plaza is a friendly header, not the whole screen: places and
+	# services stay reachable without a long scroll on phones.
+	town_viewport_container.custom_minimum_size.y = 180.0 if compact_phone_landscape else 300.0 if is_phone_layout else 260.0
+	var button_height := 52.0 if is_phone_layout else 48.0
+	for grid in [town_actions_grid, town_services_grid, town_people_grid]:
+		if grid != null:
+			for child in grid.get_children():
+				if child is Button:
+					(child as Button).custom_minimum_size.y = button_height
+	if town_quest_button != null:
+		town_quest_button.custom_minimum_size.y = button_height
 
 func _desired_page_size(page_name: String) -> Vector2:
 	var base_size := Vector2(760, 540)
@@ -810,8 +861,8 @@ func _desired_page_size(page_name: String) -> Vector2:
 		"town": base_size = Vector2(960, 690)
 		"settings": base_size = Vector2(520, 390)
 	if is_phone_layout:
-		base_size.x = maxf(280.0, current_viewport_size.x - 24.0) if page_name == "town" else minf(maxf(280.0, current_viewport_size.x - 24.0), base_size.x)
-		base_size.y = maxf(320.0, current_viewport_size.y - 24.0)
+		base_size.x = maxf(280.0, current_viewport_size.x - 16.0)
+		base_size.y = maxf(320.0, current_viewport_size.y - 16.0)
 	return base_size
 
 func _fill_owner_picker(picker: OptionButton, state: Variant, mission_view: Variant) -> void:
@@ -915,7 +966,7 @@ func _refresh_trade_lists() -> void:
 		var stock: Dictionary = current_prices[item_id]
 		var card := VBoxContainer.new()
 		card.add_theme_constant_override("separation", 2)
-		var stock_row_height := 84 if is_phone_layout else 92
+		var stock_row_height := 118 if is_phone_layout else 114
 		card.custom_minimum_size.y = stock_row_height
 		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		var details := HBoxContainer.new()
@@ -949,9 +1000,11 @@ func _refresh_trade_lists() -> void:
 		details.add_child(text_column)
 		var price_label := _make_body_label("ShopItemPrice")
 		price_label.text = tr("ui.item_price") % int(stock.buy_price)
-		price_label.custom_minimum_size.x = 112 if is_phone_layout else 175
-		price_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		price_label.add_theme_font_size_override("font_size", 15)
+		price_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		price_label.custom_minimum_size.x = 96 if is_phone_layout else 130
 		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		details.add_child(price_label)
 		card.add_child(details)
 		var actions := HBoxContainer.new()
@@ -961,21 +1014,20 @@ func _refresh_trade_lists() -> void:
 		actions.add_child(spacer)
 		var buy_button := _make_menu_button("Buy_" + item_id)
 		buy_button.text = tr("ui.buy")
-		buy_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(92, 44)
-		buy_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+		buy_button.custom_minimum_size = Vector2(84, 48) if is_phone_layout else Vector2(92, 48)
 		buy_button.disabled = current_gold < int(stock.buy_price)
 		buy_button.pressed.connect(func(): buy_requested.emit(selected_owner_id, item_id))
 		actions.add_child(buy_button)
 		if not equip_slot.is_empty():
-			var buy_and_equip_button := _make_menu_button("BuyAndEquip_" + item_id)
+			var buy_and_equip_button := _make_menu_button("BuyAndEquip_" + item_id, true)
 			buy_and_equip_button.text = tr("ui.buy_and_equip")
-			buy_and_equip_button.custom_minimum_size = Vector2(126, 40) if is_phone_layout else Vector2(156, 44)
-			buy_and_equip_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+			buy_and_equip_button.custom_minimum_size = Vector2(136, 48) if is_phone_layout else Vector2(156, 48)
+			buy_and_equip_button.add_theme_font_size_override("font_size", 15)
 			buy_and_equip_button.disabled = current_gold < int(stock.buy_price)
 			buy_and_equip_button.pressed.connect(func(): buy_and_equip_requested.emit(selected_owner_id, item_id))
 			actions.add_child(buy_and_equip_button)
 		card.add_child(actions)
-		_add_fixed_list_row(shop_stock_list, card, stock_row_index, stock_row_height)
+		_add_fixed_list_row(shop_stock_list, _make_row_card(card), stock_row_index, stock_row_height)
 		stock_row_index += 1
 	if shop_stock_list.get_child_count() == 0:
 		var empty_stock := _make_body_label("EmptyShopStock")
@@ -1010,17 +1062,18 @@ func _refresh_trade_lists() -> void:
 		row.add_child(name_label)
 		var price_label := _make_body_label("SellPrice")
 		price_label.text = tr("ui.item_sell_price") % int(stock.sell_price)
-		price_label.custom_minimum_size.x = 112 if is_phone_layout else 175
-		price_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+		price_label.add_theme_font_size_override("font_size", 15)
+		price_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		price_label.custom_minimum_size.x = 96 if is_phone_layout else 130
 		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(price_label)
 		var sell_button := _make_menu_button("Sell_" + instance_id)
 		sell_button.text = tr("ui.sell")
-		sell_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(92, 44)
-		sell_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+		sell_button.custom_minimum_size = Vector2(84, 48) if is_phone_layout else Vector2(92, 48)
 		sell_button.pressed.connect(func(): sell_requested.emit(selected_owner_id, instance_id))
 		row.add_child(sell_button)
-		_add_fixed_list_row(shop_bag_list, row, bag_row_index, 52)
+		_add_fixed_list_row(shop_bag_list, _make_row_card(row), bag_row_index, 72)
 		bag_row_index += 1
 	if shop_bag_list.get_child_count() == 0:
 		var empty := _make_body_label("NoSellItems")
@@ -1028,7 +1081,7 @@ func _refresh_trade_lists() -> void:
 		_add_fixed_list_row(shop_bag_list, empty, 0, 28)
 
 func _add_fixed_list_row(list: Control, row: Control, row_index: int, row_height: int) -> void:
-	const ROW_GAP := 4.0
+	const ROW_GAP := 8.0
 	var row_top := row_index * (row_height + ROW_GAP)
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	row.offset_top = row_top
@@ -1050,7 +1103,7 @@ func _refresh_equipment_lists() -> void:
 		var instance_id := str(equipped.get(slot, ""))
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 3 if is_phone_layout else 4)
-		line.custom_minimum_size.y = 44
+		line.custom_minimum_size.y = 48
 		line.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		var line_label := _make_body_label("Slot_" + slot)
 		line_label.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
@@ -1076,14 +1129,13 @@ func _refresh_equipment_lists() -> void:
 		if not instance_id.is_empty():
 			var remove_button := _make_menu_button("Unequip_" + slot)
 			remove_button.text = tr("ui.unequip")
-			remove_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(108, 42)
-			remove_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+			remove_button.custom_minimum_size = Vector2(84, 48) if is_phone_layout else Vector2(108, 48)
 			remove_button.pressed.connect(func(): unequip_requested.emit(selected_owner_id, slot))
 			line.add_child(remove_button)
 			var enchant_button := _make_menu_button("Enchant_" + slot)
 			enchant_button.text = tr("ui.forge_enchant")
-			enchant_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(118, 42)
-			enchant_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+			enchant_button.custom_minimum_size = Vector2(84, 48) if is_phone_layout else Vector2(118, 48)
+			enchant_button.add_theme_font_size_override("font_size", 15)
 			enchant_button.pressed.connect(func(): enchant_requested.emit(selected_owner_id, instance_id))
 			line.add_child(enchant_button)
 			var slot_item_record: Dictionary = items_by_id.get(instance_id, {})
@@ -1099,10 +1151,10 @@ func _refresh_equipment_lists() -> void:
 					upgrade_button.text = tr("ui.forge_upgrade") % [upgrade_level + 1, upgrade_cost]
 					upgrade_button.disabled = current_gold < upgrade_cost
 				upgrade_button.pressed.connect(func(): armor_upgrade_requested.emit(selected_owner_id, instance_id))
-				upgrade_button.custom_minimum_size = Vector2(112, 40) if is_phone_layout else Vector2(152, 42)
-				upgrade_button.add_theme_font_size_override("font_size", 14 if is_phone_layout else 16)
+				upgrade_button.custom_minimum_size = Vector2(104, 48) if is_phone_layout else Vector2(152, 48)
+				upgrade_button.add_theme_font_size_override("font_size", 15)
 				line.add_child(upgrade_button)
-		equipment_slot_list.add_child(line)
+		equipment_slot_list.add_child(_make_row_card(line))
 	if equipment_figure != null and equipment_figure.has_method("set_figure"):
 		equipment_figure.set_figure(selected_owner_id, current_state.equipment_figure(selected_owner_id))
 	armor_value_label.text = tr("ui.equipment_totals") % [current_state.armor_bonus_for(selected_owner_id), current_state.damage_bonus_for(selected_owner_id), String.num(current_state.carried_weight(selected_owner_id), 1)]
@@ -1138,18 +1190,16 @@ func _refresh_equipment_lists() -> void:
 		if definition.is_consumable():
 			var use_button := _make_menu_button("Use_" + instance_id)
 			use_button.text = tr("ui.use_item")
-			use_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(108, 42)
-			use_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+			use_button.custom_minimum_size = Vector2(84, 48) if is_phone_layout else Vector2(108, 48)
 			use_button.pressed.connect(func(): use_item_requested.emit(selected_owner_id, instance_id))
 			row.add_child(use_button)
 		if not str(definition.equip_slot).is_empty():
-			var equip_button := _make_menu_button("Equip_" + instance_id)
+			var equip_button := _make_menu_button("Equip_" + instance_id, true)
 			equip_button.text = tr("ui.equip")
-			equip_button.custom_minimum_size = Vector2(88, 40) if is_phone_layout else Vector2(108, 42)
-			equip_button.add_theme_font_size_override("font_size", 15 if is_phone_layout else 18)
+			equip_button.custom_minimum_size = Vector2(84, 48) if is_phone_layout else Vector2(108, 48)
 			equip_button.pressed.connect(func(): equip_requested.emit(selected_owner_id, instance_id))
 			row.add_child(equip_button)
-		equipment_item_list.add_child(row)
+		equipment_item_list.add_child(_make_row_card(row))
 	if equipment_item_list.get_child_count() == 0:
 		var empty := _make_body_label("EquipmentEmpty")
 		empty.text = tr("ui.inventory.empty")
@@ -1221,10 +1271,16 @@ func _update_settings_labels() -> void:
 		settings_note_label.text = tr("ui.local_settings_note")
 	if settings_reset_button != null:
 		settings_reset_button.text = tr("ui.camera_zoom_reset")
+	for section in settings_section_labels.values():
+		(section[0] as Label).text = tr(str(section[1]))
 
 func _refresh_town_labels() -> void:
 	if town_intro_label == null:
 		return
+	for section in town_section_labels.values():
+		(section[0] as Label).text = tr(str(section[1]))
+	if shop_stock_title != null:
+		shop_stock_title.text = tr("ui.shop.stock")
 	var at_tavern := town_world != null and str(town_world.call("get_location_id")) == "tavern"
 	town_intro_label.text = tr("ui.town.tavern_intro" if at_tavern else "ui.town.intro")
 	town_market_button.text = tr("ui.town.market")
