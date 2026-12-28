@@ -30,3 +30,6 @@ quest.txt
 music_b*.wav
 *.indices.json
 palettes.json
+# Screenshot PNGs are not pushed (text-only snapshot); do not track
+# their orphaned .import sidecars. Tracked fireball shots unaffected.
+docs/screenshots/**/*.png.import
