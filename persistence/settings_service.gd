@@ -13,6 +13,7 @@ const DEFAULTS := {
 	"ui_scale": 1.0,
 	"high_contrast": false,
 	"reduce_flashes": false,
+	"reduce_motion": false,
 	"save_slot": 1,
 	"sound": true,
 	"hero_build": "balanced",
@@ -58,6 +59,7 @@ static func sanitize(settings: Dictionary) -> Dictionary:
 		result["ui_scale"] = clampf(ui_scale, 0.8, 1.6)
 	result["high_contrast"] = bool(settings.get("high_contrast", false))
 	result["reduce_flashes"] = bool(settings.get("reduce_flashes", false))
+	result["reduce_motion"] = bool(settings.get("reduce_motion", false))
 	result["save_slot"] = clampi(int(settings.get("save_slot", 1)), 1, 3)
 	result["sound"] = bool(settings.get("sound", true))
 	if str(settings.get("hero_build", "balanced")) in ["balanced", "warrior", "mage", "scout"]:

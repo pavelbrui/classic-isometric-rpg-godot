@@ -500,7 +500,7 @@ func _build_settings_page() -> void:
 	settings_locale_button = _make_menu_button("SettingsLanguage")
 	settings_locale_button.pressed.connect(func(): language_requested.emit())
 	page_column.add_child(settings_locale_button)
-	for setting_id in ["difficulty", "autocast", "ui_scale", "high_contrast", "reduce_flashes", "save_slot", "sound", "hero_build", "voice_gender", "dialogue_mode"]:
+	for setting_id in ["difficulty", "autocast", "ui_scale", "high_contrast", "reduce_flashes", "reduce_motion", "save_slot", "sound", "hero_build", "voice_gender", "dialogue_mode"]:
 		var cycle_button := _make_menu_button("Settings_" + setting_id)
 		cycle_button.pressed.connect(func(): setting_cycle_requested.emit(setting_id))
 		page_column.add_child(cycle_button)

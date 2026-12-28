@@ -344,6 +344,7 @@ ui.settings.autocast,Autocast: %s,Автокаст: %s
 ui.settings.ui_scale,UI scale: %s,Масштаб интерфейса: %s
 ui.settings.high_contrast,High contrast: %s,Высокий контраст: %s
 ui.settings.reduce_flashes,Reduce flashes: %s,Меньше вспышек: %s
+ui.settings.reduce_motion,Reduce motion: %s,Меньше анимаций: %s
 ui.settings.save_slot,Save slot: %d,Слот сохранения: %d
 ui.difficulty.easy,Easy,Лёгкая
 ui.difficulty.normal,Normal,Обычная

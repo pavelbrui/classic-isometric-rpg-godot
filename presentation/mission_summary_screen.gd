@@ -1,5 +1,7 @@
 extends Control
 
+const UiMotionScript = preload("res://presentation/ui_motion.gd")
+
 signal action_requested(action: String)
 signal dismiss_requested
 
@@ -145,6 +147,8 @@ func show_summary(state: Variant, current_mission_id: String, current_mission_ti
 	next_mission_title = upcoming_mission_title
 	refresh_localized_ui()
 	visible = true
+	if summary_panel != null:
+		UiMotionScript.animate_in(summary_panel)
 
 func hide_summary() -> void:
 	visible = false
