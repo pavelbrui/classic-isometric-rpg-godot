@@ -16,6 +16,11 @@ const IsoTerrainScript = preload("res://presentation/iso_terrain.gd")
 const FogOfWarScript = preload("res://simulation/fog_of_war.gd")
 const OriginalPropScript = preload("res://presentation/original_prop.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
+const FOG_TREES := [
+	preload("res://assets/original/trees/oak.png"),
+	preload("res://assets/original/trees/pine.png"),
+	preload("res://assets/original/trees/willow.png"),
+]
 const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICKS) / TacticalSimulationScript.TICK_RATE
 const COMBAT_FEEDBACK_DURATION := 1.05
 ## Top-down fog: unseen ground is a dark forest silhouette, never a
@@ -137,6 +142,7 @@ func _build_layers() -> void:
 		fog_layer = Node2D.new()
 		fog_layer.name = "FogOfWar"
 		fog_layer.z_index = 7
+		fog_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		fog_layer.draw.connect(_draw_fog)
 		add_child(fog_layer)
 
@@ -196,8 +202,11 @@ func _build_actor_markers() -> void:
 		markers_by_id[unit.id] = marker
 	_sync_markers()
 
-## Deterministic non-blocking bushes/tufts so open grass does not look bare.
-## Visual only; they never affect collision or pathfinding.
+## Deterministic non-blocking undergrowth so the forest floor reads
+## dense like the reference: bushes and saplings clustered near
+## existing trees and the map edge (forest thickening into the
+## apron), sparser in open clearings. Visual only; they never
+## affect collision or pathfinding.
 func _scatter_ground_detail(prop_cells: Dictionary) -> void:
 	var unit_cells: Dictionary = {}
 	for unit in mission_state.all_units_sorted():
@@ -210,7 +219,17 @@ func _scatter_ground_detail(prop_cells: Dictionary) -> void:
 			if mission_state.terrain_kind_at(cell) not in ["grass", "moss", "dark_grass"]:
 				continue
 			var roll := posmod(hash("scatter:%d:%d" % [x, y]), 100)
-			if roll < 2:
+			var near_forest: bool = x <= 1 or y <= 1 or x >= mission_state.width - 2 or y >= mission_state.height - 2
+			for offset in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+					Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+				if prop_cells.has(cell + offset):
+					near_forest = true
+					break
+			var bush_chance := 16 if near_forest else 7
+			var sapling_chance := 7 if near_forest else 2
+			if roll < sapling_chance:
+				_add_prop("sapling", cell)
+			elif roll < sapling_chance + bush_chance:
 				_add_prop("bush", cell)
 
 func _add_prop(prop_kind: String, cell: Vector2i) -> void:
@@ -218,6 +237,9 @@ func _add_prop(prop_kind: String, cell: Vector2i) -> void:
 	prop_nodes_by_cell[cell] = prop
 	prop.name = "%s_%d_%d" % [prop_kind.capitalize(), cell.x, cell.y]
 	prop.position = GridMathScript.cell_to_local(cell)
+	# Same z as actor markers so y-sort alone decides depth: a hero
+	# north of a tree is partly hidden behind its crown.
+	prop.z_index = 1
 	prop.configure(prop_kind, posmod(hash("%s:%d:%d" % [prop_kind, cell.x, cell.y]), 4))
 	actors_root.add_child(prop)
 
@@ -1357,25 +1379,25 @@ func _draw_fog() -> void:
 			if state == 0:
 				_draw_fog_forest_silhouette(cell)
 
-## Dark fir silhouettes inside unseen cells: unexplored ground
-## reads as deep forest, matching the apron around the map.
+## Dark crown silhouettes inside unseen cells: unexplored ground
+## reads as deep forest, matching the apron around the map. Uses
+## the same project tree sprites, heavily darkened, so the fog
+## forest has the reference's overlapping-crown shapes instead of
+## flat triangles.
 func _draw_fog_forest_silhouette(cell: Vector2i) -> void:
 	var center := GridMathScript.cell_to_local(cell)
-	var silhouette := Color(0.015, 0.05, 0.03, 0.48)
-	var canopy := Color(0.05, 0.13, 0.07, 0.40)
-	for i in range(3):
+	for i in range(2):
 		var roll := posmod(hash("fogtree:%d:%d:%d" % [cell.x, cell.y, i]), 1000) / 1000.0
 		var roll_y := posmod(hash("fogtreey:%d:%d:%d" % [cell.x, cell.y, i]), 1000) / 1000.0
-		if roll > 0.72:
+		if roll > 0.92:
 			continue
-		var foot := center + Vector2((roll - 0.36) * 62.0, -6.0 + roll_y * 38.0)
-		var tree_h := 40.0 + roll_y * 42.0
-		var half_w := 11.0 + roll * 8.0
-		fog_layer.draw_colored_polygon(PackedVector2Array([
-			foot + Vector2(-half_w, 0), foot + Vector2(0, -tree_h), foot + Vector2(half_w, 0)]), silhouette)
-		fog_layer.draw_colored_polygon(PackedVector2Array([
-			foot + Vector2(-half_w * 0.68, -tree_h * 0.42), foot + Vector2(0, -tree_h * 1.18),
-			foot + Vector2(half_w * 0.68, -tree_h * 0.42)]), canopy)
+		var image: Texture2D = FOG_TREES[posmod(cell.x * 3 + cell.y + i, FOG_TREES.size())]
+		var tree_h := 138.0 + roll_y * 72.0
+		var tree_w := tree_h * float(image.get_width()) / maxf(float(image.get_height()), 1.0)
+		var foot := center + Vector2((roll - 0.39) * 56.0, 18.0 + roll_y * 26.0)
+		fog_layer.draw_texture_rect(image,
+			Rect2(foot + Vector2(-tree_w * 0.5, -tree_h), Vector2(tree_w, tree_h)),
+			false, Color(0.08, 0.17, 0.10, 0.72))
 
 func _draw() -> void:
 	for marker in order_markers:
