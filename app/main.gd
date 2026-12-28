@@ -29,6 +29,7 @@ const PotionBeltScript = preload("res://simulation/potion_belt.gd")
 const SpellIconScript = preload("res://presentation/spell_icon.gd")
 const SpellbookOverlayScript = preload("res://presentation/spellbook_overlay.gd")
 const DialogueFlowScript = preload("res://presentation/dialogue_flow.gd")
+const UiThemeScript = preload("res://presentation/ui_theme.gd")
 
 const BASE_CAMERA_ZOOM := Vector2(1.0, 1.0)
 const CAMERA_ZOOM_MIN := 0.35
@@ -442,13 +443,20 @@ func _poll_responsive_layout() -> void:
 func _build_mission_ui() -> void:
 	var canvas := CanvasLayer.new()
 	canvas.name = "MissionUI"
-	var ui_theme := load("res://addons/pixel_ui_fantasy/themes/parchment.tres") as Theme
-	if ui_theme != null:
-		ui_theme = ui_theme.duplicate(true)
-		# The pack's bitmap font is Latin-1 only; keep the engine fallback for Russian.
-		ui_theme.default_font = ThemeDB.fallback_font
-		ui_theme.default_font_size = 16
+	# One design system for every screen (docs/UI_DESIGN.md); applied
+	# to the root window so HUD controls outside themed panels and
+	# dialogs inherit it too.
+	var ui_theme := UiThemeScript.build_theme()
+	get_tree().root.theme = ui_theme
 	add_child(canvas)
+	# Theme owner for every HUD control: a CanvasLayer does not pass
+	# the window theme down, so all UI lives under this full-rect root.
+	var ui_root := Control.new()
+	ui_root.name = "UiRoot"
+	ui_root.theme = ui_theme
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	canvas.add_child(ui_root)
 
 	mission_panel = PanelContainer.new()
 	mission_panel.name = "MissionPanel"
@@ -458,8 +466,8 @@ func _build_mission_ui() -> void:
 	mission_panel.theme = ui_theme
 	mission_panel.theme_type_variation = &"WindowPanel"
 	mission_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	canvas.add_child(mission_panel)
-	_build_party_panel(canvas, ui_theme)
+	ui_root.add_child(mission_panel)
+	_build_party_panel(ui_root, ui_theme)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
@@ -478,27 +486,11 @@ func _build_mission_ui() -> void:
 	menu_button.text = "≡"
 	menu_button.tooltip_text = tr("ui.menu")
 	menu_button.custom_minimum_size = Vector2(48, 48)
-	_style_classic_button(menu_button, true)
-	var menu_normal := StyleBoxFlat.new()
-	menu_normal.bg_color = Color8(242, 222, 178, 255)
-	menu_normal.border_color = Color8(83, 57, 35, 255)
-	menu_normal.set_border_width_all(2)
-	menu_normal.set_corner_radius_all(4)
-	menu_button.add_theme_stylebox_override("normal", menu_normal)
-	var menu_hover: StyleBoxFlat = menu_normal.duplicate()
-	menu_hover.bg_color = Color8(255, 237, 195, 255)
-	menu_button.add_theme_stylebox_override("hover", menu_hover)
-	var menu_pressed: StyleBoxFlat = menu_normal.duplicate()
-	menu_pressed.bg_color = Color8(216, 184, 125, 255)
-	menu_button.add_theme_stylebox_override("pressed", menu_pressed)
-	var menu_focus: StyleBoxFlat = menu_normal.duplicate()
-	menu_focus.border_color = Color8(255, 221, 95, 255)
-	menu_focus.set_border_width_all(3)
-	menu_button.add_theme_stylebox_override("focus", menu_focus)
-	menu_button.add_theme_font_size_override("font_size", 28)
+	menu_button.theme_type_variation = &"IconButton"
+	menu_button.add_theme_font_size_override("font_size", 26)
 	menu_button.z_index = 2
 	menu_button.pressed.connect(_toggle_menu)
-	canvas.add_child(menu_button)
+	ui_root.add_child(menu_button)
 	portrait_hud_button = Button.new()
 	portrait_hud_button.name = "PortraitHudToggle"
 	portrait_hud_button.text = "+"
@@ -543,7 +535,7 @@ func _build_mission_ui() -> void:
 	mission_switch_dialog.name = "MissionSwitchConfirmation"
 	mission_switch_dialog.confirmed.connect(_confirm_mission_switch)
 	mission_switch_dialog.canceled.connect(_cancel_mission_switch)
-	canvas.add_child(mission_switch_dialog)
+	ui_root.add_child(mission_switch_dialog)
 
 	private_map_button = Button.new()
 	private_map_button.name = "PrivateMapSelector"
@@ -555,7 +547,7 @@ func _build_mission_ui() -> void:
 	map_switch_dialog = ConfirmationDialog.new()
 	map_switch_dialog.name = "MapSwitchConfirmation"
 	map_switch_dialog.confirmed.connect(_confirm_private_map_switch)
-	canvas.add_child(map_switch_dialog)
+	ui_root.add_child(map_switch_dialog)
 
 	help_label = Label.new()
 	help_label.theme_type_variation = &"Ink"
@@ -704,39 +696,39 @@ func _build_mission_ui() -> void:
 	private_classic_ui.camera_zoom_changed.connect(_set_camera_zoom)
 	private_classic_ui.camera_zoom_reset_requested.connect(_reset_camera_zoom_setting)
 	private_classic_ui.simulation_speed_changed.connect(_set_simulation_speed)
-	canvas.add_child(private_classic_ui)
-	_build_spellbook(canvas, ui_theme)
-	_build_hud_extras(canvas, ui_theme)
+	ui_root.add_child(private_classic_ui)
+	_build_spellbook(ui_root, ui_theme)
+	_build_hud_extras(ui_root, ui_theme)
 	mission_briefing_screen = MissionBriefingScreenScript.new()
 	mission_briefing_screen.name = "MissionBriefingScreen"
 	mission_briefing_screen.setup(mission_state, mission_fixture_data, ui_theme, not has_started)
 	mission_briefing_screen.start_requested.connect(_start_briefing_mission)
 	mission_briefing_screen.back_requested.connect(_close_briefing)
-	canvas.add_child(mission_briefing_screen)
+	ui_root.add_child(mission_briefing_screen)
 	mission_summary_screen = MissionSummaryScreenScript.new()
 	mission_summary_screen.name = "MissionSummaryScreen"
 	mission_summary_screen.setup(ui_theme)
 	mission_summary_screen.action_requested.connect(_on_mission_summary_action)
 	mission_summary_screen.dismiss_requested.connect(_close_mission_summary)
-	canvas.add_child(mission_summary_screen)
+	ui_root.add_child(mission_summary_screen)
 	if spellbook_overlay != null:
-		canvas.move_child(spellbook_overlay, -1)
+		ui_root.move_child(spellbook_overlay, -1)
 	_refresh_localized_ui()
 
 
-func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
+func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	minimap = MinimapScript.new()
 	minimap.name = "Minimap"
 	minimap.setup(mission_state, mission_view.fog)
 	minimap.camera_move_requested.connect(_on_minimap_camera_move)
-	canvas.add_child(minimap)
+	ui_root.add_child(minimap)
 	order_bar = PanelContainer.new()
 	order_bar.name = "OrderBar"
 	order_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	order_bar.theme = ui_theme
-	order_bar.theme_type_variation = &"WindowPanel"
+	order_bar.theme_type_variation = &"HudPanel"
 	order_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	canvas.add_child(order_bar)
+	ui_root.add_child(order_bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	order_bar.add_child(row)
@@ -772,7 +764,7 @@ func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	belt_style.content_margin_top = 4.0
 	belt_style.content_margin_bottom = 4.0
 	belt_panel.add_theme_stylebox_override("panel", belt_style)
-	canvas.add_child(belt_panel)
+	ui_root.add_child(belt_panel)
 	belt_row = HBoxContainer.new()
 	belt_row.name = "PotionBeltRow"
 	belt_row.add_theme_constant_override("separation", 3)
@@ -786,7 +778,7 @@ func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	objective_style.set_border_width_all(2)
 	objective_style.set_corner_radius_all(4)
 	objective_panel.add_theme_stylebox_override("panel", objective_style)
-	canvas.add_child(objective_panel)
+	ui_root.add_child(objective_panel)
 	objective_label = Label.new()
 	objective_label.theme_type_variation = &"Ink"
 	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -807,7 +799,7 @@ func _build_hud_extras(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	dialogue_style.set_border_width_all(2)
 	dialogue_style.set_corner_radius_all(6)
 	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
-	canvas.add_child(dialogue_panel)
+	ui_root.add_child(dialogue_panel)
 	dialogue_speaker_label = Label.new()
 	dialogue_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_speaker_label.add_theme_color_override("font_color", Color8(255, 225, 150))
@@ -1187,7 +1179,7 @@ func _close_dialogue() -> void:
 ## techniques with stone-tablet icons) plus the spellbook overlay.
 ## The «Книга» button exists only while a caster is in the party;
 ## collapsing the row is session-only and keeps Book/belt/orders.
-func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
+func _build_spellbook(ui_root: Control, ui_theme: Theme) -> void:
 	spellbook_panel = PanelContainer.new()
 	spellbook_panel.name = "CombatAbilityRow"
 	spellbook_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1202,7 +1194,7 @@ func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	row_style.content_margin_top = 4.0
 	row_style.content_margin_bottom = 4.0
 	spellbook_panel.add_theme_stylebox_override("panel", row_style)
-	canvas.add_child(spellbook_panel)
+	ui_root.add_child(spellbook_panel)
 	var row := HBoxContainer.new()
 	row.name = "CombatRow"
 	row.add_theme_constant_override("separation", 5)
@@ -1245,7 +1237,7 @@ func _build_spellbook(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	spellbook_overlay.cast_requested.connect(_on_spellbook_cast_requested)
 	spellbook_overlay.autocast_mode_requested.connect(_cycle_autocast_mode)
 	spellbook_overlay.offensive_autocast_requested.connect(_cycle_offensive_autocast)
-	canvas.add_child(spellbook_overlay)
+	ui_root.add_child(spellbook_overlay)
 	_refresh_spellbook()
 
 func _style_combat_side_button(button: Button) -> void:
@@ -1461,25 +1453,21 @@ func _refresh_spellbook(_ability_id: String = "") -> void:
 		_layout_spellbook(viewport_size)
 
 func _style_classic_button(button: Button, featured: bool = false) -> void:
-	# The shared theme supplies textured normal/hover/pressed states and keeps icons crisp.
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	button.add_theme_color_override("font_color", Color8(56, 38, 23))
-	button.add_theme_color_override("font_hover_color", Color8(42, 28, 17))
-	button.add_theme_color_override("font_pressed_color", Color8(56, 38, 23))
-	button.add_theme_color_override("font_disabled_color", Color8(134, 121, 100))
-	button.add_theme_color_override("font_focus_color", Color8(42, 28, 17))
+	# Design-system variants only (docs/UI_DESIGN.md): featured is the
+	# one lantern-gold primary action, the rest are parchment.
+	button.theme_type_variation = &"PrimaryButton" if featured else &"SecondaryButton"
 	if featured:
 		button.add_theme_font_size_override("font_size", 19)
 
-func _build_party_panel(canvas: CanvasLayer, ui_theme: Theme) -> void:
+func _build_party_panel(ui_root: Control, ui_theme: Theme) -> void:
 	party_panel = PanelContainer.new()
 	party_panel.name = "PartyPortraitPanel"
 	party_panel.position = Vector2(18, 18)
 	party_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	party_panel.theme = ui_theme
-	party_panel.theme_type_variation = &"WindowPanel"
+	party_panel.theme_type_variation = &"HudPanel"
 	party_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	canvas.add_child(party_panel)
+	ui_root.add_child(party_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
 	party_panel.add_child(column)
@@ -1493,7 +1481,7 @@ func _build_party_panel(canvas: CanvasLayer, ui_theme: Theme) -> void:
 	_refresh_objective()
 	party_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	party_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	party_heading.theme_type_variation = &"Ink"
+	party_heading.theme_type_variation = &"OnDark"
 	party_heading.add_theme_font_size_override("font_size", 14)
 	toolbar.add_child(party_heading)
 	party_select_all_button = Button.new()
@@ -1616,7 +1604,7 @@ func _refresh_party_toolbar() -> void:
 			var hero = mission_state.units_by_id.get(str(hero_id_value))
 			if hero != null and hero.is_alive() and not active_ids.has(str(hero_id_value)):
 				all_living_active = false
-		party_select_all_button.add_theme_color_override("font_color", Color8(255, 230, 160) if all_living_active else Color8(56, 38, 23))
+		party_select_all_button.add_theme_color_override("font_color", Color8(146, 106, 44) if all_living_active else Color8(61, 43, 24))
 	party_select_all_button.tooltip_text = tr("ui.party_clear_all_tooltip") if all_living_active else tr("ui.party_select_all_tooltip")
 
 func _apply_party_portrait_style(button: Button, is_active: bool, is_focus: bool) -> void:
