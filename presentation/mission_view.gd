@@ -18,6 +18,16 @@ const OriginalPropScript = preload("res://presentation/original_prop.gd")
 const OriginalActorScript = preload("res://presentation/original_actor.gd")
 const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICKS) / TacticalSimulationScript.TICK_RATE
 const COMBAT_FEEDBACK_DURATION := 1.05
+## Top-down fog: unseen ground is a dark forest silhouette, never a
+## black hole; explored-but-unwatched ground only dims lightly.
+const FOG_UNSEEN_COLOR := Color(0.035, 0.09, 0.055, 0.82)
+const FOG_EXPLORED_COLOR := Color(0.03, 0.07, 0.05, 0.35)
+const FOG_UNSEEN_HIGH_CONTRAST := Color(0.02, 0.06, 0.04, 0.92)
+const FOG_EXPLORED_HIGH_CONTRAST := Color(0.02, 0.05, 0.04, 0.50)
+## Generous touch target around a figure (world px): heroes are
+## large on screen now and must never be lost to a near miss.
+const PICK_RADIUS := 44.0
+const PICK_HERO_BIAS := 12.0
 const MAX_COMBAT_FEEDBACK_ITEMS := 6
 
 var mission_state: Variant
@@ -95,8 +105,8 @@ func _build_layers() -> void:
 		original_map.name = "OriginalRoadMap"
 		original_map.texture = private_world_texture
 		original_map.centered = false
-		# The decoded world image is a square cell crop; warp it onto the
-		# iso projection so it aligns with actors, fog and picking.
+		# The decoded world image is a square cell crop; scale it to
+		# 64px per cell (no warp) so it aligns with actors/fog/picking.
 		original_map.transform = GridMathScript.square_texture_transform(
 			Vector2(private_world_texture.get_width(), private_world_texture.get_height()),
 			mission_state.width, mission_state.height)
@@ -105,7 +115,7 @@ func _build_layers() -> void:
 		add_child(original_map)
 	else:
 		terrain_layer = IsoTerrainScript.new()
-		terrain_layer.name = "IsoTerrain"
+		terrain_layer.name = "TopDownTerrain"
 		add_child(terrain_layer)
 		terrain_layer.setup(mission_state)
 
@@ -136,22 +146,30 @@ func _build_destination_marker() -> void:
 	destination_marker.z_index = 4
 	destination_marker.visible = false
 	add_child(destination_marker)
+	# Square cell highlight (top-down) with a round order ring.
 	var fill := Polygon2D.new()
 	fill.name = "Fill"
-	fill.polygon = PackedVector2Array([Vector2(0, -14), Vector2(28, 0), Vector2(0, 14), Vector2(-28, 0)])
-	fill.color = Color(0.95, 0.72, 0.23, 0.10)
+	fill.polygon = PackedVector2Array([Vector2(-29, -29), Vector2(29, -29), Vector2(29, 29), Vector2(-29, 29)])
+	fill.color = Color(0.95, 0.72, 0.23, 0.12)
 	destination_marker.add_child(fill)
 	var outline := Line2D.new()
 	outline.name = "Outline"
-	outline.points = PackedVector2Array([Vector2(0, -14), Vector2(28, 0), Vector2(0, 14), Vector2(-28, 0)])
+	outline.points = fill.polygon
 	outline.closed = true
-	outline.width = 2.0
+	outline.width = 2.5
 	outline.default_color = Color8(255, 218, 120, 235)
 	outline.antialiased = false
 	destination_marker.add_child(outline)
+	var ring := Line2D.new()
+	ring.name = "Ring"
+	ring.points = _circle_points(17.0, 28)
+	ring.closed = true
+	ring.width = 2.0
+	ring.default_color = Color8(255, 231, 161, 220)
+	destination_marker.add_child(ring)
 	var center_dot := Polygon2D.new()
 	center_dot.name = "CenterDot"
-	center_dot.polygon = PackedVector2Array([Vector2(0, -3), Vector2(3, 0), Vector2(0, 3), Vector2(-3, 0)])
+	center_dot.polygon = _circle_points(3.5, 14)
 	center_dot.color = Color8(255, 231, 161, 240)
 	destination_marker.add_child(center_dot)
 
@@ -212,7 +230,7 @@ func _make_marker(unit: Variant) -> Node2D:
 
 	var selection := Polygon2D.new()
 	selection.name = "SelectionRing"
-	selection.polygon = _ellipse_points(21.0, 10.5, 24)
+	selection.polygon = _ellipse_points(27.0, 22.0, 24)
 	selection.color = Color(0.92, 0.69, 0.24, 0.16)
 	selection.visible = false
 	marker.add_child(selection)
@@ -249,8 +267,8 @@ func _make_marker(unit: Variant) -> Node2D:
 	var petrified_shell := Polygon2D.new()
 	petrified_shell.name = "PetrifiedShell"
 	petrified_shell.polygon = PackedVector2Array([
-		Vector2(-12, -40), Vector2(-4, -52), Vector2(9, -48), Vector2(14, -30),
-		Vector2(11, -5), Vector2(5, 3), Vector2(-7, 4), Vector2(-13, -6), Vector2(-14, -18)
+		Vector2(-16, -54), Vector2(-5, -70), Vector2(12, -65), Vector2(19, -40),
+		Vector2(15, -7), Vector2(7, 4), Vector2(-9, 5), Vector2(-18, -8), Vector2(-19, -24)
 	])
 	petrified_shell.color = Color8(145, 158, 165, 168)
 	petrified_shell.visible = false
@@ -258,14 +276,14 @@ func _make_marker(unit: Variant) -> Node2D:
 	marker.add_child(petrified_shell)
 	var stone_crack := Line2D.new()
 	stone_crack.name = "StoneCrack"
-	stone_crack.points = PackedVector2Array([Vector2(-3, -24), Vector2(0, -17), Vector2(-4, -11), Vector2(1, -6), Vector2(3, 1)])
+	stone_crack.points = PackedVector2Array([Vector2(-4, -32), Vector2(0, -23), Vector2(-5, -15), Vector2(1, -8), Vector2(4, 1)])
 	stone_crack.width = 1.5
 	stone_crack.default_color = Color8(72, 82, 87, 230)
 	stone_crack.antialiased = false
 	petrified_shell.add_child(stone_crack)
 	var ability_flash := Line2D.new()
 	ability_flash.name = "AbilityHitFlash"
-	ability_flash.points = _circle_points(25.0, 32)
+	ability_flash.points = _circle_points(33.0, 32)
 	ability_flash.closed = true
 	ability_flash.width = 3.0
 	ability_flash.default_color = Color8(74, 216, 255, 230)
@@ -282,7 +300,7 @@ func _make_marker(unit: Variant) -> Node2D:
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = localized_unit_name(unit)
-	name_label.position = Vector2(-62, -76)
+	name_label.position = Vector2(-62, -100)
 	name_label.custom_minimum_size = Vector2(124, 18)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -296,14 +314,14 @@ func _make_marker(unit: Variant) -> Node2D:
 	marker.add_child(name_label)
 	var hp_back := Polygon2D.new()
 	hp_back.name = "HpBarBack"
-	hp_back.polygon = PackedVector2Array([Vector2(-19, -3), Vector2(19, -3), Vector2(19, 3), Vector2(-19, 3)])
-	hp_back.position = Vector2(0, -60)
+	hp_back.polygon = PackedVector2Array([Vector2(-22, -3), Vector2(22, -3), Vector2(22, 3), Vector2(-22, 3)])
+	hp_back.position = Vector2(0, -82)
 	hp_back.color = Color(0.05, 0.06, 0.05, 0.78)
 	marker.add_child(hp_back)
 	var hp_fill := Polygon2D.new()
 	hp_fill.name = "HpBarFill"
-	hp_fill.polygon = PackedVector2Array([Vector2(-18, -2), Vector2(18, -2), Vector2(18, 2), Vector2(-18, 2)])
-	hp_fill.position = Vector2(0, -60)
+	hp_fill.polygon = PackedVector2Array([Vector2(-21, -2), Vector2(21, -2), Vector2(21, 2), Vector2(-21, 2)])
+	hp_fill.position = Vector2(0, -82)
 	hp_fill.color = Color8(96, 199, 92)
 	marker.add_child(hp_fill)
 	return marker
@@ -539,7 +557,7 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		if hp_fill != null:
 			var fraction := clampf(unit.health_fraction(), 0.0, 1.0)
 			hp_fill.scale = Vector2(maxf(fraction, 0.001), 1.0)
-			hp_fill.position = Vector2(-18.0 + 18.0 * fraction, -60)
+			hp_fill.position = Vector2(-21.0 + 21.0 * fraction, -82)
 			hp_fill.color = Color8(96, 199, 92) if fraction > 0.5 else (Color8(232, 184, 74) if fraction > 0.25 else Color8(224, 84, 64))
 			var hp_back := marker.get_node_or_null("HpBarBack") as Polygon2D
 			if hp_back != null:
@@ -548,8 +566,10 @@ func _sync_markers(delta: float = 0.0, simulation_is_running: bool = false) -> v
 		var body_node := marker.get_node_or_null("Body")
 		if body_node != null and body_node.has_method("set_pose"):
 			var delta_cell: Vector2i = unit.cell - previous_cell
-			var screen_dx := float(delta_cell.x - delta_cell.y)
-			var pose_facing := signf(screen_dx) if screen_dx != 0.0 else 1.0
+			# Top-down: screen x is grid x; walking north/south keeps
+			# the current facing instead of snapping right.
+			var previous_facing := float(body_node.get("facing")) if body_node.get("facing") != null else 1.0
+			var pose_facing := signf(float(delta_cell.x)) if delta_cell.x != 0 else (previous_facing if previous_facing != 0.0 else 1.0)
 			body_node.set_pose(pose_facing, movement_progress if movement_active else -1.0)
 		var name_label: Label = marker.get_node("NameLabel")
 		name_label.text = "%s  %d/%d" % [localized_unit_name(unit), unit.hp, unit.max_hp]
@@ -586,14 +606,14 @@ func _spawn_spell_hit_visual(event: Dictionary) -> void:
 		"spark":
 			var actor_marker: Node2D = markers_by_id.get(actor_id) as Node2D
 			if actor_marker != null:
-				_spawn_spark_visual(actor_marker.position + Vector2(0, -28), target_marker.position + Vector2(0, -28))
+				_spawn_spark_visual(actor_marker.position + Vector2(0, -38), target_marker.position + Vector2(0, -38))
 		"frost_nova":
-			_spawn_frost_hit_visual(target_marker.position + Vector2(0, -16))
+			_spawn_frost_hit_visual(target_marker.position + Vector2(0, -22))
 		"lightning":
 			var source_id := str(event.get("visual_source_id", actor_id))
 			var source_marker: Node2D = markers_by_id.get(source_id) as Node2D
 			if source_marker != null:
-				_spawn_lightning_arc_visual(source_marker.position + Vector2(0, -28), target_marker.position + Vector2(0, -28), source_id != actor_id)
+				_spawn_lightning_arc_visual(source_marker.position + Vector2(0, -38), target_marker.position + Vector2(0, -38), source_id != actor_id)
 		"fireball":
 			var actor_marker: Node2D = markers_by_id.get(actor_id) as Node2D
 			if actor_marker != null:
@@ -604,7 +624,7 @@ func _spawn_spell_hit_visual(event: Dictionary) -> void:
 				var cast_id := str(event.get("cast_id", ""))
 				if cast_id.is_empty():
 					cast_id = "%s:%s:%s:%s" % [actor_id, ability_id, str(event.get("tick", -1)), str(cast_cell_value)]
-				_spawn_fireball_visual(actor_marker.position + Vector2(0, -28), cast_position + Vector2(0, -10), cast_id)
+				_spawn_fireball_visual(actor_marker.position + Vector2(0, -38), cast_position + Vector2(0, -14), cast_id)
 
 func _spawn_spark_visual(start_position: Vector2, target_position: Vector2) -> void:
 	spell_effect_sequence += 1
@@ -1224,18 +1244,27 @@ func _spawn_order_marker(local_position: Vector2, color: Color) -> void:
 	order_markers.append({"position": local_position, "color": color, "age": 0.0})
 	queue_redraw()
 
-## Pick the unit whose figure is under the cursor (figures are taller than a
-## cell, so cell-only picking feels broken); falls back to the cell occupant.
+## Pick the unit whose figure is under the cursor/tap. Figures are
+## taller than a cell and taps are imprecise, so the target zone is
+## a generous PICK_RADIUS around the figure's heart; the nearest
+## unit wins, with a small bias so a hero next to an enemy is not
+## lost when the tap lands between them. Falls back to the cell
+## occupant.
 func _pick_unit(local_position: Vector2) -> Variant:
 	var best: Variant = null
-	var best_distance := 30.0
+	var best_score := INF
 	for unit in mission_state.all_units_sorted():
 		if not unit.is_alive():
 			continue
-		var anchor := GridMathScript.cell_to_local(unit.cell) + Vector2(0, -22)
+		var marker: Node2D = markers_by_id.get(unit.id) as Node2D
+		var feet := marker.position if marker != null else GridMathScript.cell_to_local(unit.cell)
+		var anchor := feet + Vector2(0, -28)
 		var distance := anchor.distance_to(local_position)
-		if distance < best_distance:
-			best_distance = distance
+		if distance > PICK_RADIUS:
+			continue
+		var score := distance - (PICK_HERO_BIAS if unit.kind == "hero" else 0.0)
+		if score < best_score:
+			best_score = score
 			best = unit
 	if best != null:
 		return best
@@ -1305,6 +1334,16 @@ func _clear_command_preview() -> void:
 	preview_changed.emit("", [])
 	queue_redraw()
 
+## Fog tint for a fog state (0 unseen, 1 explored, 2 visible).
+## Unseen is a translucent dark-green forest veil \u2014 terrain and
+## tree silhouettes ghost through it \u2014 never opaque black.
+func fog_color_for_state(state: int) -> Color:
+	if state == 0:
+		return FOG_UNSEEN_HIGH_CONTRAST if high_contrast else FOG_UNSEEN_COLOR
+	if state == 1:
+		return FOG_EXPLORED_HIGH_CONTRAST if high_contrast else FOG_EXPLORED_COLOR
+	return Color(0, 0, 0, 0)
+
 func _draw_fog() -> void:
 	if fog == null or mission_state == null or fog_layer == null:
 		return
@@ -1314,8 +1353,29 @@ func _draw_fog() -> void:
 			var state: int = fog.state_at(cell)
 			if state == 2:
 				continue
-			var color := Color(0, 0, 0, 0.97) if state == 0 else Color(0, 0, 0, 0.72) if high_contrast else Color(0.02, 0.04, 0.03, 0.94) if state == 0 else Color(0.02, 0.04, 0.03, 0.48)
-			fog_layer.draw_colored_polygon(GridMathScript.cell_diamond(cell, 0.0), color)
+			fog_layer.draw_colored_polygon(GridMathScript.cell_square(cell, -0.5), fog_color_for_state(state))
+			if state == 0:
+				_draw_fog_forest_silhouette(cell)
+
+## Dark fir silhouettes inside unseen cells: unexplored ground
+## reads as deep forest, matching the apron around the map.
+func _draw_fog_forest_silhouette(cell: Vector2i) -> void:
+	var center := GridMathScript.cell_to_local(cell)
+	var silhouette := Color(0.015, 0.05, 0.03, 0.48)
+	var canopy := Color(0.05, 0.13, 0.07, 0.40)
+	for i in range(3):
+		var roll := posmod(hash("fogtree:%d:%d:%d" % [cell.x, cell.y, i]), 1000) / 1000.0
+		var roll_y := posmod(hash("fogtreey:%d:%d:%d" % [cell.x, cell.y, i]), 1000) / 1000.0
+		if roll > 0.72:
+			continue
+		var foot := center + Vector2((roll - 0.36) * 62.0, -6.0 + roll_y * 38.0)
+		var tree_h := 40.0 + roll_y * 42.0
+		var half_w := 11.0 + roll * 8.0
+		fog_layer.draw_colored_polygon(PackedVector2Array([
+			foot + Vector2(-half_w, 0), foot + Vector2(0, -tree_h), foot + Vector2(half_w, 0)]), silhouette)
+		fog_layer.draw_colored_polygon(PackedVector2Array([
+			foot + Vector2(-half_w * 0.68, -tree_h * 0.42), foot + Vector2(0, -tree_h * 1.18),
+			foot + Vector2(half_w * 0.68, -tree_h * 0.42)]), canopy)
 
 func _draw() -> void:
 	for marker in order_markers:
@@ -1324,13 +1384,13 @@ func _draw() -> void:
 		var marker_pos: Vector2 = marker.get("position", Vector2.ZERO)
 		var marker_color: Color = marker.get("color", Color.WHITE)
 		marker_color.a = 1.0 - progress
-		var radius := lerpf(26.0, 10.0, progress)
+		var radius := lerpf(30.0, 11.0, progress)
 		var ring := PackedVector2Array()
-		for i in range(25):
-			var angle := TAU * float(i) / 24.0
-			ring.append(marker_pos + Vector2(cos(angle) * radius, sin(angle) * radius * 0.5))
+		for i in range(29):
+			var angle := TAU * float(i) / 28.0
+			ring.append(marker_pos + Vector2(cos(angle) * radius, sin(angle) * radius))
 		draw_polyline(ring, marker_color, 2.5)
-		draw_circle(marker_pos, 2.5, marker_color)
+		draw_circle(marker_pos, 3.0, marker_color)
 	if box_select_active and box_select_rect.size.length() > 4.0:
 		draw_rect(box_select_rect, Color(0.35, 0.85, 0.65, 0.14), true)
 		draw_rect(box_select_rect, Color(0.45, 0.95, 0.72, 0.9), false, 1.6)
@@ -1356,16 +1416,16 @@ func _draw() -> void:
 						continue
 					var ring_cell: Vector2i = ring_caster.cell + Vector2i(ring_x, ring_y)
 					if mission_state.grid.is_in_bounds(ring_cell):
-						draw_colored_polygon(GridMathScript.cell_diamond(ring_cell, 2.0), Color(0.95, 0.78, 0.30, 0.16))
+						draw_colored_polygon(GridMathScript.cell_square(ring_cell, 2.0), Color(0.95, 0.78, 0.30, 0.16))
 		for affected_cell in ability_preview.get("affected_cells", []):
-			draw_colored_polygon(GridMathScript.cell_diamond(affected_cell, 1.0), affected_tint)
+			draw_colored_polygon(GridMathScript.cell_square(affected_cell, 1.0), affected_tint)
 		var spell_target_cell: Vector2i = ability_preview.get("target_cell", Vector2i(-1, -1))
 		if mission_state.grid.is_in_bounds(spell_target_cell):
 			var spell_target_center := GridMathScript.cell_to_local(spell_target_cell)
 			var valid_tint := Color(1.0, 0.46, 0.10, 0.38) if is_fireball_targeting else Color(0.26, 0.88, 0.98, 0.34)
 			var spell_tint := valid_tint if is_valid_spell_target else Color(0.90, 0.24, 0.22, 0.30)
-			draw_colored_polygon(GridMathScript.cell_diamond(spell_target_cell, 1.0), spell_tint)
-			var spell_outline := GridMathScript.cell_diamond(spell_target_cell, 1.0)
+			draw_colored_polygon(GridMathScript.cell_square(spell_target_cell, 1.0), spell_tint)
+			var spell_outline := GridMathScript.cell_square(spell_target_cell, 1.0)
 			spell_outline.append(spell_outline[0])
 			draw_polyline(spell_outline, spell_tint.lightened(0.38), 3.0)
 			var caster = _caster_for_ability(selected_ability_id)
@@ -1382,8 +1442,8 @@ func _draw() -> void:
 		"attack_invalid", "talk_invalid", "invalid": tint = Color(0.78, 0.25, 0.23, 0.24)
 	var cell: Vector2i = command_preview.get("cell", Vector2i(-1, -1))
 	var center := GridMathScript.cell_to_local(cell)
-	draw_colored_polygon(GridMathScript.cell_diamond(cell, 2.0), tint)
-	var preview_outline := GridMathScript.cell_diamond(cell, 2.0)
+	draw_colored_polygon(GridMathScript.cell_square(cell, 2.0), tint)
+	var preview_outline := GridMathScript.cell_square(cell, 2.0)
 	preview_outline.append(preview_outline[0])
 	draw_polyline(preview_outline, tint.lightened(0.32), 2.0)
 	if kind == "move":
@@ -1396,9 +1456,9 @@ func _draw() -> void:
 		var actor = mission_state.units_by_id.get(selected_unit_id)
 		if actor != null:
 			draw_line(GridMathScript.cell_to_local(actor.cell), center, Color(0.98, 0.32, 0.27, 0.76 if bool(command_preview.get("los", false)) else 0.32), 3.0, false)
-			draw_arc(center + Vector2(0, -18), 24.0, 0.0, TAU, 24, Color(0.98, 0.32, 0.27, 0.8), 2.0)
+			draw_arc(center + Vector2(0, -26), 30.0, 0.0, TAU, 28, Color(0.98, 0.32, 0.27, 0.8), 2.5)
 	elif kind in ["talk", "talk_invalid"]:
-		draw_circle(center + Vector2(0, -28), 5.0, Color(0.98, 0.78, 0.28, 0.85))
+		draw_circle(center + Vector2(0, -40), 6.0, Color(0.98, 0.78, 0.28, 0.85))
 
 func _handle_world_click(local_position: Vector2) -> void:
 	var cell := GridMathScript.local_to_cell(local_position)
@@ -1704,7 +1764,7 @@ func _on_simulation_event(event: Dictionary) -> void:
 		if target_marker != null:
 			ability_hit_seconds_by_id[target_id] = 0.65
 			ability_hit_colors_by_id[target_id] = _spell_flash_color("stone_curse")
-			_spawn_stone_curse_visual(target_marker.position + Vector2(0, -16))
+			_spawn_stone_curse_visual(target_marker.position + Vector2(0, -22))
 			_sync_markers()
 	if event_type == "ai_action" and str(event.get("action", "")) == "attack":
 		var target_id := str(event.get("target_id", ""))

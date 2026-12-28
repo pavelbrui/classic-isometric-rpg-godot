@@ -57,20 +57,24 @@ func _test_coordinate_round_trips() -> void:
 			if restored != cell:
 				_check(false, "coordinate round-trip at %s" % cell)
 				return
-	_check(true, "all 576 isometric coordinate round-trips")
-	_check(GridMathScript.cell_to_local(Vector2i.ZERO) == Vector2(0, 16), "cell (0,0) centre is the first diamond centre")
-	_check(GridMathScript.cell_to_local(Vector2i(1, 0)) == Vector2(32, 32), "+x runs down-right in iso projection")
-	_check(GridMathScript.cell_to_local(Vector2i(0, 1)) == Vector2(-32, 32), "+y runs down-left in iso projection")
-	_check(GridMathScript.local_to_cell(Vector2(0, -1)) == Vector2i(-1, -1), "positions north of the map stay outside the first cell")
+	_check(true, "all 576 top-down coordinate round-trips")
+	_check(GridMathScript.cell_to_local(Vector2i.ZERO) == Vector2(32, 32), "cell (0,0) centre is half a 64px square in")
+	_check(GridMathScript.cell_to_local(Vector2i(1, 0)) == Vector2(96, 32), "+x runs right in top-down projection")
+	_check(GridMathScript.cell_to_local(Vector2i(0, 1)) == Vector2(32, 96), "+y runs down in top-down projection")
+	_check(GridMathScript.local_to_cell(Vector2(0, -1)) == Vector2i(0, -1), "positions north of the map stay outside the first row")
+	_check(GridMathScript.local_to_cell(Vector2(-1, -1)) == Vector2i(-1, -1), "positions north-west of the map stay outside the first cell")
+	_check(GridMathScript.grid_to_local(Vector2(2.5, 1.25)) == Vector2(160, 80), "continuous grid coordinates scale by the 64px cell")
 	_check(GridMathScript.is_cell_in_bounds(Vector2i(23, 23), 24, 24), "last fixture cell is in bounds")
 	_check(not GridMathScript.is_cell_in_bounds(Vector2i(24, 23), 24, 24), "out-of-bounds cell is rejected")
 
 func _test_tilemap_projection() -> void:
-	var diamond := GridMathScript.cell_diamond(Vector2i(3, 2))
-	_check(diamond.size() == 4 and diamond[1].x - diamond[3].x == 64.0 and diamond[2].y - diamond[0].y == 32.0, "iso diamond is 64x32 (web parity)")
+	var square := GridMathScript.cell_diamond(Vector2i(3, 2))
+	_check(square.size() == 4 and square[1].x - square[0].x == 64.0 and square[2].y - square[1].y == 64.0, "top-down cell square is 64x64")
+	var shrunk := GridMathScript.cell_diamond(Vector2i(3, 2), 4.0)
+	_check(shrunk[1].x - shrunk[0].x == 56.0 and shrunk[2].y - shrunk[1].y == 56.0, "cell square shrink pulls every edge in")
 	var bounds := GridMathScript.map_bounds(36, 30)
-	_check(bounds.position == Vector2(-960, 0) and bounds.size == Vector2(2112, 1056), "map bounds cover the whole iso diamond")
-	_check(GridMathScript.map_center(36, 30) == Vector2(96, 528), "map centre matches iso projection")
+	_check(bounds.position == Vector2.ZERO and bounds.size == Vector2(2304, 1920), "map bounds are the top-down rectangle")
+	_check(GridMathScript.map_center(36, 30) == Vector2(1152, 960), "map centre matches top-down projection")
 
 func _test_fixture_validation(data: Dictionary) -> void:
 	var unit_count: int = data.units.size()

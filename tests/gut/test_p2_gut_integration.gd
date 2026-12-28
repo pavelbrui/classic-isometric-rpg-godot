@@ -183,10 +183,10 @@ func test_spell_hit_feedback_is_distinct_and_visual_only() -> void:
 	assert_true(chain_lightning_root.has_node("LightningArcCore") and chain_lightning_root.has_node("ChainOriginSpark") and chain_lightning_root.has_node("ChainFork"), "secondary Lightning shows a separate forked arc from the primary impact")
 	var primary_lightning_core: Line2D = primary_lightning_root.get_node("LightningArcCore") as Line2D
 	var chain_lightning_core: Line2D = chain_lightning_root.get_node("LightningArcCore") as Line2D
-	assert_eq(primary_lightning_core.points[0], actor_position + Vector2(0, -28), "primary Lightning arc begins at the caster")
-	assert_eq(primary_lightning_core.points[primary_lightning_core.points.size() - 1], target_position + Vector2(0, -28), "primary Lightning arc ends at the selected hostile")
-	assert_eq(chain_lightning_core.points[0], target_position + Vector2(0, -28), "chain arc starts at the primary impact rather than the caster")
-	assert_eq(chain_lightning_core.points[chain_lightning_core.points.size() - 1], chain_position + Vector2(0, -28), "chain arc ends at the secondary hostile")
+	assert_eq(primary_lightning_core.points[0], actor_position + Vector2(0, -38), "primary Lightning arc begins at the caster")
+	assert_eq(primary_lightning_core.points[primary_lightning_core.points.size() - 1], target_position + Vector2(0, -38), "primary Lightning arc ends at the selected hostile")
+	assert_eq(chain_lightning_core.points[0], target_position + Vector2(0, -38), "chain arc starts at the primary impact rather than the caster")
+	assert_eq(chain_lightning_core.points[chain_lightning_core.points.size() - 1], chain_position + Vector2(0, -38), "chain arc ends at the secondary hostile")
 	var chain_flash: Line2D = view.markers_by_id[chain_enemy.id].get_node("AbilityHitFlash") as Line2D
 	assert_eq(chain_flash.default_color, Color8(184, 138, 255, 245), "Lightning marks the chained target in violet")
 	view.sync_view(0.14, false)
@@ -578,7 +578,7 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	var saved_private_world: Variant = main.get("private_original_world")
 	main.set("private_original_world", null)
 	var synthetic_bounds: Rect2 = main.call("_battlefield_world_bounds")
-	assert_eq(synthetic_bounds, GridMathScript.map_bounds(portrait_mission.width, portrait_mission.height), "synthetic map bounds fall back to the iso diamond extent")
+	assert_eq(synthetic_bounds, GridMathScript.map_bounds(portrait_mission.width, portrait_mission.height), "synthetic map bounds fall back to the top-down map rectangle")
 	main.set("private_original_world", saved_private_world)
 	assert_true(absf(rendered_map_center_x - 600.0 * 0.5) < 1.0, "portrait battlefield is horizontally centered beneath the top controls")
 	assert_true(absf(rendered_map_center_y - (portrait_safe_top + portrait_safe_bottom) * 0.5) < 1.0, "portrait battlefield uses the free vertical space between the party/menu and the action HUD")
