@@ -470,13 +470,18 @@ func _build_mission_ui() -> void:
 	mission_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	mission_panel.theme = ui_theme
 	mission_panel.theme_type_variation = &"WindowPanel"
-	mission_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ui_root.add_child(mission_panel)
 	_build_party_panel(ui_root, ui_theme)
 
+	var mission_margin := MarginContainer.new()
+	mission_margin.add_theme_constant_override("margin_left", 16)
+	mission_margin.add_theme_constant_override("margin_top", 14)
+	mission_margin.add_theme_constant_override("margin_right", 16)
+	mission_margin.add_theme_constant_override("margin_bottom", 14)
+	mission_panel.add_child(mission_margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 7)
-	mission_panel.add_child(column)
+	column.add_theme_constant_override("separation", 8)
+	mission_margin.add_child(column)
 
 	var header := HBoxContainer.new()
 	column.add_child(header)
@@ -511,7 +516,7 @@ func _build_mission_ui() -> void:
 	column.add_child(divider)
 
 	menu_content = VBoxContainer.new()
-	menu_content.add_theme_constant_override("separation", 5)
+	menu_content.add_theme_constant_override("separation", 8)
 	column.add_child(menu_content)
 
 	subtitle_label = Label.new()
@@ -531,10 +536,10 @@ func _build_mission_ui() -> void:
 	mission_select_row.add_child(mission_select_label)
 	mission_selector = OptionButton.new()
 	mission_selector.name = "MissionSelector"
-	mission_selector.custom_minimum_size.y = 42
+	mission_selector.custom_minimum_size.y = 48
 	mission_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mission_selector.add_theme_font_size_override("font_size", 15)
-	_style_classic_button(mission_selector)
+	mission_selector.add_theme_font_size_override("font_size", 16)
+	_add_press_feedback(mission_selector)
 	mission_selector.item_selected.connect(_on_mission_selected)
 	mission_select_row.add_child(mission_selector)
 	mission_switch_dialog = ConfirmationDialog.new()
@@ -792,11 +797,13 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	dialogue_panel.visible = false
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	dialogue_panel.theme = ui_theme
+	dialogue_panel.theme_type_variation = &"ParchmentPanel"
 	ui_root.add_child(dialogue_panel)
 	dialogue_speaker_label = Label.new()
 	dialogue_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_speaker_label.add_theme_color_override("font_color", Color8(255, 225, 150))
-	dialogue_speaker_label.add_theme_font_size_override("font_size", 17)
+	dialogue_speaker_label.theme_type_variation = &"Heading"
+	dialogue_speaker_label.add_theme_color_override("font_color", Color8(146, 106, 44))
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 18)
 	dialogue_portrait = Panel.new()
 	dialogue_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_portrait.name = "DialoguePortrait"
@@ -814,14 +821,14 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	dialogue_panel.add_child(dialogue_speaker_label)
 	dialogue_text_label = Label.new()
 	dialogue_text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_text_label.add_theme_color_override("font_color", Color8(245, 238, 220))
+	dialogue_text_label.theme_type_variation = &"Ink"
 	dialogue_text_label.add_theme_font_size_override("font_size", 17)
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_text_label.position = Vector2(100, 38)
 	dialogue_panel.add_child(dialogue_text_label)
 	dialogue_next_button = Button.new()
 	dialogue_next_button.name = "DialogueNext"
-	dialogue_next_button.custom_minimum_size = Vector2(128, 46)
+	dialogue_next_button.custom_minimum_size = Vector2(132, 52)
 	dialogue_next_button.add_theme_font_size_override("font_size", 16)
 	dialogue_next_button.theme_type_variation = &"PrimaryButton"
 	_add_press_feedback(dialogue_next_button)
@@ -879,12 +886,20 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 		objective_y = party_panel.position.y + party_panel.size.y + 10.0
 	objective_panel.position = Vector2((effective_size.x - objective_width) * 0.5, objective_y)
 	if dialogue_panel != null:
-		var dialogue_width := clampf(effective_size.x * 0.72, 320.0, 860.0)
-		dialogue_panel.size = Vector2(dialogue_width, 138.0)
-		var dialogue_y := effective_size.y - 230.0 if dialogue_mode == "scene" else objective_y + 62.0
+		var dialogue_width := effective_size.x - 24.0 if narrow else clampf(effective_size.x * 0.72, 560.0, 860.0)
+		var dialogue_height := 176.0 if narrow else 156.0
+		dialogue_panel.size = Vector2(dialogue_width, dialogue_height)
+		var dialogue_y := effective_size.y - dialogue_height - 118.0 if dialogue_mode == "scene" else objective_y + 62.0
 		dialogue_panel.position = Vector2((effective_size.x - dialogue_width) * 0.5, dialogue_y)
-		dialogue_text_label.size = Vector2(dialogue_width - 242.0, 86.0)
-		dialogue_next_button.position = Vector2(dialogue_width - 144.0, 84.0)
+		dialogue_portrait.position = Vector2(14, 14)
+		dialogue_portrait.size = Vector2(64, 64) if narrow else Vector2(72, 72)
+		var text_x := 92.0 if narrow else 100.0
+		dialogue_speaker_label.position = Vector2(text_x, 12)
+		dialogue_speaker_label.size = Vector2(dialogue_width - text_x - 16.0, 26)
+		dialogue_text_label.position = Vector2(text_x, 42)
+		dialogue_text_label.size = Vector2(dialogue_width - text_x - 16.0, dialogue_height - 106.0)
+		dialogue_next_button.size = Vector2(132, 52)
+		dialogue_next_button.position = Vector2(dialogue_width - 148.0, dialogue_height - 64.0)
 	_refresh_minimap()
 
 func _refresh_minimap() -> void:
@@ -1127,7 +1142,7 @@ func _show_dialogue_line() -> void:
 		portrait_style.bg_color = portrait_colors.get(speaker_id, Color8(96, 84, 64))
 		portrait_style.border_color = Color8(196, 164, 92)
 		portrait_style.set_border_width_all(2)
-		portrait_style.set_corner_radius_all(6)
+		portrait_style.set_corner_radius_all(12)
 		dialogue_portrait.add_theme_stylebox_override("panel", portrait_style)
 		var speaker_name := dialogue_speaker_label.text
 		dialogue_portrait_label.text = speaker_name.substr(0, 1).to_upper() if not speaker_name.is_empty() else "?"
@@ -1733,7 +1748,7 @@ func _apply_responsive_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
 	party_panel.visible = not _briefing_open
 	party_heading.visible = true
 	party_row.visible = true
-	mission_selector.custom_minimum_size.y = 40 if short_desktop else 48 if is_phone else 42
+	mission_selector.custom_minimum_size.y = 48
 	mission_selector.add_theme_font_size_override("font_size", 17 if is_phone else 14 if short_desktop else 15)
 	mission_select_label.add_theme_font_size_override("font_size", 15 if is_phone else 13 if short_desktop else 14)
 	help_label.add_theme_font_size_override("font_size", 17 if compact_landscape or is_phone else 15)

@@ -28,7 +28,7 @@ func _initialize() -> void:
 			await create_timer(0.5).timeout
 			if screen == "dialogue":
 				main.call("_start_dialogue_lines", [{
-					"speaker": "Lyra",
+					"speaker_id": "hero_lyra",
 					"text": "The lantern road is quiet tonight. Stay close, and keep your spells ready.",
 				}], "scene")
 			elif screen == "spellbook":
@@ -36,7 +36,7 @@ func _initialize() -> void:
 			elif screen == "summary":
 				main.call("_show_mission_summary", "victory")
 		"missions":
-			main.call("_start_briefing_mission")
+			main.call("_close_briefing")
 			await create_timer(0.4).timeout
 			var content = main.get("menu_content")
 			if content != null:
