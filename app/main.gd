@@ -154,6 +154,7 @@ var order_bar: PanelContainer
 var order_buttons: Dictionary = {}
 var objective_panel: Panel
 var objective_label: Label
+var objective_caption_label: Label
 var dialogue_panel: Panel
 var dialogue_speaker_label: Label
 var dialogue_portrait: Panel
@@ -785,6 +786,22 @@ func _make_hud_pass_through(root: Control) -> void:
 			_make_hud_pass_through(child as Control)
 
 
+## Compact parchment plate for the bottom command stack.
+func _apply_parchment_plate(panel: PanelContainer) -> void:
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color8(238, 216, 170, 242)
+	plate.border_color = Color8(146, 106, 44)
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(4)
+	plate.shadow_color = Color(0.16, 0.10, 0.04, 0.38)
+	plate.shadow_size = 5
+	plate.shadow_offset = Vector2(0, 2)
+	plate.content_margin_left = 6.0
+	plate.content_margin_right = 6.0
+	plate.content_margin_top = 5.0
+	plate.content_margin_bottom = 5.0
+	panel.add_theme_stylebox_override("panel", plate)
+
 func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	minimap = MinimapScript.new()
 	minimap.name = "Minimap"
@@ -796,6 +813,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	order_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	order_bar.theme = ui_theme
 	order_bar.theme_type_variation = &"HudPanel"
+	_apply_parchment_plate(order_bar)
 	order_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ui_root.add_child(order_bar)
 	var row := GridContainer.new()
@@ -829,6 +847,7 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	belt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	belt_panel.theme = ui_theme
 	belt_panel.theme_type_variation = &"HudPanel"
+	_apply_parchment_plate(belt_panel)
 	ui_root.add_child(belt_panel)
 	belt_row = HBoxContainer.new()
 	belt_row.name = "PotionBeltRow"
@@ -838,16 +857,35 @@ func _build_hud_extras(ui_root: Control, ui_theme: Theme) -> void:
 	objective_panel.name = "ObjectiveTracker"
 	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objective_panel.theme = ui_theme
+	# Dark plate with a gold frame, like the reference objective
+	# panel: small gold caption over the current goal, left-aligned.
+	var objective_style := StyleBoxFlat.new()
+	objective_style.bg_color = Color8(26, 20, 14, 238)
+	objective_style.border_color = Color8(198, 154, 74)
+	objective_style.set_border_width_all(2)
+	objective_style.set_corner_radius_all(3)
+	objective_style.shadow_color = Color(0, 0, 0, 0.45)
+	objective_style.shadow_size = 6
+	objective_style.shadow_offset = Vector2(0, 3)
+	objective_panel.add_theme_stylebox_override("panel", objective_style)
 	ui_root.add_child(objective_panel)
+	objective_caption_label = Label.new()
+	objective_caption_label.name = "ObjectiveCaption"
+	objective_caption_label.add_theme_color_override("font_color", Color8(227, 185, 89))
+	objective_caption_label.add_theme_font_size_override("font_size", 11)
+	objective_caption_label.position = Vector2(12, 4)
+	objective_panel.add_child(objective_caption_label)
 	objective_label = Label.new()
 	objective_label.theme_type_variation = &"OnDark"
-	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective_label.add_theme_font_size_override("font_size", 16)
+	objective_label.add_theme_font_size_override("font_size", 15)
 	objective_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	objective_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	objective_label.offset_left = 10.0
-	objective_label.offset_right = -10.0
+	objective_label.offset_left = 12.0
+	objective_label.offset_right = -12.0
+	objective_label.offset_top = 20.0
+	objective_label.offset_bottom = -4.0
 	objective_panel.add_child(objective_label)
 	dialogue_panel = Panel.new()
 	dialogue_panel.name = "DialoguePanel"
@@ -947,8 +985,10 @@ func _layout_hud_extras(effective_size: Vector2) -> void:
 	# Objective tracker: a slim line; centered on desktop, under the
 	# party panel on narrow screens so the two never overlap.
 	var objective_width := minf(effective_size.x - 24.0, 480.0) if narrow else clampf(effective_size.x * 0.36, 320.0, 500.0)
-	objective_panel.size = Vector2(objective_width, 36.0 if narrow else 44.0)
+	objective_panel.size = Vector2(objective_width, 54.0 if narrow else 58.0)
 	objective_label.add_theme_font_size_override("font_size", 14 if narrow else 16)
+	if objective_caption_label != null:
+		objective_caption_label.size = Vector2(objective_width - 24.0, 16.0)
 	var objective_y := 16.0
 	if narrow and party_panel != null:
 		objective_y = party_panel.position.y + party_panel.size.y + 8.0
@@ -1123,11 +1163,13 @@ func _format_speed(value: float) -> String:
 func _refresh_objective() -> void:
 	if objective_label == null or mission_state == null:
 		return
-	objective_label.text = "◆  " + _current_objective_text()
+	if objective_caption_label != null:
+		objective_caption_label.text = tr("ui.objective.current")
+	objective_label.text = _current_objective_text()
 
 func _current_objective_text() -> String:
 	if mission_state.victory_rule == "script":
-		return tr("ui.briefing.objectives") + ": " + tr("ui.briefing.objective.script")
+		return tr("ui.briefing.objective.script")
 	for quest_id_value in mission_state.quest_states_by_id.keys():
 		var quest_id := str(quest_id_value)
 		var quest_state = mission_state.quest_states_by_id[quest_id]
@@ -1141,14 +1183,14 @@ func _current_objective_text() -> String:
 			var target_name := _localized_unit_name(target_id)
 			if event_type == "interaction":
 				if str(trigger.get("action", "")) == "open_gate":
-					return tr("ui.briefing.objectives") + ": " + tr("ui.briefing.objective.pull_lever")
-				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.meet") % [target_name])
+					return tr("ui.briefing.objective.pull_lever")
+				return tr("ui.briefing.objective.meet") % [target_name]
 			if event_type == "enemy_defeated":
-				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.defeat") % [target_name])
+				return tr("ui.briefing.objective.defeat") % [target_name]
 			if event_type == "caravan_arrived":
-				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.caravan") % [target_name])
+				return tr("ui.briefing.objective.caravan") % [target_name]
 			if event_type == "escort_arrived":
-				return tr("ui.briefing.objectives") + ": " + (tr("ui.briefing.objective.escort") % [target_name])
+				return tr("ui.briefing.objective.escort") % [target_name]
 	return tr("ui.objective.complete")
 
 
