@@ -7,13 +7,14 @@ extends Control
 signal camera_move_requested(world_position: Vector2)
 
 const GridMathScript = preload("res://simulation/grid_math.gd")
+const UiThemeScript = preload("res://presentation/ui_theme.gd")
 const TERRAIN_COLORS := {
-	"grass": Color8(74, 105, 45), "dark_grass": Color8(52, 79, 33),
-	"path": Color8(147, 116, 75), "water": Color8(47, 110, 140),
-	"shallow": Color8(71, 134, 148), "bridge": Color8(145, 103, 57),
-	"moss": Color8(74, 118, 62), "sand": Color8(196, 170, 120),
-	"rock": Color8(110, 105, 95), "stone": Color8(130, 125, 115),
-	"swamp": Color8(80, 98, 52),
+	"grass": Color8(110, 150, 84), "dark_grass": Color8(84, 122, 66),
+	"path": Color8(214, 186, 130), "water": Color8(92, 156, 186),
+	"shallow": Color8(128, 188, 204), "bridge": Color8(170, 132, 84),
+	"moss": Color8(104, 140, 84), "sand": Color8(226, 205, 156),
+	"rock": Color8(156, 148, 132), "stone": Color8(168, 160, 144),
+	"swamp": Color8(110, 138, 92),
 }
 
 var mission_state: Variant
@@ -27,6 +28,7 @@ func setup(state: Variant, fog_of_war: Variant) -> void:
 	fog = fog_of_war
 	custom_minimum_size = Vector2(190, 160)
 	mouse_filter = MOUSE_FILTER_STOP
+	clip_contents = true
 	queue_redraw()
 
 func add_ping(cell: Vector2i, color: Color = Color8(240, 90, 70)) -> void:
@@ -48,7 +50,12 @@ func _cell_size() -> Vector2:
 	return Vector2(size.x / float(mission_state.width), size.y / float(mission_state.height))
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color8(12, 18, 13), true)
+	var bg_frame := UiThemeScript.panel_style(Color8(34, 46, 36, 245), UiThemeScript.BRASS_DARK, 14, 2, 6, 3)
+	bg_frame.content_margin_left = 0.0
+	bg_frame.content_margin_right = 0.0
+	bg_frame.content_margin_top = 0.0
+	bg_frame.content_margin_bottom = 0.0
+	draw_style_box(bg_frame, Rect2(Vector2.ZERO, size))
 	if mission_state == null:
 		return
 	var cell_size := _cell_size()
@@ -69,8 +76,9 @@ func _draw() -> void:
 			continue
 		var dot_color := Color8(120, 220, 240) if unit.kind == "hero" else (Color8(245, 200, 90) if unit.kind == "npc" else Color8(240, 90, 70))
 		var center := (Vector2(unit.cell) + Vector2(0.5, 0.5)) * cell_size
-		draw_circle(center, 3.2 if unit.kind == "hero" else 2.6, dot_color)
-		draw_arc(center, 3.2 if unit.kind == "hero" else 2.6, 0.0, TAU, 16, Color(0, 0, 0, 0.65), 1.0)
+		var dot_radius := 4.2 if unit.kind == "hero" else 3.4
+		draw_circle(center, dot_radius, dot_color)
+		draw_arc(center, dot_radius, 0.0, TAU, 20, Color8(255, 248, 230), 1.4, true)
 	for ping in pings:
 		var ping_cell: Vector2i = ping.get("cell", Vector2i.ZERO)
 		var center := (Vector2(ping_cell) + Vector2(0.5, 0.5)) * cell_size
@@ -82,8 +90,10 @@ func _draw() -> void:
 		var frame := Rect2(view_cell_rect.position * cell_size, view_cell_rect.size * cell_size)
 		frame = frame.intersection(Rect2(Vector2.ZERO, size))
 		if frame.size.x > 2.0 and frame.size.y > 2.0:
-			draw_rect(frame, Color(1, 1, 1, 0.75), false, 1.4)
-	draw_rect(Rect2(Vector2.ZERO, size), Color8(196, 164, 92), false, 2.0)
+			draw_rect(frame, Color8(255, 217, 122), false, 1.8)
+	var border := UiThemeScript.panel_style(Color(0, 0, 0, 0), UiThemeScript.BRASS_DARK, 14, 2, 0)
+	border.draw_center = false
+	draw_style_box(border, Rect2(Vector2.ZERO, size))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

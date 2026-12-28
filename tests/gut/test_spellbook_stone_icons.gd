@@ -121,7 +121,7 @@ func test_live_book_opens_casts_and_row_collapses() -> void:
 	var fireball_button: Button = grid.get_node_or_null("Spell_fireball")
 	assert_true(fireball_button != null, "combat row carries Fireball icon button")
 	if fireball_button != null:
-		assert_eq((fireball_button.get_node("Name") as Label).text, "Огненный шар")
+		assert_eq((fireball_button.get_node("Name") as Label).text, "Огненный\nшар")
 		assert_eq((fireball_button.get_node("Badge") as Label).text, "22", "mana badge")
 		assert_true(fireball_button.get_node_or_null("Icon") != null, "stone icon present")
 	# Collapse keeps Book, hides abilities; expand restores.
