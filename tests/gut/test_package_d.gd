@@ -78,8 +78,8 @@ func test_dps_ehp_grid_by_chapter() -> void:
 			CombatModelScript.defence_rating(hero, 6.0, true, "blade"),
 			int(scenario.enemy_dmg), "natural", PackageAScript.enemy_crit_chance(enemy.grade),
 			CombatModelScript.absorption_from_armor(6), hero)
-		var party_scale := [0.55, 0.8, 1.0, 1.25][clampi(int(scenario.party) - 1, 0, 3)]
-		var ttk := float(scenario.enemy_hp) * party_scale / maxf(hero_dps, 0.1)
+		var party_scale: float = [0.55, 0.8, 1.0, 1.25][clampi(int(scenario.party) - 1, 0, 3)]
+		var ttk: float = float(scenario.enemy_hp) * party_scale / maxf(hero_dps, 0.1)
 		var survive := 120.0 / maxf(enemy_dps, 0.1)
 		assert_between(ttk, 0.5, 30.0, "chapter %d TTK sane (%.1fs)" % [chapter, ttk])
 		assert_gt(survive, 8.0, "chapter %d hero survives (%.1fs)" % [chapter, survive])
