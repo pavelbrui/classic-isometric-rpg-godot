@@ -154,20 +154,9 @@ func _build_destination_marker() -> void:
 	destination_marker.z_index = 4
 	destination_marker.visible = false
 	add_child(destination_marker)
-	# Square cell highlight (top-down) with a round order ring.
-	var fill := Polygon2D.new()
-	fill.name = "Fill"
-	fill.polygon = PackedVector2Array([Vector2(-29, -29), Vector2(29, -29), Vector2(29, 29), Vector2(-29, 29)])
-	fill.color = Color(0.95, 0.72, 0.23, 0.12)
-	destination_marker.add_child(fill)
-	var outline := Line2D.new()
-	outline.name = "Outline"
-	outline.points = fill.polygon
-	outline.closed = true
-	outline.width = 2.5
-	outline.default_color = Color8(255, 218, 120, 235)
-	outline.antialiased = false
-	destination_marker.add_child(outline)
+	# A quiet gold ring at the destination — no square cell
+	# highlight and no route line (Pavel: both read as foreign
+	# debug overlays, not as the original game).
 	var ring := Line2D.new()
 	ring.name = "Ring"
 	ring.points = _circle_points(17.0, 28)
@@ -1190,6 +1179,11 @@ func refresh_localized_view() -> void:
 ## Touch tap keeps the one-finger smart order (select hero / move / attack /
 ## talk), because touch has no right button.
 func handle_world_tap(world_position: Vector2) -> void:
+	# Visible touch feedback first: a shrinking gold ring exactly
+	# where the finger landed, whatever the tap then does (select
+	# hero, move, talk, attack) — on a phone there is no cursor,
+	# so the ring is how the player knows the tap registered.
+	_spawn_order_marker(to_local(world_position), Color8(245, 200, 90))
 	_handle_world_click(to_local(world_position))
 
 ## Desktop left click: selection only (RTS standard).
@@ -1419,13 +1413,6 @@ func _draw() -> void:
 	if box_select_active and box_select_rect.size.length() > 4.0:
 		draw_rect(box_select_rect, Color(0.35, 0.85, 0.65, 0.14), true)
 		draw_rect(box_select_rect, Color(0.45, 0.95, 0.72, 0.9), false, 1.6)
-	if planned_route_cells.size() > 1:
-		for index in range(1, planned_route_cells.size()):
-			var from_position := GridMathScript.cell_to_local(planned_route_cells[index - 1])
-			var to_position := GridMathScript.cell_to_local(planned_route_cells[index])
-			draw_line(from_position, to_position, Color(0.025, 0.10, 0.09, 0.78), 8.0, false)
-			draw_line(from_position, to_position, Color8(100, 235, 203, 225), 3.5, false)
-			draw_circle(to_position, 3.5, Color8(221, 255, 239, 240))
 	if not ability_preview.is_empty():
 		var is_valid_spell_target := bool(ability_preview.get("ok", false))
 		var is_fireball_targeting := selected_ability_id == "fireball"

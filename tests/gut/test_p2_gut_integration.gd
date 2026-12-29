@@ -1326,15 +1326,15 @@ func test_party_commands_and_party_ai_only_use_active_heroes() -> void:
 		await get_tree().process_frame
 		return
 	view._handle_world_click(GridMathScript.cell_to_local(click_cell))
-	assert_eq(view.planned_route_unit_id, "hero_bram", "the visible route follows the focused hero in the active group")
-	assert_gt(view.planned_route_cells.size(), 1, "a map tap leaves the selected hero's route visible")
+	assert_eq(view.planned_route_unit_id, "hero_bram", "the tracked route follows the focused hero in the active group")
+	assert_gt(view.planned_route_cells.size(), 1, "a map tap tracks the selected hero's route internally (never drawn as a line)")
 	assert_eq(simulation.queued_commands.size(), 2, "one empty-cell tap queues movement for both active heroes")
 	var queued_ids: Array[String] = []
 	for command in simulation.queued_commands:
 		queued_ids.append(str(command.get("unit_id", "")))
 	assert_true(queued_ids.has("hero_lyra") and queued_ids.has("hero_bram"), "the group movement targets the two selected heroes")
 	view.toggle_unit_selection("hero_bram")
-	assert_true(view.planned_route_cells.is_empty(), "changing the active group clears the old route overlay")
+	assert_true(view.planned_route_cells.is_empty(), "changing the active group clears the tracked route")
 	assert_eq(simulation.queued_commands.size(), 1, "deactivating a hero cancels that hero's queued movement")
 	assert_eq(str(simulation.queued_commands[0].get("unit_id", "")), "hero_lyra", "the remaining active hero keeps its movement command")
 	var rejected_inactive_events: Array[Dictionary] = []

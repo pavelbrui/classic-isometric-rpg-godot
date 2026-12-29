@@ -191,7 +191,7 @@ func _test_click_to_move_uses_existing_simulation(data: Dictionary) -> void:
 	touch.pressed = false
 	router.call("_unhandled_input", touch)
 	_check(sim.queued_commands.size() == 1 and str(sim.queued_commands[0].get("type", "")) == "move" and sim.queued_commands[0].get("target", Vector2i(-1, -1)) == target_cell, "tap on an open square cell queues the existing move command for that exact cell")
-	_check(view.destination_marker.visible and view.destination_cell == target_cell, "movement tap shows the square target marker on the selected cell")
+	_check(view.destination_marker.visible and view.destination_cell == target_cell, "movement tap shows the gold destination ring (no square) on the selected cell")
 	sim.step()
 	for index in range(TacticalSimulationScript.ACTION_INTERVAL_TICKS - 1):
 		sim.step()
@@ -203,7 +203,7 @@ func _test_click_to_move_uses_existing_simulation(data: Dictionary) -> void:
 		if mission.units_by_id["hero_lyra"].cell == target_cell:
 			break
 	_check(mission.units_by_id["hero_lyra"].cell == target_cell, "the tapped hero arrives at the exact requested cell")
-	_check(not view.destination_marker.visible, "the target marker clears when the simulation reports arrival")
+	_check(not view.destination_marker.visible, "the destination ring clears when the simulation reports arrival")
 	router.queue_free()
 	view.queue_free()
 
