@@ -25,7 +25,10 @@ const VISUAL_STEP_SECONDS := float(TacticalSimulationScript.ACTION_INTERVAL_TICK
 const COMBAT_FEEDBACK_DURATION := 1.05
 ## Top-down fog: unseen ground is a dark forest silhouette, never a
 ## black hole; explored-but-unwatched ground only dims lightly.
-const FOG_UNSEEN_COLOR := Color(0.035, 0.09, 0.055, 0.82)
+# Unseen ground stays a deep-forest veil, not a black void:
+# at the reference phone zoom half the frame is unexplored, and
+# 0.82 alpha read as empty black (Pavel screenshot).
+const FOG_UNSEEN_COLOR := Color(0.05, 0.13, 0.07, 0.42)
 const FOG_EXPLORED_COLOR := Color(0.03, 0.07, 0.05, 0.35)
 const FOG_UNSEEN_HIGH_CONTRAST := Color(0.02, 0.06, 0.04, 0.92)
 const FOG_EXPLORED_HIGH_CONTRAST := Color(0.02, 0.05, 0.04, 0.50)
@@ -216,18 +219,30 @@ func _scatter_ground_detail(prop_cells: Dictionary) -> void:
 				if prop_cells.has(cell + offset):
 					near_forest = true
 					break
-			var bush_chance := 16 if near_forest else 7
-			var sapling_chance := 7 if near_forest else 2
-			if roll < sapling_chance:
-				_add_prop("sapling", cell)
-			elif roll < sapling_chance + bush_chance:
-				_add_prop("bush", cell)
+			# Reference density: canopy and undergrowth cover most
+			# of the frame; clearings stay readable because scatter
+			# never lands on paths, units or blocked cells.
+			var tree_chance := 13 if near_forest else 3
+			var bush_chance := 30 if near_forest else 12
+			var sapling_chance := 12 if near_forest else 4
+			if roll < tree_chance:
+				_add_prop(["oak", "pine", "willow", "autumn"][posmod(hash("scattertree:%d:%d" % [x, y]), 4)], cell, true)
+			elif roll < tree_chance + sapling_chance:
+				_add_prop("sapling", cell, true)
+			elif roll < tree_chance + sapling_chance + bush_chance:
+				_add_prop("bush", cell, true)
 
-func _add_prop(prop_kind: String, cell: Vector2i) -> void:
+func _add_prop(prop_kind: String, cell: Vector2i, jitter: bool = false) -> void:
 	var prop := OriginalPropScript.new()
-	prop_nodes_by_cell[cell] = prop
+	if not jitter:
+		prop_nodes_by_cell[cell] = prop
 	prop.name = "%s_%d_%d" % [prop_kind.capitalize(), cell.x, cell.y]
 	prop.position = GridMathScript.cell_to_local(cell)
+	if jitter:
+		# Scatter props sit off-grid like real forest growth.
+		prop.position += Vector2(
+			float(posmod(hash("jx:%d:%d" % [cell.x, cell.y]), 33)) - 16.0,
+			float(posmod(hash("jy:%d:%d" % [cell.x, cell.y]), 25)) - 8.0)
 	# Same z as actor markers so y-sort alone decides depth: a hero
 	# north of a tree is partly hidden behind its crown.
 	prop.z_index = 1
@@ -313,11 +328,11 @@ func _make_marker(unit: Variant) -> Node2D:
 	var name_label := Label.new()
 	name_label.name = "NameLabel"
 	name_label.text = localized_unit_name(unit)
-	name_label.position = Vector2(-62, -104)
-	name_label.custom_minimum_size = Vector2(124, 18)
+	name_label.position = Vector2(-80, -96)
+	name_label.custom_minimum_size = Vector2(160, 20)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_label.add_theme_font_size_override("font_size", 10)
+	name_label.add_theme_font_size_override("font_size", 15)
 	name_label.add_theme_color_override("font_color", _label_color_for_kind(str(unit.kind)))
 	name_label.add_theme_color_override("font_shadow_color", Color(0.025, 0.035, 0.03, 0.96))
 	name_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -328,13 +343,13 @@ func _make_marker(unit: Variant) -> Node2D:
 	var hp_back := Polygon2D.new()
 	hp_back.name = "HpBarBack"
 	hp_back.polygon = PackedVector2Array([Vector2(-24, -3), Vector2(24, -3), Vector2(24, 3), Vector2(-24, 3)])
-	hp_back.position = Vector2(0, -85)
+	hp_back.position = Vector2(0, -74)
 	hp_back.color = Color(0.05, 0.06, 0.05, 0.78)
 	marker.add_child(hp_back)
 	var hp_fill := Polygon2D.new()
 	hp_fill.name = "HpBarFill"
 	hp_fill.polygon = PackedVector2Array([Vector2(-23, -2), Vector2(23, -2), Vector2(23, 2), Vector2(-23, 2)])
-	hp_fill.position = Vector2(0, -85)
+	hp_fill.position = Vector2(0, -74)
 	hp_fill.color = Color8(96, 199, 92)
 	marker.add_child(hp_fill)
 	return marker
@@ -1394,7 +1409,7 @@ func _draw_fog_forest_silhouette(cell: Vector2i) -> void:
 		var foot := center + Vector2((roll - 0.39) * 56.0, 18.0 + roll_y * 26.0)
 		fog_layer.draw_texture_rect(image,
 			Rect2(foot + Vector2(-tree_w * 0.5, -tree_h), Vector2(tree_w, tree_h)),
-			false, Color(0.08, 0.17, 0.10, 0.72))
+			false, Color(0.10, 0.22, 0.12, 0.92))
 
 func _draw() -> void:
 	for marker in order_markers:

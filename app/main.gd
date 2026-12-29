@@ -40,12 +40,18 @@ const UiMotionScript = preload("res://presentation/ui_motion.gd")
 ## device default: close on the party on a phone, wider on desktop.
 const CAMERA_ZOOM_MIN := 0.3
 const CAMERA_ZOOM_MAX := 3.0
-const CAMERA_ZOOM_DEFAULT_PHONE := 1.6
+# Reference frame (Pavel prototype shot): ~10 tiles across a
+# 390pt phone, hero about one tile tall. Zoom 1.6 showed ~6
+# tiles — heroes and trees loomed, forest read sparse.
+const CAMERA_ZOOM_DEFAULT_PHONE := 0.95
 const CAMERA_ZOOM_DEFAULT_DESKTOP := 1.15
 ## World-space breathing room allowed past the map rectangle when
 ## clamping the camera (about 1.5 tiles), so edges can be framed
 ## without drifting into black void.
-const CAMERA_CLAMP_MARGIN := 96.0
+# Apron forest is 9 cells deep; a 4.5-cell margin lets a tall
+# phone frame the party instead of locking to the map center
+# with a dark unexplored band below (reference zoom).
+const CAMERA_CLAMP_MARGIN := 288.0
 const RESPONSIVE_LAYOUT_POLL_SECONDS := 0.25
 const LOW_HEALTH_AUTO_PAUSE_FRACTION := 0.35
 const SIMULATION_SPEED_MIN := 0.5
@@ -3291,7 +3297,10 @@ func _party_camera_position() -> Vector2:
 		return GridMathScript.map_center(mission_state.width, mission_state.height)
 	var center := total / float(count)
 	var zoom := camera.zoom.x if camera != null and camera.zoom.x > 0.0 else _default_camera_zoom()
-	center.y += get_viewport_rect().size.y * 0.05 / zoom
+	# Party sits a little below frame center: at the reference
+	# phone zoom a tall viewport otherwise shows a long band of
+	# dark unexplored forest under the heroes.
+	center.y -= get_viewport_rect().size.y * 0.07 / zoom
 	return center
 
 func _center_camera_on_selected() -> void:

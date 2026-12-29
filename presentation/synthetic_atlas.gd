@@ -35,7 +35,9 @@ static var _cached_tile_set: TileSet
 
 static func tile_index_for_kind(kind: String, cell: Vector2i) -> int:
 	var terrain_id := int(KIND_TILES.get(kind, 0))
-	var variant := posmod(_hash(cell.x, cell.y, 913), VISUAL_VARIANTS)
+	# Variant by 2x2 region, not per cell: per-cell variants made
+	# a checkerboard; regions read as continuous earth/moss masses.
+	var variant := posmod(_hash(floori(float(cell.x) / 2.0), floori(float(cell.y) / 2.0), 913), VISUAL_VARIANTS)
 	return terrain_id + variant * TILE_COUNT
 
 static func build_tile_set() -> TileSet:
@@ -81,13 +83,13 @@ static func _surface_pixel(terrain_id: int, variant: int, x: int, y: int) -> Col
 		variant * 57 + terrain_id * 29) % 100
 	match terrain_id:
 		0: # grass = forest floor: exposed dirt, moss, grass
-			base = Color8(84, 70, 50) if patch < 38 else (Color8(62, 90, 48) if patch < 74 else Color8(76, 106, 56))
+			base = Color8(88, 72, 50) if patch < 54 else (Color8(66, 92, 48) if patch < 84 else Color8(80, 110, 58))
 			if patch_fine < 14:
 				base = Color8(102, 84, 58)
 			elif patch_fine > 90:
 				base = Color8(52, 80, 40)
 		1: # dark grass: deeper shade, less dirt
-			base = Color8(76, 62, 42) if patch < 28 else (Color8(50, 78, 38) if patch < 72 else Color8(66, 98, 48))
+			base = Color8(78, 64, 44) if patch < 42 else (Color8(52, 80, 40) if patch < 82 else Color8(68, 100, 50))
 			if patch_fine > 90:
 				base = Color8(40, 64, 32)
 		2: # moss: bright moss over dirt

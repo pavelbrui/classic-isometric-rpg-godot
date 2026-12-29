@@ -465,9 +465,10 @@ func test_scene_smoke_main_scene_initializes() -> void:
 	main.get("focus_button").pressed.emit()
 	var focus_bounds: Rect2 = main.call("_battlefield_world_bounds")
 	var focus_half_view: Vector2 = get_viewport().get_visible_rect().size * 0.5 / camera.zoom
-	var focus_expected_x := clampf(GridMathScript.cell_to_local(selected_hero.cell).x, focus_bounds.position.x - 96.0 + focus_half_view.x, focus_bounds.position.x + focus_bounds.size.x + 96.0 - focus_half_view.x)
+	var focus_expected_x := clampf(GridMathScript.cell_to_local(selected_hero.cell).x, focus_bounds.position.x - 288.0 + focus_half_view.x, focus_bounds.position.x + focus_bounds.size.x + 288.0 - focus_half_view.x)
 	assert_almost_eq(camera.position.x, focus_expected_x, 0.01, "touch focus button centers the selected hero, clamped to the map")
-	assert_almost_eq(camera.position.y, (main.call("_battlefield_world_bounds") as Rect2).get_center().y, 0.01, "at overview zoom the clamp locks the axis that already shows the whole map")
+	var focus_expected_y := clampf(GridMathScript.cell_to_local(selected_hero.cell).y, focus_bounds.position.y - 288.0 + focus_half_view.y, focus_bounds.position.y + focus_bounds.size.y + 288.0 - focus_half_view.y)
+	assert_almost_eq(camera.position.y, focus_expected_y, 0.01, "touch focus centers the hero vertically within the apron margin")
 	main.call("_reset_camera_to_overview")
 	assert_false(main.get("is_simulation_running"), "the game starts paused so the player can prepare")
 	assert_false(main.get("has_started"), "opening the briefing does not mark the mission as running")
