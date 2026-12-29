@@ -109,14 +109,14 @@ func _build_apron_forest() -> void:
 			var tree := Sprite2D.new()
 			tree.texture = APRON_TREES[posmod(int(_hash01(x, y, 79) * 100.0), APRON_TREES.size())]
 			tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			var height := 150.0 + 55.0 * _hash01(x, y, 80)
+			var height := 185.0 + 65.0 * _hash01(x, y, 80)
 			tree.scale = Vector2.ONE * (height / maxf(tree.texture.get_height(), 1.0))
 			if _hash01(x, y, 81) < 0.5:
 				tree.scale.x = -tree.scale.x
 			var center := GridMathScript.cell_to_local(Vector2i(x, y))
 			tree.position = center + Vector2((_hash01(x, y, 82) - 0.5) * 44.0,
 				14.0 + _hash01(x, y, 83) * 30.0 - height * 0.5)
-			var shade := clampf(0.82 - float(depth) * 0.055, 0.34, 0.82)
+			var shade := clampf(0.88 - float(depth) * 0.04, 0.55, 0.88)
 			tree.modulate = Color(shade * 0.92, shade, shade * 0.9)
 			forest.add_child(tree)
 

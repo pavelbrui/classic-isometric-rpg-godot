@@ -137,7 +137,7 @@ func test_fog_is_forest_veil_not_black_hole() -> void:
 	view.setup(mission, sim)
 	var unseen: Color = view.fog_color_for_state(0)
 	var explored: Color = view.fog_color_for_state(1)
-	assert_almost_eq(unseen.a, 0.82, 0.01, "unseen fog is translucent, terrain ghosts through")
+	assert_almost_eq(unseen.a, 0.42, 0.01, "unseen fog is a light forest veil, terrain and crowns ghost through (not a black band at reference zoom)")
 	assert_true(unseen.g > unseen.r and unseen.g > unseen.b, "unseen fog is dark forest green, not black")
 	assert_almost_eq(explored.a, 0.35, 0.01, "explored fog only dims lightly")
 	assert_eq(view.fog_color_for_state(2).a, 0.0, "visible cells have no fog tint")

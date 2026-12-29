@@ -102,14 +102,15 @@ func _draw_tree(kind: String, size_scale: float) -> void:
 	_shadow(42.0 * size_scale, 14.0 * size_scale)
 	var image: Texture2D = TREE_TEXTURES[kind]
 	var size := image.get_size()
-	# Reference-scale crowns: roughly 2.5 cells wide, overlapping
-	# neighbours, with per-tree size/flip variation so a grove
+	# Reference-scale crowns: a full tree stands ~3.2 cells tall
+	# (crown + trunk + roots), crowns overlap neighbours into a
+	# continuous canopy, per-tree size/flip variation so a grove
 	# never reads as stamped copies.
-	var height := 156.0 + float(variant) * 9.0
+	var height := 198.0 + float(variant) * 11.0
 	if kind == "pine":
-		height = 172.0 + float(variant) * 8.0
+		height = 218.0 + float(variant) * 10.0
 	elif kind == "willow":
-		height = 148.0 + float(variant) * 8.0
+		height = 188.0 + float(variant) * 10.0
 	var roll := float(posmod(hash("tree:%d:%d" % [int(position.x), int(position.y)]), 100)) / 100.0
 	height *= size_scale * (0.90 + roll * 0.28)
 	var width := height * size.x / maxf(size.y, 1.0)
@@ -134,7 +135,7 @@ func _draw_bush() -> void:
 	_shadow(24.0, 9.0, 0.28)
 	var image: Texture2D = TREE_TEXTURES[["willow", "oak", "willow", "oak"][variant]]
 	var size := image.get_size()
-	var width := 76.0 + float(variant) * 6.0
+	var width := 96.0 + float(variant) * 8.0
 	var height := width * 0.62
 	var roll := float(posmod(hash("bush:%d:%d" % [int(position.x), int(position.y)]), 100)) / 100.0
 	var flip := -1.0 if roll < 0.5 else 1.0
