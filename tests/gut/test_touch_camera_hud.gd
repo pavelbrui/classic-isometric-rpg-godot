@@ -182,3 +182,33 @@ func test_camera_zoom_anchor_clamp_and_overview() -> void:
 	assert_false(main.settings_camera_zoom_user_set, "reset returns to device-default openings")
 	main.queue_free()
 	await get_tree().process_frame
+
+func test_no_fullscreen_control_eats_map_touches() -> void:
+	# Regression (Pavel, real iPhone): the pause-menu UI root was
+	# sized to the whole viewport with the default STOP filter, so
+	# every map tap/pan/pinch died in the GUI while controls added
+	# after it (order bar, minimap) kept working. No visible
+	# non-button Control may cover the map center with STOP.
+	var main = MainScene.instantiate()
+	get_tree().root.add_child(main)
+	await get_tree().process_frame
+	main.call("_start_briefing_mission")
+	main.call("_apply_responsive_layout", Vector2(600, 1298))
+	await get_tree().process_frame
+	assert_eq(main.private_classic_ui.mouse_filter, Control.MOUSE_FILTER_IGNORE,
+		"pause-menu UI root passes map touches through")
+	var blockers: Array[String] = []
+	_collect_map_blockers(main, Vector2(300, 600), blockers)
+	assert_eq(blockers, [], "no visible STOP control covers the map center: %s" % str(blockers))
+	main.queue_free()
+	await get_tree().process_frame
+
+func _collect_map_blockers(node: Node, point: Vector2, blockers: Array[String]) -> void:
+	if node is Control:
+		var control := node as Control
+		if control.is_visible_in_tree() and control.mouse_filter == Control.MOUSE_FILTER_STOP \
+				and not (control is BaseButton) and control.get_global_rect().has_point(point) \
+				and control.size.x > 300.0 and control.size.y > 300.0:
+			blockers.append(str(control.get_path()))
+	for child in node.get_children():
+		_collect_map_blockers(child, point, blockers)

@@ -9,8 +9,8 @@ extends RefCounted
 ## release can never become a tap/order. Extra fingers beyond two
 ## are ignored so they cannot corrupt the pinch baseline.
 
-const TAP_MAX_DISTANCE := 10.0
-const TAP_MAX_DURATION := 0.35
+const TAP_MAX_DISTANCE := 18.0
+const TAP_MAX_DURATION := 0.5
 const LONG_PRESS_MIN_DURATION := 0.45
 
 var pointers: Dictionary = {}

@@ -139,6 +139,14 @@ var current_viewport_size: Vector2 = Vector2.ZERO
 var is_phone_layout: bool = false
 
 func setup(theme_value: Theme) -> void:
+	# This root is sized to the whole viewport in layout(); with the
+	# default MOUSE_FILTER_STOP it silently ate every map tap, pan
+	# and pinch on the phone (only controls added after it in the
+	# tree — order bar, minimap, spell row — still worked). The
+	# root itself is scenery: only its real children (pause menu
+	# overlay, dock buttons) may claim touches.
+	name = "PrivateClassicUi"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_theme = theme_value
 	original_menu_texture = _load_private_texture(ORIGINAL_MENU_PATH)
 	original_inventory_texture = _load_private_texture(ORIGINAL_INVENTORY_PATH)
