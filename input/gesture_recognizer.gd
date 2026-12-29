@@ -10,8 +10,10 @@ extends RefCounted
 ## are ignored so they cannot corrupt the pinch baseline.
 
 const TAP_MAX_DISTANCE := 18.0
-const TAP_MAX_DURATION := 0.5
-const LONG_PRESS_MIN_DURATION := 0.45
+# Generous: event timestamps are taken when the engine processes
+# the touch, so a slow frame (phone WebView, first seconds after
+# load) must not turn a clean tap into a non-event.
+const TAP_MAX_DURATION := 0.7
 
 var pointers: Dictionary = {}
 var previous_pinch_distance: float = 0.0
@@ -72,7 +74,7 @@ func feed(sample: Dictionary) -> Array[Dictionary]:
 				var duration := time_seconds - float(pointer_up.down_time)
 				if duration <= TAP_MAX_DURATION:
 					gestures.append({"type": "tap", "position": position})
-				elif duration >= LONG_PRESS_MIN_DURATION and str(pointer_up.get("source", "touch")) == "touch":
+				elif str(pointer_up.get("source", "touch")) == "touch":
 					gestures.append({"type": "long_press", "position": position})
 			pointers.erase(pointer_id)
 			if pointers.size() < 2:
