@@ -163,6 +163,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
+		if motion.device == InputEvent.DEVICE_ID_EMULATION:
+			# Touch drags also emit emulated mouse motion; treating
+			# it as hover drew the desktop command-preview square
+			# and route line under the finger on the phone.
+			return
 		_mouse_position = motion.position
 		_mouse_inside = true
 		if middle_mouse_down:
